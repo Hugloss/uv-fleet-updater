@@ -30,9 +30,9 @@ from uv_fleet.core.models.operation import (
 from uv_fleet.core.models.provenance import OperationProvenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyGroupTarget, OperationTarget, PythonTarget
-from uv_fleet.core.ports.operation_runner import OperationCancelledError
+from uv_fleet.engine.errors import OperationCancelledError
 from uv_fleet.core.time import utc_now
-from uv_fleet.integrations.commands import CommandCancelledError, CommandResult, run_command
+from uv_fleet.engine.command import CommandCancelledError, CommandResult, run_command
 
 _REQUIRES_SIMPLE = re.compile(r'(?m)^(\s*requires-python\s*=\s*["\'])>=\s*([^,"\']+)([^"\']*)(["\']\s*)$')
 

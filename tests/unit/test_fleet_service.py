@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.support import fleet_stack
 
 import time
 from pathlib import Path
@@ -16,13 +17,10 @@ from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
 from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.operations import OperationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
 
@@ -116,18 +114,14 @@ def make_repository(root: Path, name: str) -> Path:
     return repository
 
 
-def make_fleet(tmp_path: Path, runner: object) -> tuple[FleetService, FleetRunManager, OperationService]:
+def make_fleet(tmp_path: Path, runner: object):
     root = tmp_path / "repos"
     root.mkdir(exist_ok=True)
     database = LocalDatabase(tmp_path / "state.db")
     state = LocalState(database)
     state.add_location(root)
-    journal = state.journal
-    leases = ExecutionLeaseManager(database)
-    repositories = RepositoryService(state, DiscoveryService())
-    operations = OperationService(runner, journal, ExecutionCoordinator(leases))  # type: ignore[arg-type]
-    fleet = FleetService(repositories, operations, state, MigrationService(state))
-    return fleet, FleetRunManager(fleet, journal, ExecutionCoordinator(leases)), operations
+    fleet, manager, executor, _ = fleet_stack(state, runner)
+    return fleet, manager, executor
 
 
 def finish(manager: FleetRunManager, action: OperationAction):
@@ -149,11 +143,7 @@ def test_fleet_snapshot_uses_journal_as_operation_ssot(tmp_path: Path) -> None:
     state = LocalState(database)
     state.add_location(root)
     state.exclude(excluded, "Legacy")
-    journal = state.journal
-    leases = ExecutionLeaseManager(database)
-    repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(ReadyRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
+    fleet, manager, _, _ = fleet_stack(state, ReadyRunner())
 
     before = fleet.snapshot()
     repeated_before = fleet.snapshot()
@@ -212,7 +202,7 @@ def test_latest_fleet_update_summary_survives_newer_direct_update(tmp_path: Path
     assert latest_update is not None
     assert latest_update.run.fleet_run_id == second_update.run.fleet_run_id
 
-    direct = operations.run(repository, OperationAction.UPDATE)
+    direct = operations.run_direct(repository, OperationAction.UPDATE)
     assert direct.report.provenance.fleet_run_id is None
     after_direct = fleet.snapshot()
     assert after_direct.repositories[0].update is not None

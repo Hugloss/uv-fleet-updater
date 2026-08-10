@@ -1,0 +1,9 @@
+.help-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; }
+.help-nav { position: sticky; top: calc(var(--layout-shell-height) + 18px); display: grid; align-content: start; gap: 4px; height: fit-content; }
+.help-nav button { border: 0; border-radius: var(--radius-small); padding: 8px 10px; text-align: left; color: var(--text-secondary); background: transparent; font-weight: 700; }
+.help-nav button:hover { color: var(--action-primary); background: var(--action-primary-soft); }
+.help-content { display: grid; gap: 18px; }
+.help-article { scroll-margin-top: calc(var(--layout-shell-height) + 22px); padding: 24px; border: 1px solid var(--border-subtle); border-radius: var(--radius-large); background: var(--surface-panel); box-shadow: var(--shadow-low); }
+.help-article h2 { margin-top: 0; }
+.help-article p, .help-article li { color: var(--text-secondary); line-height: 1.65; }
+.help-callout { display: grid; gap: 5px; margin-top: 14px; padding: 14px 16px; border-radius: var(--radius-medium); color: var(--status-warning); background: var(--status-warning-surface); }

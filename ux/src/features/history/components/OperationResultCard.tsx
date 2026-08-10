@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 
-import { Verdict as VerdictValue } from "@/api/generated/enums";
-import type { OperationReport } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
-import { verdictLabel, verdictTone } from "@/features/operations/presentation";
-import { explanationCopy } from "@/features/repositories/explanations";
+import { Verdict as VerdictValue } from "@/domain/api/generated/enums";
+import type { OperationReport } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { verdictKey, verdictTone } from "@/domain/presentation/operations";
+import { explanationKeys } from "@/domain/presentation/repositoryExplanations";
 
 interface OperationResultCardProps {
   report: OperationReport;
@@ -16,7 +16,7 @@ function technical(value: string | null | undefined): string {
 
 export function OperationResultCard({ report }: OperationResultCardProps) {
   const { t } = useTranslation();
-  const explanation = explanationCopy(t, report.reason_code);
+  const explanation = explanationKeys(report.reason_code);
   const changes = report.dependencies?.changes ?? [];
   const validation = report.validation;
   const git = report.git;
@@ -31,15 +31,15 @@ export function OperationResultCard({ report }: OperationResultCardProps) {
           <small>{report.repository.path}</small>
         </div>
         <StatusBadge
-          label={verdictLabel(t, verdict)}
+          label={t(verdictKey(verdict))}
           tone={verdictTone(verdict)}
         />
       </div>
 
       <div className="operation-result-explanation issue-guidance">
-        <div><span>{t("attention.whatHappened")}</span><p>{explanation.what}</p></div>
-        <div><span>{t("attention.whatItMeans")}</span><p>{explanation.impact}</p></div>
-        <div><span>{t("attention.whatToDo")}</span><p>{explanation.nextAction}</p></div>
+        <div><span>{t("attention.whatHappened")}</span><p>{t(explanation.what)}</p></div>
+        <div><span>{t("attention.whatItMeans")}</span><p>{t(explanation.impact)}</p></div>
+        <div><span>{t("attention.whatToDo")}</span><p>{t(explanation.nextAction)}</p></div>
       </div>
 
       {report.diagnostic ? (

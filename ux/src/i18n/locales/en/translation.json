@@ -117,7 +117,8 @@
       "clear": "Clear",
       "column": "Select",
       "repository": "Select {{name}}"
-    }
+    },
+    "visibleCount": "{{visible}} of {{total}} shown"
   },
   "systemHealth": {
     "title": "Setup needs attention",
@@ -155,7 +156,9 @@
     "campaign": "Could not inspect the dependency campaign.",
     "pythonCampaign": "Could not inspect the Python campaign.",
     "groupCampaign": "Could not inspect the dependency-group campaign.",
-    "workflow": "The workflow operation could not be completed."
+    "workflow": "The workflow operation could not be completed.",
+    "staleWrite": "The local state changed before this write completed. Refresh and try again.",
+    "refreshRequired": "The write was saved, but the refreshed state could not be loaded. Refresh to confirm the canonical state."
   },
   "common": {
     "notAvailable": "—",
@@ -429,7 +432,8 @@
     "commit": "Commit",
     "changedFiles": "Changed files",
     "pageTitle": "Run history",
-    "pageDescription": "Open past runs when you need to inspect what happened. The Fleet page always shows the current workflow."
+    "pageDescription": "Open past runs when you need to inspect what happened. The Fleet page always shows the current workflow.",
+    "backToRuns": "Back to run list"
   },
   "attention": {
     "eyebrow": "Attention",
@@ -782,5 +786,57 @@
         "body": "If the app cannot run a check, open Settings → Advanced to inspect tool health. Keep repository problems visible; do not use destructive Git commands just to clear an error."
       }
     }
+  },
+  "diagnostics": {
+    "eyebrow": "Session diagnostics",
+    "title": "Handled diagnostics",
+    "description": "Handled application errors are recorded once here with sensitive local details redacted.",
+    "clear": "Clear",
+    "emptyTitle": "No handled errors",
+    "emptyMessage": "This session has no recorded application diagnostics.",
+    "occurrences": "Occurred {{count}} time",
+    "occurrences_other": "Occurred {{count}} times"
+  },
+  "mutationFeedback": {
+    "savedRefreshTitle": "Saved — refresh needed",
+    "savedRefreshMessage": "The change was saved, but this view could not reload the latest state. Your work is preserved.",
+    "staleTitle": "This view is out of date",
+    "staleMessage": "The underlying state changed before this action completed. Reload the latest state before trying again.",
+    "errorTitle": "The change could not be saved",
+    "recoverableMessage": "The operation failed, but the current screen is still usable. Try the action again when you are ready.",
+    "errorMessage": "The operation failed and cannot be retried safely from this view. Refresh to load the latest state.",
+    "refresh": "Refresh view",
+    "reload": "Reload latest state",
+    "retry": "Try again"
+  },
+  "recovery": {
+    "fatal": {
+      "title": "UV Fleet needs to restart",
+      "message": "A fatal application error prevented the interface from continuing safely."
+    },
+    "feature": {
+      "title": "This workspace could not be displayed",
+      "message": "The rest of UV Fleet is still available. Retry this workspace or navigate elsewhere."
+    },
+    "reloadApp": "Reload app",
+    "tryAgain": "Try again"
+  },
+  "readState": {
+    "refreshing": "Refreshing the latest data…",
+    "staleTitle": "Showing previously loaded data",
+    "staleMessage": "The latest refresh failed. The data shown was last confirmed at {{time}}."
+  },
+  "bootstrap": {
+    "eyebrow": "Local startup",
+    "title": "Preparing UV Fleet",
+    "starting": "Starting the local application…",
+    "checkingBackend": "Connecting to the local UV Fleet service…",
+    "loadingConfiguration": "Loading repository locations…",
+    "loadingFleet": "Loading the current fleet snapshot…",
+    "backendTitle": "Local service is unavailable",
+    "backendError": "UV Fleet could not connect to the local backend service.",
+    "recoveryTitle": "Startup needs attention",
+    "fleetError": "UV Fleet connected locally but could not load the current fleet state.",
+    "retry": "Try again"
   }
 }

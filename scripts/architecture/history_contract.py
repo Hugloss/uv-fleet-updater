@@ -35,7 +35,7 @@ def check_history_contract() -> list[Violation]:
     if '@router.get("/runs/{fleet_run_id}", response_model=FleetRunDetail)' not in route_text:
         violations.append(Violation(routes, "full run details must stay behind the canonical run-detail endpoint"))
 
-    client = UX_ROOT / "api" / "client.ts"
+    client = UX_ROOT / "app" / "createApiClient.ts"
     client_text = client.read_text(encoding="utf-8")
     if "fleetRunHistory" not in client_text or "fleetRunDetail" not in client_text:
         violations.append(Violation(client, "browser history must use canonical fleet history/detail API calls"))

@@ -8,8 +8,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 OPENAPI = ROOT / "ux" / "openapi.json"
-GENERATED = ROOT / "ux" / "src" / "api" / "generated" / "schema.d.ts"
-GENERATED_ENUMS = ROOT / "ux" / "src" / "api" / "generated" / "enums.ts"
+GENERATED = ROOT / "ux" / "src" / "domain" / "api" / "generated" / "schema.d.ts"
+GENERATED_ENUMS = ROOT / "ux" / "src" / "domain" / "api" / "generated" / "enums.ts"
+GENERATED_CONTRACTS = ROOT / "ux" / "src" / "domain" / "api" / "generated" / "contracts.json"
 
 
 def ref_name(ref: str) -> str:
@@ -139,8 +140,11 @@ def main() -> int:
     openapi = json.loads(OPENAPI.read_text(encoding="utf-8"))
     GENERATED.write_text(render(openapi), encoding="utf-8")
     GENERATED_ENUMS.write_text(render_enums(openapi), encoding="utf-8")
+    schemas = openapi.get("components", {}).get("schemas", {})
+    GENERATED_CONTRACTS.write_text(json.dumps(schemas, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Generated {GENERATED.relative_to(ROOT)}")
     print(f"Generated {GENERATED_ENUMS.relative_to(ROOT)}")
+    print(f"Generated {GENERATED_CONTRACTS.relative_to(ROOT)}")
     return 0
 
 

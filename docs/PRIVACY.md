@@ -4,7 +4,7 @@ UV Fleet is a fully local developer control plane. React, FastAPI, Git, uv, pyte
 
 ## Browser storage
 
-Harmless presentation preferences may persist through the dedicated `ux/src/preferences/` boundary. Today this includes the selected language.
+Harmless presentation preferences may persist through the dedicated `ux/src/app/preferences.ts` boundary. Today this includes the selected language.
 
 The browser must not become a second source of truth for repository/business state. Do not persist repository locations, exclusions, readiness, operation reports, fleet runs/progress, Git/uv state, or source contents in localStorage, sessionStorage, IndexedDB, cookies, or another browser database.
 
@@ -38,4 +38,4 @@ Dependency maintenance itself can require network access: Git can contact config
 
 ## Enforcement
 
-`make check` enforces the local-app/SSOT contract through ESLint and `scripts/check_architecture.py`. Browser business-state persistence, telemetry beacons, external frontend URLs, extra backend persistence stores, and direct SQLite access outside the persistence boundary fail the quality gate. Direct localStorage access is allowed only through `ux/src/preferences/` for presentation preferences.
+`make check` enforces the local-app/SSOT contract through ESLint and `scripts/check_architecture.py`. Browser business-state persistence, telemetry beacons, external frontend URLs, extra backend persistence stores, and direct SQLite access outside the persistence boundary fail the quality gate. Direct localStorage access is allowed only through `ux/src/app/preferences.ts` for harmless presentation preferences.

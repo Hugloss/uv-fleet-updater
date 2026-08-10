@@ -1,0 +1,17 @@
+.app-shell { min-height: 100vh; }
+.app-bar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-xlarge); min-height: var(--layout-shell-height); padding: 10px 28px; border-bottom: 1px solid var(--border-subtle); background: var(--surface-overlay); backdrop-filter: blur(14px); }
+.brand-button { display: flex; align-items: center; gap: 10px; border: 0; padding: 0; text-align: left; color: inherit; background: transparent; }
+.brand-button > span:last-child { display: grid; gap: 1px; }
+.brand-button small { color: var(--text-muted); font-size: .68rem; font-weight: 650; }
+.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-medium); color: var(--text-inverse); background: var(--action-primary); font-size: .85rem; font-weight: 900; letter-spacing: -.02em; }
+.app-nav { display: flex; justify-content: center; gap: var(--space-xsmall); }
+.app-nav__item { border: 0; border-radius: var(--radius-medium); padding: 9px 12px; color: var(--text-secondary); background: transparent; font-weight: 750; transition: color var(--motion-fast) ease, background var(--motion-fast) ease; }
+.app-nav__item:hover { background: var(--surface-subtle); }
+.app-nav__item--active { color: var(--action-primary); background: var(--action-primary-soft); }
+.app-bar__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-small); }
+.mode-pill { border-radius: var(--radius-pill); padding: 5px 8px; color: var(--status-warning); background: var(--status-warning-surface); font-size: .68rem; font-weight: 800; }
+.app-content { min-width: 0; }
+.language-switcher { display: grid; gap: 3px; color: var(--text-muted); font-size: .72rem; font-weight: 700; }
+.language-switcher select { min-width: 108px; border: 1px solid var(--border-subtle); border-radius: var(--radius-small); padding: 7px 9px; color: var(--text-primary); background: var(--surface-panel); }
+.shell-feedback { width: min(var(--layout-page-max), calc(100% - 40px)); margin: 18px auto -4px; }
+.shell-feedback:empty { display: none; }

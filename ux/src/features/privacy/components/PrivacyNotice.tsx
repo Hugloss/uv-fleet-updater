@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { PrivacyStatus } from "@/api/models";
+import type { PrivacyStatus } from "@/domain/api/models";
 
 interface PrivacyNoticeProps {
   privacy: PrivacyStatus | null;

@@ -1,0 +1,15 @@
+{
+  "entry": [
+    "src/main.tsx",
+    "src/**/*.test.{ts,tsx}",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "i18next.config.ts",
+    "eslint.config.mjs"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "*.ts", "*.mjs"],
+  "ignoreIssues": {
+    "src/domain/api/generated/**": ["exports", "types", "enumMembers", "duplicates"]
+  },
+  "treatConfigHintsAsErrors": true
+}

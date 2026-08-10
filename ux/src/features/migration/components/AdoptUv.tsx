@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 
-import { MigrationMode, MigrationReadiness, OperationAction, OperationTargetKind } from "@/api/generated/enums";
-import type { AdoptUvPreview, OperationTarget } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { MigrationMode, MigrationReadiness, OperationAction, OperationTargetKind } from "@/domain/api/generated/enums";
+import type { AdoptUvPreview, OperationTarget } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface Props {
   preview: AdoptUvPreview | null;

@@ -9,7 +9,12 @@ function pageFromHash(): AppPage {
   return PAGES.has(value as AppPage) ? value as AppPage : "fleet";
 }
 
-export function useAppNavigation() {
+export interface AppNavigationState {
+  page: AppPage;
+  navigate(page: AppPage): void;
+}
+
+export function useAppNavigation(): AppNavigationState {
   const [page, setPageState] = useState<AppPage>(() => pageFromHash());
 
   useEffect(() => {

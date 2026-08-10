@@ -1,9 +1,9 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { SystemHealthStatus, ToolHealthReason, ToolStatus as ToolStatusValue } from "@/api/generated/enums";
-import type { SystemHealth, ToolHealth, ToolStatus } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { SystemHealthStatus, ToolHealthReason, ToolStatus as ToolStatusValue } from "@/domain/api/generated/enums";
+import type { SystemHealth, ToolHealth, ToolStatus } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface SystemHealthPanelProps {
   health: SystemHealth | null;

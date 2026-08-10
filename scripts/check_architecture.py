@@ -14,6 +14,7 @@ from architecture.automation_contract import check_automation_campaign_contract
 from architecture.capability_contract import check_capability_registry_contract
 from architecture.contributor_contract import check_contributor_contract
 from architecture.execution_contract import check_execution_contract
+from architecture.frontend_governance_contract import check_frontend_governance_contract
 from architecture.explanation_contract import check_explanation_ssot_contract
 from architecture.lineage_contract import check_run_lineage_contract
 from architecture.history_contract import check_history_contract
@@ -45,16 +46,11 @@ def check_file_sizes() -> list[Violation]:
     violations: list[Violation] = []
     python_sources = list(PYTHON_ROOT.rglob("*.py")) + list((ROOT / "scripts").glob("*.py"))
     for path in python_sources:
-        if "engine" in path.parts:
-            continue
         if physical_lines(path) > PYTHON_SOURCE_MAX:
             violations.append(Violation(path, f"Python source exceeds {PYTHON_SOURCE_MAX} lines"))
     for path in (ROOT / "tests").rglob("*.py"):
         if physical_lines(path) > PYTHON_TEST_MAX:
             violations.append(Violation(path, f"Python test exceeds {PYTHON_TEST_MAX} lines"))
-    for path in (PYTHON_ROOT / "engine" / "shell").glob("*.sh"):
-        if physical_lines(path) > SHELL_SOURCE_MAX:
-            violations.append(Violation(path, f"Engine shell module exceeds {SHELL_SOURCE_MAX} lines"))
     for path in ROOT.glob("*.sh"):
         if physical_lines(path) > SHELL_SOURCE_MAX:
             violations.append(Violation(path, f"Shell source exceeds {SHELL_SOURCE_MAX} lines"))
@@ -85,8 +81,6 @@ def check_python_shapes() -> list[Violation]:
     violations: list[Violation] = []
     python_sources = list(PYTHON_ROOT.rglob("*.py")) + list((ROOT / "scripts").glob("*.py"))
     for path in python_sources:
-        if "engine" in path.parts:
-            continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -136,19 +130,49 @@ IMPORT_RE = re.compile(r"from\s+[\"'](@/[^\"']+)[\"']")
 
 def check_frontend_boundaries() -> list[Violation]:
     violations: list[Violation] = []
+    relative_import = re.compile(r"(?:from\s+|import\s*)[\"'](\.\.?/[^\"']+)[\"']")
     for path in UX_ROOT.rglob("*"):
         if path.suffix not in {".ts", ".tsx"} or "generated" in path.parts:
             continue
-        imports = IMPORT_RE.findall(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
         relative = path.relative_to(UX_ROOT)
         layer = relative.parts[0] if relative.parts else ""
+        imports = IMPORT_RE.findall(text)
+        if path.name in {"index.ts", "index.tsx"}:
+            violations.append(Violation(path, "barrel index files are forbidden; import an explicit file"))
+        if re.search(r"\bany\b", text):
+            violations.append(Violation(path, "TypeScript `any` is forbidden; use an explicit strict type or unknown"))
+        if relative_import.search(text):
+            violations.append(Violation(path, "relative source imports are forbidden; use the @/ alias"))
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("export function use") and "):" not in stripped:
+                violations.append(Violation(path, "exported hooks must declare an explicit minimal return contract"))
         for module in imports:
-            if layer == "components" and module.startswith(("@/features/", "@/pages/")):
-                violations.append(Violation(path, f"shared component must not import {module}"))
-            if layer == "api" and module.startswith(("@/features/", "@/pages/", "@/components/")):
-                violations.append(Violation(path, f"API layer must not import UI module {module}"))
-            if layer == "features" and module.startswith("@/pages/"):
-                violations.append(Violation(path, f"feature must not import page {module}"))
+            if layer == "components" and module.startswith(("@/app/", "@/domain/", "@/features/")):
+                violations.append(Violation(path, f"common UI primitives must not import business/application module {module}"))
+            if layer == "domain" and module.startswith(("@/app/", "@/components/", "@/features/", "@/i18n/")):
+                violations.append(Violation(path, f"domain must remain framework/UI agnostic; forbidden import {module}"))
+            if layer == "features" and module.startswith("@/app/") and module not in {
+                "@/app/ApiClientProvider",
+                "@/app/reads/useReadResource",
+            }:
+                violations.append(Violation(path, f"features may depend on app only through approved API/read infrastructure, not {module}"))
+            if module.startswith("@/features/"):
+                target_parts = module.removeprefix("@/features/").split("/")
+                current_feature = relative.parts[1] if layer == "features" and len(relative.parts) > 1 else None
+                target_feature = target_parts[0] if target_parts else None
+                external = layer != "features" or current_feature != target_feature
+                if external and (len(target_parts) < 2 or not target_parts[-1].endswith("Feature")):
+                    violations.append(Violation(path, f"feature internals are private; import the feature root instead of {module}"))
+        if layer == "domain" and re.search(r'from\s+["\'](?:react|react-dom|react-i18next|i18next)["\']', text):
+            violations.append(Violation(path, "domain must not import React or translation frameworks"))
+        if layer == "features" and "/hooks/" in path.as_posix():
+            if re.search(r"export function use\w*(?:Controller|Manager)\b", text):
+                violations.append(Violation(path, "controller/manager hooks are forbidden; compose focused hooks in components"))
+            for module in imports:
+                if "/hooks/" in module:
+                    violations.append(Violation(path, f"feature hooks must not aggregate other hooks: {module}"))
     return violations
 
 
@@ -173,12 +197,12 @@ def check_frontend_local_only() -> list[Violation]:
         for token in FORBIDDEN_BROWSER_APIS:
             if token in text:
                 violations.append(Violation(path, f"unsupported browser persistence/telemetry token is forbidden: {token}"))
-        if "localStorage" in text and (not relative.parts or relative.parts[0] != "preferences"):
-            violations.append(Violation(path, "localStorage is allowed only through src/preferences for harmless local UI preferences"))
+        if "localStorage" in text and relative.as_posix() != "app/preferences.ts":
+            violations.append(Violation(path, "localStorage is allowed only through src/app/preferences.ts for harmless local UI preferences"))
         if ABSOLUTE_URL_RE.search(text):
             violations.append(Violation(path, "frontend source must not contain external http/https URLs"))
-        if path.relative_to(UX_ROOT).parts[0] != "api" and re.search(r"\bfetch\s*\(", text):
-            violations.append(Violation(path, "frontend network calls must go through src/api"))
+        if relative.as_posix() != "app/createApiClient.ts" and re.search(r"\bfetch\s*\(", text):
+            violations.append(Violation(path, "frontend network calls must go through ApiClientProvider/createApiClient"))
     return violations
 
 
@@ -231,9 +255,9 @@ def check_runtime_persistence_boundary() -> list[Violation]:
         PYTHON_ROOT / "runtime" / "database.py",
         PYTHON_ROOT / "runtime" / "journal.py",
         PYTHON_ROOT / "runtime" / "state.py",
-        PYTHON_ROOT / "runtime" / "execution.py",
         PYTHON_ROOT / "runtime" / "workflows.py",
-        PYTHON_ROOT / "integrations" / "exclusions.py",
+        PYTHON_ROOT / "runtime" / "exclusions.py",
+        PYTHON_ROOT / "runtime" / "execution" / "sqlite_lease.py",
     }
     for path in PYTHON_ROOT.rglob("*.py"):
         if path in allowed or "engine" in path.parts:
@@ -254,9 +278,9 @@ def check_ssot_contract() -> list[Violation]:
                 Violation(discovery, f"discovery must expose identity/scope only; forbidden readiness source: {forbidden}")
             )
 
-    api_models = UX_ROOT / "api" / "models.ts"
+    api_models = UX_ROOT / "domain" / "api" / "models.ts"
     api_text = api_models.read_text(encoding="utf-8")
-    if "@/api/generated/schema" not in api_text:
+    if "@/domain/api/generated/schema" not in api_text:
         violations.append(Violation(api_models, "frontend API types must come from generated OpenAPI schema"))
     if "export interface " in api_text:
         violations.append(Violation(api_models, "frontend API contracts must not be handwritten interfaces"))
@@ -284,10 +308,10 @@ def check_ssot_contract() -> list[Violation]:
 
     run_manager = PYTHON_ROOT / "services" / "run_manager.py"
     run_text = run_manager.read_text(encoding="utf-8")
-    if "targets=targets" not in run_text:
+    if "args=(fleet_run_id, action, target, targets, ticket)" not in run_text:
         violations.append(Violation(run_manager, "fleet runs must execute their immutable captured target set"))
 
-    api_client = UX_ROOT / "api" / "client.ts"
+    api_client = UX_ROOT / "app" / "createApiClient.ts"
     client_text = api_client.read_text(encoding="utf-8")
     if '"/fleet/run"' in client_text:
         violations.append(Violation(api_client, "React must use canonical asynchronous /fleet/runs lifecycle API"))
@@ -303,8 +327,8 @@ def check_ssot_contract() -> list[Violation]:
 def check_api_contract_ssot() -> list[Violation]:
     violations: list[Violation] = []
     openapi_path = ROOT / "ux" / "openapi.json"
-    generated_path = UX_ROOT / "api" / "generated" / "schema.d.ts"
-    generated_enums_path = UX_ROOT / "api" / "generated" / "enums.ts"
+    generated_path = UX_ROOT / "domain" / "api" / "generated" / "schema.d.ts"
+    generated_enums_path = UX_ROOT / "domain" / "api" / "generated" / "enums.ts"
     try:
         from uv_fleet.api.app import create_app
 
@@ -382,12 +406,15 @@ def check_frontend_state_vocabulary() -> list[Violation]:
             continue
         if "generated" in path.parts or "i18n" in path.parts or path.name.endswith((".test.ts", ".test.tsx")):
             continue
-        for match in quoted.finditer(path.read_text(encoding="utf-8")):
+        source = path.read_text(encoding="utf-8")
+        for match in quoted.finditer(source):
+            if match.group(2) == "status" and re.search(r"role\s*=\s*$", source[max(0, match.start() - 12):match.start()]):
+                continue
             if match.group(2) in values:
                 violations.append(
                     Violation(
                         path,
-                        f"raw machine-state literal {match.group(2)!r} is forbidden; import it from api/generated/enums",
+                        f"raw machine-state literal {match.group(2)!r} is forbidden; import it from domain/api/generated/enums",
                     )
                 )
     return violations
@@ -395,106 +422,18 @@ def check_frontend_state_vocabulary() -> list[Violation]:
 
 
 
-def _config_value(text: str, key: str, indent: int = 2) -> str | None:
-    match = re.search(
-        rf"^\s{{{indent}}}{re.escape(key)}:\s*(.*?)\s*$",
-        text,
-        re.MULTILINE,
-    )
-    return match.group(1).strip().strip("\"'") if match is not None else None
-
-
-def _check_engine_policy_defaults(
-    mani_path: Path,
-    shell_path: Path,
-    defaults: dict[str, str],
-) -> list[Violation]:
-    violations: list[Violation] = []
-    mani_text = mani_path.read_text(encoding="utf-8")
-    shell_text = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
-        path.read_text(encoding="utf-8") for path in sorted((shell_path.parent / "shell").glob("*.sh"))
-    )
-    for key, expected in defaults.items():
-        if _config_value(mani_text, key) != expected:
-            violations.append(Violation(mani_path, f"{key} must match core policy {expected!r}"))
-        shell_match = re.search(
-            rf'^' + re.escape(key) + r'="\$\{' + re.escape(key) + r':-([^}]*)\}"$',
-            shell_text,
-            re.MULTILINE,
-        )
-        if shell_match is None or shell_match.group(1) != expected:
-            violations.append(Violation(shell_path, f"{key} fallback must match core policy {expected!r}"))
-    return violations
-
-
-def _check_compatibility_policy_copies(
-    mani_path: Path,
-    shell_path: Path,
-    schema_version: int,
-    exclusion_reason: str,
-    parallelism: int,
-) -> list[Violation]:
-    violations: list[Violation] = []
-    mani_text = mani_path.read_text(encoding="utf-8")
-    shell_text = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
-        path.read_text(encoding="utf-8") for path in sorted((shell_path.parent / "shell").glob("*.sh"))
-    )
-    schema_versions = {int(v) for v in re.findall(r'"schema_version":\s*([0-9]+)', shell_text)}
-    if schema_versions != {schema_version}:
-        violations.append(Violation(shell_path, f"all report schemas must be {schema_version}"))
-    exclusions_path = PYTHON_ROOT / "integrations" / "exclusions.py"
-    exclusions_text = exclusions_path.read_text(encoding="utf-8")
-    reason_match = re.search(r'^DEFAULT_REASON = ["\'](.*?)["\']$', exclusions_text, re.MULTILINE)
-    if reason_match is None or reason_match.group(1) != exclusion_reason:
-        violations.append(Violation(exclusions_path, "default exclusion reason drifted from core policy"))
-    if _config_value(mani_text, "exclusion_reason", indent=6) != exclusion_reason:
-        violations.append(Violation(mani_path, "mani exclusion reason drifted from core policy"))
-    forks = {int(value) for value in re.findall(r'^\s+forks:\s*([0-9]+)\s*$', mani_text, re.MULTILINE)}
-    if forks and forks != {parallelism}:
-        violations.append(Violation(mani_path, f"mani parallel forks must be {parallelism}"))
-    return violations
-
-
-def check_state_vocabulary_artifact() -> list[Violation]:
-    path = PYTHON_ROOT / "engine" / "generated" / "state-vocabulary.json"
-    try:
-        from export_state_vocabulary import render
-
-        expected = render()
-        actual = path.read_text(encoding="utf-8") if path.exists() else ""
-        if actual != expected:
-            return [Violation(path, "canonical state vocabulary is stale; regenerate it")]
-    except Exception as exc:
-        return [Violation(path, f"could not validate state vocabulary: {exc}")]
-    return []
-
-
 def check_policy_default_consistency() -> list[Violation]:
-    from uv_fleet.core.policy import (
-        DEFAULT_ENGINE_ENV,
-        DEFAULT_EXCLUSION_REASON,
-        DEFAULT_FLEET_PARALLELISM,
-        OPERATION_SCHEMA_VERSION,
-    )
+    from uv_fleet.core.policy import DEFAULT_EXCLUSION_REASON, DEFAULT_ENGINE_ENV
+    from uv_fleet.runtime.exclusions import DEFAULT_REASON
 
-    mani_path = ROOT / "mani" / "uv-fleet-updater.yaml"
-    shell_path = PYTHON_ROOT / "engine" / "uv-fleet-updater.sh"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     required_uv = project.get("tool", {}).get("uv", {}).get("required-version")
     expected_required = f">={DEFAULT_ENGINE_ENV['UV_FLEET_MIN_UV_VERSION']}"
     violations: list[Violation] = []
     if required_uv != expected_required:
         violations.append(Violation(ROOT / "pyproject.toml", f"tool.uv.required-version must be {expected_required!r}"))
-    violations.extend(_check_engine_policy_defaults(mani_path, shell_path, DEFAULT_ENGINE_ENV))
-    violations.extend(
-        _check_compatibility_policy_copies(
-            mani_path,
-            shell_path,
-            OPERATION_SCHEMA_VERSION,
-            DEFAULT_EXCLUSION_REASON,
-            DEFAULT_FLEET_PARALLELISM,
-        )
-    )
+    if DEFAULT_REASON != DEFAULT_EXCLUSION_REASON:
+        violations.append(Violation(PYTHON_ROOT / "runtime" / "exclusions.py", "default exclusion reason drifted from core policy"))
     return violations
 
 
@@ -521,6 +460,7 @@ def main() -> int:
         check_backend_boundaries,
         check_frontend_boundaries,
         check_frontend_local_only,
+        check_frontend_governance_contract,
         check_runtime_persistence_boundary,
         check_i18n_resources,
         check_ssot_contract,
@@ -541,7 +481,6 @@ def main() -> int:
         check_sqlite_persistence_contract,
         check_execution_contract,
         check_snapshot_projection_contract,
-        check_state_vocabulary_artifact,
         check_policy_default_consistency,
         check_release_version_consistency,
     )

@@ -1,26 +1,24 @@
 from functools import lru_cache
 
-from uv_fleet.integrations.product_runner import ProductOperationRunner
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
-from uv_fleet.services.dependencies import DependencyCampaignService
+from uv_fleet.runtime.workflows import WorkflowStore
+from uv_fleet.services.campaigns import CampaignService
+from uv_fleet.services.capability_executor import CapabilityExecutor
 from uv_fleet.services.command_center import CommandCenterService
-from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.security import SecurityService
+from uv_fleet.services.dependencies import DependencyCampaignService
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.filesystem import FilesystemService
 from uv_fleet.services.fleet import FleetService
 from uv_fleet.services.locations import LocationService
-from uv_fleet.services.operations import OperationService
+from uv_fleet.services.migration import MigrationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
+from uv_fleet.services.security import SecurityService
 from uv_fleet.services.system_health import SystemHealthService
-from uv_fleet.services.campaigns import CampaignService
 from uv_fleet.services.workflows import WorkflowScheduler, WorkflowService
-from uv_fleet.runtime.workflows import WorkflowStore
 
 
 @lru_cache
@@ -42,7 +40,12 @@ def journal() -> Journal:
 
 @lru_cache
 def execution_coordinator() -> ExecutionCoordinator:
-    return ExecutionCoordinator(ExecutionLeaseManager(local_database()))
+    return ExecutionCoordinator.for_database(local_database())
+
+
+@lru_cache
+def capability_executor() -> CapabilityExecutor:
+    return CapabilityExecutor(journal(), execution_coordinator())
 
 
 @lru_cache
@@ -91,18 +94,15 @@ def security_service() -> SecurityService:
 
 
 @lru_cache
-def operation_service() -> OperationService:
-    return OperationService(ProductOperationRunner(), journal(), execution_coordinator())
-
-
-@lru_cache
 def fleet_service() -> FleetService:
-    return FleetService(repository_service(), operation_service(), local_state(), migration_service())
+    return FleetService(repository_service(), local_state(), migration_service())
 
 
 @lru_cache
 def run_manager() -> FleetRunManager:
-    return FleetRunManager(fleet_service(), journal(), execution_coordinator())
+    return FleetRunManager(
+        fleet_service(), capability_executor(), journal(), execution_coordinator()
+    )
 
 
 @lru_cache

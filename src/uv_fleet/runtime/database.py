@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from uv_fleet.integrations.exclusions import (
+from uv_fleet.runtime.exclusions import (
     advance_state_revision,
     default_state_database,
     ensure_exclusion_schema,

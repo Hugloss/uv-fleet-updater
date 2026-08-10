@@ -1,123 +1,75 @@
-# AGENTS.md — UV Fleet contributor contract
+# UV Fleet contributor guide
 
-UV Fleet is designed so junior developers and coding agents can make safe changes without understanding the whole system first.
+UV Fleet is pre-live. Prefer the cleanest current architecture over compatibility with deleted internal APIs.
 
 ## Start here
 
 1. Read `docs/development/CODE_TOUR.md`.
-2. Decide whether your change belongs to the **write path**, **read path**, **integration boundary**, or **React presentation**.
-3. Follow the dependency direction below.
-4. Add/adjust tests before changing canonical state semantics.
-5. Run `make generate` after contract/model changes.
-6. Run `make check-generated`, `make architecture`, and the relevant tests before finishing.
+2. Use `uv run uv-fleet dev architecture` to inspect the current write/read paths.
+3. Put behavior in the owning layer; do not create shadow state.
+4. Run `make architecture` and `make check-generated` before finishing.
 
 ## Dependency direction
 
-Backend:
-
 ```text
-api → services → core
-         ↓
- integrations / runtime
+API -> services -> core/runtime/integrations -> engine adapters
+                         core has no service/API dependency
+React -> HTTP API only
 ```
 
-Frontend:
+## Three SSOT rules
 
-```text
-app → pages → features → components
-             ↓
-           api / i18n
-```
+1. **Durable facts:** SQLite locations/exclusions + append-only Journal own persisted application facts.
+2. **Read truth:** acquire one `LocalStateReadView`; derive UI state with pure projections. Do not persist summaries/attention/readiness as parallel truth.
+3. **Execution truth:** capability policy lives in `core/capabilities.py`; one-repository execution/commit lives in `CapabilityExecutor`; fleet lifecycle lives in `FleetRunManager`.
 
-Rules:
+## Add a capability
 
-- `core` never imports API, services, runtime, or integrations.
-- services do not import FastAPI routes.
-- subprocess/Git/uv calls belong in integrations or the standalone engine boundary.
-- FastAPI routes translate HTTP ↔ service calls; do not build workflows in routes.
-- React HTTP goes through `ux/src/api/client.ts`; no feature/component may call `fetch()` directly.
-- user-facing React strings use i18n resources.
+Use the Capability Registry. Do not add action-specific execution branches to `FleetService` or React when a capability definition can express the rule. See `docs/development/ADDING_A_CAPABILITY.md`.
 
-## Three non-negotiable SSOT rules
+## Engine
 
-1. **Facts:** `OperationReport` and append-only journal events are canonical historical facts. Never recover business state by parsing stdout or UI state.
-2. **Writes:** `Journal` is the only writer of operation/run facts. `LocalDatabase` is the only durable app database. Do not add shadow result/run/issue/history stores.
-3. **Reads:** capture one `LocalStateReadView` / `JournalReadView`, then derive current state through pure core projections. Do not mutate projections or mix revisions.
+There is one native Python engine under `src/uv_fleet/engine/`. GUI and CLI use the same implementation. Do not add shell/mani/legacy execution paths. Command execution must go through the typed cancellable command layer.
 
-Detailed invariants: `docs/development/SSOT.md`.
+## Runtime execution
 
-## Adding a capability
+Application layers use `ExecutionCoordinator` / `ExecutionSession`. The SQLite execution lease store is private runtime infrastructure and must not be imported by services, API, or integrations.
 
-Use the Capability Registry. Do not add action-specific branches back into `FleetService` or `ProductOperationRunner`.
+## Frontend architecture
 
-See `docs/development/ADDING_A_CAPABILITY.md`.
+Use strict ownership:
+
+- `ux/src/app/`: shell orchestration, providers, pages, and truly app-global state such as the active fleet run.
+- `ux/src/features/<feature>/`: feature UI plus small single-purpose hooks. Other layers may import a feature only through its named `<Feature>Feature.ts` root file.
+- `ux/src/domain/`: framework-agnostic API contracts, business rules, transforms, and reusable cross-feature logic.
+- `ux/src/components/common/`: business-free UI primitives.
+
+Do not create controller/manager/aggregator hooks. Pages compose focused hooks directly. Feature hooks may access the backend only through `ApiClientProvider`; raw `fetch` belongs only in `app/createApiClient.ts`. Every write goes through the token-based `MutationController` and returns `WriteCommandResult` (`saved`, `saved-refresh-required`, `stale`, or `write-error`). Handled API failures are recorded only by the bounded session `appDiagnosticStore`, which owns redaction and deduplication. Do not add aggregate `utils.ts`/`helpers.ts` junk drawers: helper-like modules must have one narrow owner responsibility. Do not add `index.ts` barrels, relative source imports, or `any`. ESLint, Dependency Cruiser, Knip, and `make architecture` are build-time architecture gates.
 
 ## Generated files
 
-Never hand-edit generated machine contracts:
+Never hand-edit:
 
 - `ux/openapi.json`
-- `ux/src/api/generated/`
-- `src/uv_fleet/engine/generated/`
+- `ux/src/domain/api/generated/schema.d.ts`
+- `ux/src/domain/api/generated/enums.ts`
+- `ux/src/domain/api/generated/contracts.json`
 
-Use:
+Run `make generate` and `make check-generated`.
 
-```bash
-make generate
-make check-generated
-```
+## Junior/default UX
 
-See `docs/development/GENERATED_FILES.md`.
+Standard mode must keep the guided path obvious: select repos -> Check -> fix issues -> Preview -> Update -> inspect -> Prepare review. Advanced tools/diagnostics belong in Tools or Settings -> Advanced.
 
-## Junior-first UX contract
+## Size / complexity
 
-The default GUI is a task interface:
-
-```text
-Select repositories → Check fleet → Resolve issues → Preview updates → Update → Inspect / Prepare review
-```
-
-- Standard mode is the default.
-- advanced capabilities belong in Tools.
-- technical diagnostics belong under Settings → Advanced or expandable Technical details.
-- do not restore a monolithic Overview page.
-- default failures explain **What happened / What this means / What to do** before codes/IDs.
-
-## Engine contract
-
-`src/uv_fleet/engine/uv-fleet-updater.sh` is only a thin standalone launcher. Deterministic shell responsibilities are split under `engine/shell/`; application execution enters through the typed Python `EngineRunner`/`EngineInvocation` boundary.
-
-Do not rebuild a monolithic engine script. See `docs/development/ENGINE.md`.
-
-## Code-size limits
-
-Hard ceilings:
-
-- Python source/test: 600 lines
-- Python function: 70 lines
-- Python class: 220 lines
-- TS/TSX source/test: 600 lines
-- shell module: 500 lines
-
-Prefer a clear owner module well before the ceiling.
+Architecture checks enforce source-size and ownership limits. Prefer focused pure modules over generic frameworks.
 
 ## Debugging
 
-To trace a durable fleet run:
-
 ```bash
-uv run uv-fleet dev explain-run <fleet-run-id>
+uv run uv-fleet dev architecture
+uv run uv-fleet dev explain-run <run-id>
 ```
 
 See `docs/development/DEBUGGING.md`.
-
-## Before you finish
-
-```bash
-make generate          # only if contracts/models changed
-make check-generated
-make architecture
-uv run pytest
-```
-
-If frontend dependencies are installed, also run `make check-ux`.

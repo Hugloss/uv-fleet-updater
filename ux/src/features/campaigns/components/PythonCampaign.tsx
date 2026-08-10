@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { OperationAction, PythonCampaignMode, ReadinessState } from "@/api/generated/enums";
-import type { OperationAction as OperationActionType, PythonCampaignPreview, PythonTarget } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { OperationAction, PythonCampaignMode, ReadinessState } from "@/domain/api/generated/enums";
+import type { OperationAction as OperationActionType, PythonCampaignPreview, PythonTarget } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface Props {
   preview: PythonCampaignPreview | null;

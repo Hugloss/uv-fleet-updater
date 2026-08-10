@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 from uv_fleet.core.capabilities import (
@@ -11,7 +10,6 @@ from uv_fleet.core.capabilities import (
 )
 from uv_fleet.core.vocabulary import FleetScope, OperationAction, PythonCampaignMode, ResultFreshness
 from uv_fleet.core.models.fleet import FleetRepository, FleetSnapshot, OperationState
-from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.repository import RepositoryCatalogEntry, RepositoryIdentity
 from uv_fleet.core.models.target import DependencyGroupTarget, DependencyTarget, OperationTarget, PythonTarget
 from uv_fleet.core.projections import (
@@ -21,18 +19,13 @@ from uv_fleet.core.projections import (
     build_review_preparation,
     readiness_from_init,
 )
-from uv_fleet.runtime.coordinator import ExecutionSession
 from uv_fleet.runtime.journal_view import JournalReadView
 from uv_fleet.runtime.state import LocalState, LocalStateReadView
 from uv_fleet.services.campaigns import dependency_group_packages, is_simple_requires_python, python_configuration
 from uv_fleet.services.dependencies import dependency_usage
-from uv_fleet.services.fleet_execution import execute_fleet_operations
 from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.operations import OperationService
 from uv_fleet.services.repositories import RepositoryService
 
-StartCallback = Callable[[RepositoryIdentity], None]
-CancelCallback = Callable[[], bool]
 
 
 class FleetService:
@@ -41,12 +34,10 @@ class FleetService:
     def __init__(
         self,
         repositories: RepositoryService,
-        operations: OperationService,
         state: LocalState,
         migration: MigrationService,
     ) -> None:
         self._repositories = repositories
-        self._operations = operations
         self._state = state
         self._migration = migration
 
@@ -77,30 +68,6 @@ class FleetService:
         for prerequisite in capability.prerequisites:
             self._validate_prerequisite(prerequisite, selected, action, target, state.journal)
         return selected
-
-    def execute(
-        self,
-        action: OperationAction,
-        *,
-        fleet_run_id: str,
-        targets: list[RepositoryCatalogEntry],
-        target: OperationTarget | None,
-        on_start: StartCallback,
-        fleet_execution: ExecutionSession,
-        cancel_requested: CancelCallback,
-    ) -> list[OperationExecution]:
-        capability = capability_for(action, target)
-        return execute_fleet_operations(
-            self._operations,
-            targets,
-            action,
-            fleet_run_id,
-            target,
-            on_start,
-            fleet_execution,
-            cancel_requested,
-            parallel_safe=capability.descriptor.parallel_safe,
-        )
 
     def _select_targets(
         self,

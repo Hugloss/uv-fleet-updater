@@ -1,18 +1,13 @@
-# Deterministic engine
+# Native engine
 
-The standalone engine must work without importing FastAPI/Pydantic application code.
+`src/uv_fleet/engine/` is the single deterministic engine for GUI and CLI.
 
-`uv-fleet-updater.sh` is intentionally a tiny launcher. Its shell modules are grouped by responsibility:
+- `command.py`: typed cancellable subprocess execution
+- `context.py`: immutable operation context
+- `git.py`: Git inspection/fingerprint helpers
+- `project.py`: project/policy inspection
+- `reporting.py`: canonical report/provenance builders
+- `operations/`: Init/Plan/Update/Verify/Prepare Review implementations
+- `runner.py`: action dispatch into those focused operations
 
-- `bootstrap.sh` — environment/defaults/tool helpers
-- `git.sh` — Git readiness/preparation
-- `project.sh` — uv/project inspection and snapshots
-- `reporting.sh` — report/provenance rendering
-- `readiness.sh` — Init/baseline gates
-- `updates.sh` — Plan/Update/Verify/Review operations
-- `commands.sh` — standalone utility commands
-- `dispatch.sh` — action dispatch only
-
-The installed application enters through typed `EngineInvocation` and `EngineRunner`, which translate a repository operation into the standalone engine contract and validate its JSON report.
-
-Do not put all engine logic back into the launcher.
+Do not add a shell or alternate compatibility engine. Tests should fake `CommandRunner`-level behavior or use temporary Git repositories.

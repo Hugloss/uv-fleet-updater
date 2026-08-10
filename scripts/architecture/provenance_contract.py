@@ -17,8 +17,8 @@ def check_provenance_contract() -> list[Violation]:
     repository_path = PYTHON_ROOT / "core" / "models" / "repository.py"
     run_path = PYTHON_ROOT / "core" / "models" / "run.py"
     fleet_path = PYTHON_ROOT / "core" / "models" / "fleet.py"
-    shell_path = PYTHON_ROOT / "engine" / "uv-fleet-updater.sh"
-    shell_root = PYTHON_ROOT / "engine" / "shell"
+    reporting_path = PYTHON_ROOT / "engine" / "reporting.py"
+    fingerprint_path = PYTHON_ROOT / "engine" / "git.py"
 
     if OperationReport.model_fields["provenance"].annotation is not OperationProvenance:
         violations.append(Violation(operation_path, "OperationReport.provenance must be the operation provenance SSOT"))
@@ -35,55 +35,34 @@ def check_provenance_contract() -> list[Violation]:
         violations.append(Violation(run_path, "FleetRunEvent must expose explicit fleet_run_id and no ambiguous run_id"))
 
     view_path = PYTHON_ROOT / "runtime" / "journal_view.py"
-    view_text = view_path.read_text(encoding="utf-8")
-    if "repository_key = repository_id(repository)" not in view_text:
+    if "repository_key = repository_id(repository)" not in view_path.read_text(encoding="utf-8"):
         violations.append(Violation(view_path, "JournalReadView must key repository queries through canonical repository_id"))
 
     provenance_path = PYTHON_ROOT / "core" / "models" / "provenance.py"
     provenance_text = provenance_path.read_text(encoding="utf-8")
     if "validate_state_id" not in provenance_text:
         violations.append(Violation(provenance_path, "repository fingerprint IDs must be validated from canonical content"))
-    fleet_text = fleet_path.read_text(encoding="utf-8")
-    if "validate_derived_read_model" not in fleet_text:
+    if "validate_derived_read_model" not in fleet_path.read_text(encoding="utf-8"):
         violations.append(Violation(fleet_path, "fleet snapshot IDs must be validated from canonical snapshot content"))
     if "validate_time_order" not in run_path.read_text(encoding="utf-8"):
         violations.append(Violation(run_path, "fleet lifecycle timestamps must enforce canonical ordering"))
 
-    _check_aware_datetime(FleetRunState, "accepted_at", run_path, violations)
-    _check_aware_datetime(FleetRunState, "started_at", run_path, violations)
-    _check_aware_datetime(FleetRunState, "finished_at", run_path, violations)
+    for field in ("accepted_at", "started_at", "finished_at"):
+        _check_aware_datetime(FleetRunState, field, run_path, violations)
     _check_aware_datetime(FleetRunEvent, "generated_at", run_path, violations)
 
-    shell = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
-        path.read_text(encoding="utf-8") for path in sorted(shell_root.glob("*.sh"))
-    )
-    required_shell = (
-        '"provenance": %s',
-        '"repository_id": "%s"',
-        "UV_FLEET_OPERATION_ID",
-        "UV_FLEET_FLEET_RUN_ID",
-        "PROVENANCE_BEFORE_JSON",
-        "capture_repository_state",
-    )
-    for token in required_shell:
-        if token not in shell:
-            violations.append(Violation(shell_path, f"engine provenance output is missing {token}"))
-    if 'printf \'  "run_id":' in shell or 'printf \'  "generated_at":' in shell:
-        violations.append(Violation(shell_path, "engine operation reports must not emit legacy top-level run_id/generated_at"))
-    if "UV_FLEET_RUN_ID" in shell:
-        violations.append(Violation(shell_path, "engine must not reintroduce ambiguous UV_FLEET_RUN_ID; use fleet/operation identity"))
+    reporting_text = reporting_path.read_text(encoding="utf-8")
+    for token in ("OperationProvenance(", "operation_id=context.operation_id", "fleet_run_id=context.fleet_run_id", "repository_id=context.identity.repository_id"):
+        if token not in reporting_text:
+            violations.append(Violation(reporting_path, f"native engine provenance construction missing {token!r}"))
+    if "RepositoryStateFingerprint(" not in fingerprint_path.read_text(encoding="utf-8"):
+        violations.append(Violation(fingerprint_path, "native engine must capture typed repository fingerprints"))
     return violations
 
 
-def _check_aware_datetime(
-    model: type[object],
-    field: str,
-    path: object,
-    violations: list[Violation],
-) -> None:
+def _check_aware_datetime(model: type[object], field: str, path: object, violations: list[Violation]) -> None:
     annotation = model.model_fields[field].annotation  # type: ignore[attr-defined]
     if annotation is AwareDatetime:
         return
-    args = getattr(annotation, "__args__", ())
-    if AwareDatetime not in args:
+    if AwareDatetime not in getattr(annotation, "__args__", ()):
         violations.append(Violation(path, f"{model.__name__}.{field} must use timezone-aware datetime provenance"))

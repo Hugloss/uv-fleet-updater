@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 
-import { OperationAction as OperationActionValue, RiskLevel } from "@/api/generated/enums";
-import type { FleetAttention, OperationAction } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
-import { explanationCopy } from "@/features/repositories/explanations";
+import { OperationAction as OperationActionValue, RiskLevel } from "@/domain/api/generated/enums";
+import type { FleetAttention, OperationAction } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { explanationKeys } from "@/domain/presentation/repositoryExplanations";
 
 interface AttentionCenterProps {
   attention: FleetAttention | null;
@@ -44,14 +44,14 @@ export function AttentionCenter({ attention, actionsDisabled, onRun, onHelp }: A
         <div className="attention-groups">
           {groups.map((group) => {
             const repositories = group.repositories ?? [];
-            const copy = explanationCopy(t, group.reason_code);
+            const copy = explanationKeys(group.reason_code);
             const repositoryIds = repositories.map((item) => item.repository.repository_id);
             return (
               <article className="attention-group" key={group.reason_code}>
                 <div className="attention-group-heading">
                   <div>
                     <StatusBadge label={group.risk} tone={riskTone(group.risk)} />
-                    <strong>{copy.what}</strong>
+                    <strong>{t(copy.what)}</strong>
                     <small>{t("attention.repositoryCount", { count: repositories.length })}</small>
                   </div>
                   <button
@@ -63,7 +63,7 @@ export function AttentionCenter({ attention, actionsDisabled, onRun, onHelp }: A
                     {t("attention.recheck")}
                   </button>
                 </div>
-                <div className="issue-guidance"><div><span>{t("attention.whatHappened")}</span><p>{copy.reason}</p></div><div><span>{t("attention.whatItMeans")}</span><p>{copy.impact}</p></div><div><span>{t("attention.whatToDo")}</span><p>{copy.nextAction}</p></div></div>
+                <div className="issue-guidance"><div><span>{t("attention.whatHappened")}</span><p>{t(copy.reason)}</p></div><div><span>{t("attention.whatItMeans")}</span><p>{t(copy.impact)}</p></div><div><span>{t("attention.whatToDo")}</span><p>{t(copy.nextAction)}</p></div></div>
                 {onHelp ? <button className="text-button" type="button" onClick={onHelp}>{t("attention.help")}</button> : null}
                 <div className="attention-repositories">
                   {repositories.map((item) => (

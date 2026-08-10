@@ -15,9 +15,9 @@ from uv_fleet.core.models.provenance import OperationProvenance
 from uv_fleet.core.models.recipe import SecurityFinding, UvRecipeResult
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import UvRecipeTarget
-from uv_fleet.core.ports.operation_runner import OperationCancelledError
+from uv_fleet.engine.errors import OperationCancelledError
 from uv_fleet.core.time import utc_now
-from uv_fleet.integrations.commands import CommandCancelledError, run_command
+from uv_fleet.engine.command import CommandCancelledError, run_command
 
 MAX_OUTPUT = 80_000
 

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
-import { OperationAction } from "@/api/generated/enums";
-import type { FleetSnapshot } from "@/api/models";
+import { OperationAction } from "@/domain/api/generated/enums";
+import type { FleetSnapshot } from "@/domain/api/models";
 
 interface SnapshotProvenanceProps {
   fleet: FleetSnapshot | null;

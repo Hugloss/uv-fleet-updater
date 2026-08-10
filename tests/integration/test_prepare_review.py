@@ -6,7 +6,7 @@ from pathlib import Path
 from uv_fleet.core.vocabulary import OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.target import DependencyTarget
-from uv_fleet.integrations.engine import EngineRunner
+from uv_fleet.engine.runner import EngineRunner
 
 
 def git(repository: Path, *args: str) -> str:

@@ -1,0 +1,19 @@
+.repository-panel { margin-top: var(--space-xlarge); }
+.repository-toolbar { display: grid; gap: 12px; margin: 16px 0; padding: 12px 0 2px; border-top: 1px solid var(--border-subtle); }
+.repository-selection, .repository-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.repository-selection strong { margin-right: 2px; }
+.repository-visible-count { margin-left: auto; color: var(--text-muted); font-size: .78rem; font-weight: 700; }
+.repository-filters input { flex: 1; min-width: 220px; padding: 9px 11px; }
+.table-shell { margin-top: 12px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 13px 12px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+th { color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
+td { color: var(--text-secondary); }
+td strong { color: var(--text-primary); }
+td small { display: block; margin-top: 4px; color: var(--text-muted); }
+tbody tr { transition: background var(--motion-fast) ease; }
+tbody tr:hover { background: var(--surface-subtle); }
+.repository-row--excluded { opacity: .7; background: var(--surface-subtle); }
+.repository-row--excluded td { color: var(--text-muted); }
+.selection-column { width: 38px; text-align: center; }
+.selection-column input { width: 16px; height: 16px; }

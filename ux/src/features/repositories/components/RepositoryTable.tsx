@@ -2,11 +2,11 @@ import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FleetScope, GitBranchState, OperationAction as OperationActionValue, ReadinessState as ReadinessValue, ResultFreshness, Verdict as VerdictValue } from "@/api/generated/enums";
-import type { FleetRepository, OperationAction, ReadinessState, Verdict } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
-import { verdictLabel, verdictTone } from "@/features/operations/presentation";
-import { explanationCopy } from "@/features/repositories/explanations";
+import { FleetScope, GitBranchState, OperationAction as OperationActionValue, ReadinessState as ReadinessValue, ResultFreshness, Verdict as VerdictValue } from "@/domain/api/generated/enums";
+import type { FleetRepository, OperationAction, ReadinessState, Verdict } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { verdictKey, verdictTone } from "@/domain/presentation/operations";
+import { explanationKeys } from "@/domain/presentation/repositoryExplanations";
 
 interface RepositoryTableProps {
   repositories: FleetRepository[];
@@ -75,7 +75,7 @@ export function RepositoryTable({ repositories, selectedIds = [], onSelectionCha
   return <>
     {onSelectionChange ? <div className="repository-toolbar">
       <div className="repository-selection"><strong>{t("repositories.selection.selected", { count: selected.size })}</strong><button className="text-button" type="button" onClick={selectAll}>{t("repositories.selection.all")}</button><button className="text-button" type="button" onClick={selectReady}>{t("repositories.selection.ready")}</button><button className="text-button" type="button" onClick={selectAttention}>{t("repositories.selection.attention")}</button><button className="text-button" type="button" onClick={() => onSelectionChange([])}>{t("repositories.selection.clear")}</button></div>
-      <div className="repository-filters"><input aria-label={t("repositories.search")} placeholder={t("repositories.search")} value={query} onChange={(event) => setQuery(event.target.value)} />{(["all", "attention", "ready"] as const).map((item) => <button className={filter === item ? "filter-chip filter-chip--active" : "filter-chip"} key={item} type="button" onClick={() => setFilter(item)}>{t(`repositories.filters.${item}`)}</button>)}</div>
+      <div className="repository-filters"><input aria-label={t("repositories.search")} placeholder={t("repositories.search")} value={query} onChange={(event) => setQuery(event.target.value)} />{(["all", "attention", "ready"] as const).map((item) => <button className={filter === item ? "filter-chip filter-chip--active" : "filter-chip"} key={item} type="button" onClick={() => setFilter(item)}>{t(`repositories.filters.${item}`)}</button>)}<span className="repository-visible-count">{t("repositories.visibleCount", { visible: visible.length, total: repositories.length })}</span></div>
     </div> : null}
     <div className="table-shell">
       <table>
@@ -89,15 +89,15 @@ export function RepositoryTable({ repositories, selectedIds = [], onSelectionCha
           <th>{t("repositories.columns.action")}</th>
         </tr></thead>
         <tbody>{visible.map((repo) => {
-          const copy = explanationCopy(t, repo.guidance.reason_code);
+          const copy = explanationKeys(repo.guidance.reason_code);
           const id = repo.repository.repository_id;
           return <tr className={repo.scope === FleetScope.EXCLUDED ? "repository-row--excluded" : undefined} key={id}>
             {onSelectionChange ? <td className="selection-column"><input aria-label={t("repositories.selection.repository", { name: repo.repository.name })} type="checkbox" disabled={repo.scope === FleetScope.EXCLUDED} checked={selected.has(id)} onChange={(event) => onSelectionChange(event.target.checked ? [...selected, id] : [...selected].filter((item) => item !== id))} /></td> : null}
-            <td><strong>{repo.repository.name}</strong><small>{repo.repository.path}</small></td>
-            <td><StatusBadge label={readinessLabel(t, repo.readiness_state)} tone={readinessTone(repo.readiness_state)} /></td>
-            <td>{copy.what}</td><td>{copy.nextAction}</td>
-            {advanced ? <><td><StatusBadge label={t(repo.scope === FleetScope.EXCLUDED ? "repositories.scope.excluded" : "repositories.scope.included")} tone={repo.scope === FleetScope.EXCLUDED ? "neutral" : "success"} /></td><td>{branchLabel(t, repo, t("repositories.notChecked"))}</td><td><StatusBadge label={verdictLabel(t, operationVerdict(repo, OperationActionValue.PLAN))} tone={verdictTone(operationVerdict(repo, OperationActionValue.PLAN))} /></td><td><StatusBadge label={verdictLabel(t, operationVerdict(repo, OperationActionValue.UPDATE))} tone={verdictTone(operationVerdict(repo, OperationActionValue.UPDATE))} /></td><td><StatusBadge label={verdictLabel(t, operationVerdict(repo, OperationActionValue.VERIFY))} tone={verdictTone(operationVerdict(repo, OperationActionValue.VERIFY))} /></td></> : null}
-            <td><button className="text-button" type="button" disabled={actionsDisabled} onClick={() => onSetExcluded(repo.repository.path, repo.scope !== FleetScope.EXCLUDED)}>{t(repo.scope === FleetScope.EXCLUDED ? "repositories.actions.include" : "repositories.actions.exclude")}</button></td>
+            <td data-label={t("repositories.columns.repository")}><strong>{repo.repository.name}</strong><small>{repo.repository.path}</small></td>
+            <td data-label={t("repositories.columns.readiness")}><StatusBadge label={readinessLabel(t, repo.readiness_state)} tone={readinessTone(repo.readiness_state)} /></td>
+            <td data-label={t("repositories.columns.reason")}>{t(copy.what)}</td><td data-label={t("repositories.columns.nextAction")}>{t(copy.nextAction)}</td>
+            {advanced ? <><td data-label={t("repositories.columns.scope")}><StatusBadge label={t(repo.scope === FleetScope.EXCLUDED ? "repositories.scope.excluded" : "repositories.scope.included")} tone={repo.scope === FleetScope.EXCLUDED ? "neutral" : "success"} /></td><td data-label={t("repositories.columns.branch")}>{branchLabel(t, repo, t("repositories.notChecked"))}</td><td data-label={t("repositories.columns.lastPlan")}><StatusBadge label={t(verdictKey(operationVerdict(repo, OperationActionValue.PLAN)))} tone={verdictTone(operationVerdict(repo, OperationActionValue.PLAN))} /></td><td data-label={t("repositories.columns.lastUpdate")}><StatusBadge label={t(verdictKey(operationVerdict(repo, OperationActionValue.UPDATE)))} tone={verdictTone(operationVerdict(repo, OperationActionValue.UPDATE))} /></td><td data-label={t("repositories.columns.lastVerify")}><StatusBadge label={t(verdictKey(operationVerdict(repo, OperationActionValue.VERIFY)))} tone={verdictTone(operationVerdict(repo, OperationActionValue.VERIFY))} /></td></> : null}
+            <td data-label={t("repositories.columns.action")}><button className="text-button" type="button" disabled={actionsDisabled} onClick={() => onSetExcluded(repo.repository.path, repo.scope !== FleetScope.EXCLUDED)}>{t(repo.scope === FleetScope.EXCLUDED ? "repositories.actions.include" : "repositories.actions.exclude")}</button></td>
           </tr>;
         })}</tbody>
       </table>

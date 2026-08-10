@@ -8,15 +8,14 @@ from uv_fleet import __version__
 from uv_fleet.core.vocabulary import OperationAction, SystemHealthStatus
 from uv_fleet.core.capabilities import capability_for
 from uv_fleet.core.projections.explanation import explain_operation
-from uv_fleet.integrations.engine import EngineRunner
-from uv_fleet.integrations.exclusions import DEFAULT_REASON
+from uv_fleet.runtime.exclusions import DEFAULT_REASON
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.coordinator import ExecutionBusyError, ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
+from uv_fleet.runtime.execution import ExecutionBusyError, ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.state import LocalState
-from uv_fleet.services.operations import OperationService
+from uv_fleet.services.capability_executor import CapabilityExecutor
 from uv_fleet.services.system_health import SystemHealthService
+from uv_fleet.services.developer import architecture_report
 
 DIRECT_ACTIONS = (
     OperationAction.INIT,
@@ -60,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     dev_subparsers = dev.add_subparsers(dest="dev_command")
     explain_run = dev_subparsers.add_parser("explain-run", help="Trace one durable fleet run")
     explain_run.add_argument("fleet_run_id")
+    dev_subparsers.add_parser("architecture", help="Print the current write/read paths and removed legacy architecture")
     return parser
 
 
@@ -75,9 +75,9 @@ def _run_operation(args: argparse.Namespace) -> int:
     repository = args.repository.expanduser().resolve()
     database = LocalDatabase()
     journal = Journal(database)
-    service = OperationService(EngineRunner(), journal, ExecutionCoordinator(ExecutionLeaseManager(database)))
+    service = CapabilityExecutor(journal, ExecutionCoordinator.for_database(database))
     try:
-        result = service.run(repository, OperationAction(args.action))
+        result = service.run_direct(repository, OperationAction(args.action))
     except ExecutionBusyError as exc:
         print(str(exc))
         return 2
@@ -179,5 +179,8 @@ def main(argv: list[str] | None = None) -> int:
         return _manage_exclusions(args)
     if args.command == "dev" and args.dev_command == "explain-run":
         return _explain_run(args)
+    if args.command == "dev" and args.dev_command == "architecture":
+        print(architecture_report())
+        return 0
     build_parser().print_help()
     return 0

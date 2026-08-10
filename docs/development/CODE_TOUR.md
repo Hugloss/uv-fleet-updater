@@ -1,40 +1,38 @@
 # Code tour
 
-UV Fleet deliberately separates **admission**, **execution**, **facts**, and **read models**.
+UV Fleet separates **admission**, **fleet lifecycle**, **one-repository execution**, **facts**, and **read models**.
 
-## Write path: starting a fleet run
+## Write path
 
 ```text
 React
   ↓ POST /api/fleet/runs
 api/routes/fleet.py
   ↓
-services/run_manager.py       lifecycle orchestration
+services/run_manager.py          fleet lifecycle + parallel orchestration
   ↓
-services/fleet.py             target selection + prerequisites
+services/fleet.py                target selection + prerequisites
   ↓
-core/capabilities.py          capability policy
+core/capabilities.py             capability policy
   ↓
-services/operations.py        execute + commit one operation
+services/capability_executor.py  execute + commit one repository result
   ↓
-integrations/product_runner.py
+engine / recipe / campaign / migration adapter
   ↓
-engine / recipe / campaign runner
-  ↓
-runtime/journal.py            immutable fact commit
+runtime/journal.py               immutable fact commit
 ```
 
-Why the boundaries exist:
+Ownership:
 
-- **route** owns HTTP translation only;
-- **run manager** owns run lifecycle;
-- **fleet service** owns admission/target selection;
-- **capability registry** owns extension policy;
-- **operation service** owns the operation commit boundary;
-- **integration runner** performs external effects;
-- **journal** owns immutable durable facts.
+- route: HTTP translation only;
+- FleetRunManager: lifecycle of one fleet run;
+- FleetService: which repositories may run and why;
+- Capability Registry: extension/admission policy;
+- CapabilityExecutor: perform one resolved capability and commit its report;
+- engine/adapters: external Git/uv effects;
+- Journal: immutable durable operation/run facts.
 
-## Read path: showing current fleet state
+## Read path
 
 ```text
 SQLite
@@ -45,20 +43,24 @@ JournalReadView
   ↓
 core/projections/*
   ↓
-FleetSnapshot
+FleetSnapshot / product projections
   ↓
 FastAPI
   ↓
-React
+ApiClientProvider + runtime contracts
+  ↓
+focused feature hooks
+  ↓
+app page composition
 ```
 
 A projection is not another store. It is a pure answer derived from one pinned database cut.
 
 ## Where should my change go?
 
-- New uv command/capability → `core/capabilities.py` + integration runner.
+- New uv command/capability → `core/capabilities.py` + owning typed engine/adapter.
 - New historical fact → core model + Journal write contract.
 - New current-state view → `core/projections/`.
-- New HTTP shape → API schema/model + generated contracts.
-- New UI presentation → feature/page + i18n.
-- New local coordination behavior → runtime execution coordinator/database boundary.
+- New HTTP shape → API model/route + generated contracts.
+- New feature UI data → one focused feature hook through `ApiClientProvider`; shared business logic → `domain`; app-global lifecycle only → `app` provider. Do not create aggregator/controller hooks.
+- New execution coordination rule → `runtime/execution/` behind `ExecutionCoordinator`.

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CommandSafety, OperationAction, OperationTargetKind, UvRecipeId } from "@/api/generated/enums";
-import type { FleetCommandCenter as CommandCenterModel, OperationTarget } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
-import { outcomeLabel, outcomeTone } from "@/features/operations/presentation";
+import { CommandSafety, OperationAction, OperationTargetKind, UvRecipeId } from "@/domain/api/generated/enums";
+import type { FleetCommandCenter as CommandCenterModel, OperationTarget } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
+import { outcomeKey, outcomeTone } from "@/domain/presentation/operations";
 
 interface Props {
   center: CommandCenterModel | null;
@@ -36,7 +36,7 @@ export function FleetCommandCenter({ center, actionsDisabled, onRun }: Props) {
               <span><strong>{row.needs_attention}</strong>{t("commands.attention")}</span>
               <span><strong>{row.not_run}</strong>{t("commands.notRun")}</span>
             </div>
-            {row.latest_outcome ? <StatusBadge label={outcomeLabel(t, row.latest_outcome)} tone={outcomeTone(row.latest_outcome)} /> : null}
+            {row.latest_outcome ? <StatusBadge label={t(outcomeKey(row.latest_outcome))} tone={outcomeTone(row.latest_outcome)} /> : null}
             <div className="campaign-actions">
               <button className="button button--secondary" type="button" disabled={actionsDisabled || row.repositories === 0}
                 onClick={() => onRun({ kind: OperationTargetKind.RECIPE, recipe: row.spec.recipe, args: [] })}>

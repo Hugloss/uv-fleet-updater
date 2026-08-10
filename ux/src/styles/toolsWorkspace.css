@@ -1,0 +1,46 @@
+.tool-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.tool-picker-card { display: grid; gap: 8px; min-height: 150px; align-content: start; border: 1px solid var(--border-subtle); border-radius: var(--radius-large); padding: 20px; text-align: left; color: inherit; background: var(--surface-panel); box-shadow: var(--shadow-low); transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
+.tool-picker-card:hover { border-color: var(--status-info-border); transform: translateY(-1px); box-shadow: var(--shadow-medium); }
+.tool-picker-card strong { font-size: 1.08rem; }
+.tool-picker-card span { color: var(--text-secondary); line-height: 1.45; }
+.tool-picker-card small { margin-top: auto; color: var(--text-link); font-weight: 800; }
+.tool-picker-card--advanced { border-style: dashed; background: var(--status-warning-surface); }
+.tool-back { margin-bottom: 14px; }
+.tool-list, .location-list { display: grid; gap: 10px; margin-top: 18px; }
+.tool-row, .location-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--surface-subtle); }
+.tool-row { grid-template-columns: 120px auto minmax(0, 1fr); }
+.tool-row details { grid-column: 1 / -1; }
+.tool-row details code { display: block; margin-top: 8px; white-space: pre-wrap; }
+.campaign-form { display: flex; gap: 10px; margin-top: 16px; }
+.campaign-form input { flex: 1; min-width: 180px; padding: 10px 12px; }
+.campaign-result { display: grid; gap: 14px; margin-top: 16px; }
+.campaign-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.campaign-metrics span { display: flex; gap: 6px; align-items: baseline; padding: 12px; border-radius: var(--radius-medium); background: var(--surface-subtle); color: var(--text-muted); }
+.campaign-metrics strong { color: var(--text-primary); font-size: 1.4rem; }
+.campaign-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.campaign-repositories { display: grid; gap: 8px; }
+.campaign-repository { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 11px 13px; border-radius: var(--radius-medium); background: var(--surface-subtle); }
+.campaign-repository > div { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.campaign-repository small { display: block; width: 100%; color: var(--text-muted); }
+.recipe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 16px; }
+.recipe-card { display: grid; gap: 12px; align-content: start; padding: 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-large); background: var(--surface-subtle); }
+.recipe-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.recipe-card-heading > div { display: grid; gap: 4px; }
+.recipe-card-heading small, .task-runner small, .panel-footnote { color: var(--text-muted); }
+.recipe-metrics { display: flex; gap: 8px; flex-wrap: wrap; }
+.recipe-metrics span { padding: 7px 9px; border-radius: 9px; background: var(--status-neutral-surface); color: var(--text-muted); font-size: .76rem; }
+.recipe-metrics strong { color: var(--text-primary); margin-right: 4px; }
+.task-runner { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, .65fr) auto; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border-radius: var(--radius-large); background: var(--action-primary-soft); }
+.task-runner > div { display: grid; gap: 4px; }
+.task-runner input { min-width: 0; padding: 9px 11px; }
+.security-findings { display: grid; gap: 10px; margin-top: 16px; }
+.security-finding { display: grid; gap: 8px; padding: 14px; border-left: 4px solid var(--status-danger); border-radius: var(--radius-medium); background: var(--status-danger-surface); }
+.security-finding > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.security-finding p { margin: 0; color: var(--text-secondary); }
+.migration-panel .campaign-repositories { margin-top: 14px; }
+.command-output { max-height: 320px; overflow: auto; margin: 10px 0 0; padding: 12px; border-radius: var(--radius-small); background: var(--surface-inverse); color: var(--text-inverse); font-size: .76rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-builder { display: grid; grid-template-columns: minmax(180px, 1fr) 120px auto auto; gap: 10px; align-items: center; margin: 16px 0 12px; }
+.workflow-builder input { min-width: 0; padding: 9px 11px; }
+.workflow-recipes { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
+.inline-check { display: inline-flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: .86rem; }
+.workflow-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 18px; }

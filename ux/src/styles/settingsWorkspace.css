@@ -1,0 +1,24 @@
+.settings-section { display: grid; gap: 4px; }
+.setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 16px 0; border-top: 1px solid var(--border-subtle); }
+.setting-row p { margin: 4px 0 0; max-width: 620px; color: var(--text-secondary); }
+.setting-row > div:last-child { display: flex; align-items: center; gap: 10px; }
+.setting-value { color: var(--text-muted); font-size: .82rem; font-weight: 700; }
+.advanced-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 20px; border: 0; padding: 0; text-align: left; color: inherit; background: transparent; }
+.advanced-toggle > div { display: grid; gap: 5px; }
+.advanced-toggle > div > strong { font-size: 1.1rem; }
+.advanced-toggle small { color: var(--text-secondary); }
+.advanced-toggle > span { font-size: 1.6rem; }
+.advanced-settings__content { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border-subtle); }
+.advanced-settings__content > .notice, .advanced-settings__content > .panel, .advanced-settings__content > .privacy-notice { box-shadow: none; }
+.privacy-notice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; margin-bottom: 20px; padding: 18px 20px; border: 1px solid var(--status-success-border); border-radius: var(--radius-large); background: var(--status-success-surface); }
+.privacy-notice p { margin: 5px 0; color: var(--text-secondary); }
+.privacy-notice small { color: var(--text-muted); }
+.privacy-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.privacy-badges span { border-radius: var(--radius-pill); padding: 5px 9px; color: var(--status-success); background: var(--surface-panel); font-size: .72rem; font-weight: 800; }
+.folder-browser { margin-top: 18px; padding: 18px; border: 1px solid var(--border-subtle); border-radius: var(--radius-large); background: var(--surface-subtle); }
+.folder-list { display: grid; gap: 6px; max-height: 300px; margin: 16px 0; overflow: auto; }
+.folder-list button { border: 0; border-radius: var(--radius-small); padding: 9px 12px; text-align: left; color: var(--text-primary); background: var(--status-neutral-surface); }
+.diagnostic-list { display: grid; gap: .75rem; }
+.diagnostic-row { display: grid; gap: .35rem; padding: .85rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-medium); background: var(--surface-subtle); }
+.diagnostic-row > div { display: flex; justify-content: space-between; gap: 1rem; }
+.diagnostic-row p, .diagnostic-row small { margin: 0; }

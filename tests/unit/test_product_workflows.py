@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.support import fleet_stack
 
 import time
 from pathlib import Path
@@ -17,14 +18,11 @@ from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyTarget
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.dependencies import DependencyCampaignService
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
 from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.operations import OperationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
 
@@ -95,12 +93,8 @@ def make_services(
     database = LocalDatabase(tmp_path / "state.db")
     state = LocalState(database)
     state.add_location(tmp_path / "repos")
-    journal = state.journal
-    leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    operations = OperationService(runner, journal, ExecutionCoordinator(leases))
-    fleet = FleetService(repositories, operations, state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
+    fleet, manager, _, _ = fleet_stack(state, runner)
     campaigns = DependencyCampaignService(repositories, state)
     return fleet, manager, campaigns
 

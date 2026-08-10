@@ -1,3 +1,3 @@
 """UV Fleet application package."""
 
-__version__ = "41.0.0"
+__version__ = "51.0.0"

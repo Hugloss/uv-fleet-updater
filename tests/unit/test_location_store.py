@@ -105,12 +105,12 @@ def test_application_restart_fails_interrupted_fleet_run(tmp_path: Path) -> None
 def test_restart_does_not_fail_run_still_owned_by_live_execution_lease(tmp_path: Path) -> None:
     from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
     from uv_fleet.core.models.repository import RepositoryIdentity
-    from uv_fleet.runtime.execution import ExecutionLeaseManager
+    from uv_fleet.runtime.execution.sqlite_lease import SQLiteExecutionLeaseStore
 
     database_path = tmp_path / "live-owner.db"
     database = LocalDatabase(database_path)
     first = LocalState(database)
-    leases = ExecutionLeaseManager(database)
+    leases = SQLiteExecutionLeaseStore(database)
     lease = leases.acquire_fleet("run-live")
     target = RepositoryIdentity(name="api", path=tmp_path / "api")
     first.journal.create_run("run-live", OperationAction.INIT)

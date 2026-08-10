@@ -6,7 +6,7 @@ from pathlib import Path
 
 from uv_fleet.core.vocabulary import FleetScope
 from uv_fleet.core.models.repository import RepositoryCatalogEntry, RepositoryIdentity
-from uv_fleet.integrations.exclusions import canonical_path
+from uv_fleet.runtime.exclusions import canonical_path
 
 SKIP_DIRECTORIES = {".git", ".venv", "node_modules", ".tox", ".cache", "dist", "build"}
 MAX_DISCOVERY_DEPTH = 5

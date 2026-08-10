@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from uv_fleet.core.vocabulary import FleetRunStatus
-from uv_fleet.integrations.exclusions import (
+from uv_fleet.runtime.exclusions import (
     DEFAULT_REASON,
     delete_exclusion,
     read_exclusions,
@@ -16,7 +16,7 @@ from uv_fleet.integrations.exclusions import (
     write_exclusion,
 )
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution import ExecutionLeaseManager, require_execution_idle
+from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal, read_journal_view
 from uv_fleet.runtime.journal_view import JournalReadView
 
@@ -42,7 +42,7 @@ class LocalState:
         active = self.journal.active_run()
         if active is None:
             return
-        if ExecutionLeaseManager(self.database).has_active_fleet(active.fleet_run_id):
+        if ExecutionCoordinator.for_database(self.database).has_active_fleet(active.fleet_run_id):
             return
         if active.status is FleetRunStatus.CANCELLING:
             self.journal.cancel_run(active.fleet_run_id)
@@ -110,7 +110,7 @@ class LocalState:
         return [Path(str(row[0])) for row in rows]
 
     def _require_idle(self, connection: sqlite3.Connection) -> None:
-        require_execution_idle(connection)
+        ExecutionCoordinator.require_idle(connection)
         active = read_journal_view(connection, self.database.session_id).active_run()
         if active is not None:
             raise ValueError(

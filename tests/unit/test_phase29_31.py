@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.support import fleet_stack
 
 import time
 from pathlib import Path
@@ -22,15 +23,12 @@ from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyGroupTarget, OperationTarget, PythonTarget, UvRecipeTarget
 from uv_fleet.core.models.workflow import WorkflowCreate, WorkflowStep
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.runtime.workflows import WorkflowStore
 from uv_fleet.services.campaigns import CampaignService
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
 from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.operations import OperationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
 from uv_fleet.services.workflows import WorkflowService
@@ -139,15 +137,7 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
     database = LocalDatabase(tmp_path / "state.db")
     state = LocalState(database)
     state.add_location(root)
-    repositories = RepositoryService(state, DiscoveryService())
-    leases = ExecutionLeaseManager(database)
-    fleet = FleetService(
-        repositories,
-        OperationService(_RecipeRunner(), state.journal, ExecutionCoordinator(leases)),
-        state,
-        MigrationService(state),
-    )
-    manager = FleetRunManager(fleet, state.journal, ExecutionCoordinator(leases))
+    fleet, manager, _, _ = fleet_stack(state, _RecipeRunner())
     store = WorkflowStore(database)
     service = WorkflowService(store, manager)
     definition = service.create(
@@ -181,7 +171,7 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
 
 def test_campaign_runner_uses_uv_native_group_and_python_commands(tmp_path: Path, monkeypatch) -> None:
     from uv_fleet.integrations.campaigns import CampaignRunner
-    from uv_fleet.integrations.commands import CommandResult
+    from uv_fleet.engine.command import CommandResult
 
     repo = tmp_path / "repo"
     repo.mkdir()

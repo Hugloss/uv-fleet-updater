@@ -8,14 +8,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     ROOT / "ux" / "openapi.json",
-    ROOT / "ux" / "src" / "api" / "generated" / "schema.d.ts",
-    ROOT / "ux" / "src" / "api" / "generated" / "enums.ts",
-    ROOT / "src" / "uv_fleet" / "engine" / "generated" / "state-vocabulary.json",
+    ROOT / "ux" / "src" / "domain" / "api" / "generated" / "schema.d.ts",
+    ROOT / "ux" / "src" / "domain" / "api" / "generated" / "enums.ts",
+    ROOT / "ux" / "src" / "domain" / "api" / "generated" / "contracts.json",
 )
 GENERATORS = (
     ROOT / "scripts" / "export_openapi.py",
     ROOT / "scripts" / "generate_api_types.py",
-    ROOT / "scripts" / "export_state_vocabulary.py",
 )
 
 

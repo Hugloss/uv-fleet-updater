@@ -1,28 +1,34 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Thread
 
+from uv_fleet.core.capabilities import capability_for
 from uv_fleet.core.identity import new_fleet_run_id
-from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
 from uv_fleet.core.models.run import FleetRunDetail, FleetRunEventBatch, FleetRunHistoryPage, FleetRunState
 from uv_fleet.core.models.target import OperationTarget
-from uv_fleet.core.ports.operation_runner import OperationCancelledError
-from uv_fleet.runtime.coordinator import ExecutionCoordinator, ExecutionLeaseLostError, ExecutionTicket
+from uv_fleet.core.policy import DEFAULT_FLEET_PARALLELISM
+from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
+from uv_fleet.engine.errors import OperationCancelledError
+from uv_fleet.runtime.execution import ExecutionCoordinator, ExecutionLeaseLostError, ExecutionSession, ExecutionTicket
 from uv_fleet.runtime.journal import Journal
+from uv_fleet.services.capability_executor import CapabilityExecutor
 from uv_fleet.services.fleet import FleetService
 
 
 class FleetRunManager:
-    """Own asynchronous fleet lifecycle while ExecutionCoordinator owns runtime mechanics."""
+    """Own fleet lifecycle; CapabilityExecutor owns one-repository execution/commit."""
 
     def __init__(
         self,
         fleet: FleetService,
+        executor: CapabilityExecutor,
         journal: Journal,
         execution: ExecutionCoordinator,
     ) -> None:
         self._fleet = fleet
+        self._executor = executor
         self._journal = journal
         self._execution = execution
 
@@ -88,32 +94,69 @@ class FleetRunManager:
     ) -> None:
         terminal: tuple[str, str | None] = ("failed", "Fleet execution ended unexpectedly")
         try:
-            with self._execution.activate(ticket) as execution:
-                if execution.cancel_requested():
+            with self._execution.activate(ticket) as session:
+                if session.cancel_requested():
                     terminal = ("cancel", None)
                 else:
                     self._journal.start_run(fleet_run_id)
-                    self._fleet.execute(
-                        action,
-                        fleet_run_id=fleet_run_id,
-                        targets=targets,
-                        target=target,
-                        on_start=lambda repository: self._journal.start_repository(
-                            fleet_run_id, repository.repository_id
-                        ),
-                        fleet_execution=execution,
-                        cancel_requested=execution.cancel_requested,
-                    )
-                    if execution.cancel_requested():
+                    self._execute_targets(fleet_run_id, action, target, targets, session)
+                    if session.cancel_requested():
                         terminal = ("cancel", None)
                     else:
-                        execution.assert_fleet_owner(fleet_run_id)
+                        session.assert_fleet_owner(fleet_run_id)
                         terminal = ("complete", None)
         except OperationCancelledError:
             terminal = ("cancel", None)
         except Exception as exc:
             terminal = ("failed", str(exc))
         self._terminalize(fleet_run_id, *terminal)
+
+    def _execute_targets(
+        self,
+        fleet_run_id: str,
+        action: OperationAction,
+        target: OperationTarget | None,
+        targets: list[RepositoryCatalogEntry],
+        session: ExecutionSession,
+    ) -> None:
+        parallel_safe = capability_for(action, target).descriptor.parallel_safe
+        if not parallel_safe:
+            for entry in targets:
+                self._execute_one(fleet_run_id, action, target, entry, session)
+            return
+        errors: list[Exception] = []
+        with ThreadPoolExecutor(max_workers=DEFAULT_FLEET_PARALLELISM) as pool:
+            futures = [
+                pool.submit(self._execute_one, fleet_run_id, action, target, entry, session)
+                for entry in targets
+            ]
+            for future in as_completed(futures):
+                try:
+                    future.result()
+                except Exception as exc:
+                    errors.append(exc)
+        if errors:
+            raise errors[0]
+
+    def _execute_one(
+        self,
+        fleet_run_id: str,
+        action: OperationAction,
+        target: OperationTarget | None,
+        entry: RepositoryCatalogEntry,
+        session: ExecutionSession,
+    ) -> None:
+        if session.cancel_requested():
+            raise OperationCancelledError("Fleet run cancellation requested")
+        self._journal.start_repository(fleet_run_id, entry.repository.repository_id)
+        self._executor.run_fleet(
+            entry.repository.path,
+            action,
+            fleet_run_id=fleet_run_id,
+            target=target,
+            session=session,
+            cancel_requested=session.cancel_requested,
+        )
 
     def _terminalize(self, fleet_run_id: str, kind: str, error: str | None) -> None:
         if kind == "complete":

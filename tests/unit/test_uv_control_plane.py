@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.support import fleet_stack
 
 import time
 from pathlib import Path
@@ -18,14 +19,11 @@ from uv_fleet.core.models.recipe import SecurityFinding, UvRecipeResult
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget, UvRecipeTarget
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
-from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.command_center import CommandCenterService
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
 from uv_fleet.services.migration import MigrationService
-from uv_fleet.services.operations import OperationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
 from uv_fleet.services.security import SecurityService
@@ -119,14 +117,7 @@ def test_command_center_and_security_are_target_aware_journal_projections(tmp_pa
     state = LocalState(database)
     state.add_location(root)
     repositories = RepositoryService(state, DiscoveryService())
-    leases = ExecutionLeaseManager(database)
-    fleet = FleetService(
-        repositories,
-        OperationService(ControlPlaneRunner(), state.journal, ExecutionCoordinator(leases)),
-        state,
-        MigrationService(state),
-    )
-    manager = FleetRunManager(fleet, state.journal, ExecutionCoordinator(leases))
+    fleet, manager, _, _ = fleet_stack(state, ControlPlaneRunner())
 
     _finish(manager, UvRecipeTarget(recipe=UvRecipeId.LOCK_CHECK))
     _finish(manager, UvRecipeTarget(recipe=UvRecipeId.AUDIT))
@@ -187,7 +178,7 @@ def test_recipe_target_never_uses_shell_string_parsing() -> None:
 def test_adopt_uv_runner_creates_local_review_commit_without_push(tmp_path: Path, monkeypatch) -> None:
     import subprocess
     from uv_fleet.core.models.target import MigrationTarget
-    from uv_fleet.integrations.commands import CommandResult, run_command as real_run_command
+    from uv_fleet.engine.command import CommandResult, run_command as real_run_command
     from uv_fleet.integrations.migration import MigrationRunner
 
     repository = tmp_path / "pep621"

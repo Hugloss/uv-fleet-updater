@@ -13,7 +13,7 @@ def clear_dependency_caches() -> None:
     dependencies.command_center_service.cache_clear()
     dependencies.security_service.cache_clear()
     dependencies.migration_service.cache_clear()
-    dependencies.operation_service.cache_clear()
+    dependencies.capability_executor.cache_clear()
     dependencies.repository_service.cache_clear()
     dependencies.discovery_service.cache_clear()
     dependencies.location_service.cache_clear()

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CommandSafety, OperationAction, OperationTargetKind, WorkflowExecutionStatus, WorkflowHealthChange } from "@/api/generated/enums";
-import type { FleetCommandCenter, WorkflowCatalog, WorkflowCreate, WorkflowDefinition } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { CommandSafety, OperationAction, OperationTargetKind, WorkflowExecutionStatus, WorkflowHealthChange } from "@/domain/api/generated/enums";
+import type { FleetCommandCenter, WorkflowCatalog, WorkflowCreate, WorkflowDefinition } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface Props {
   catalog: WorkflowCatalog | null;

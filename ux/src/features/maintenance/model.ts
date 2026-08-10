@@ -1,5 +1,5 @@
-import { FleetScope, ReadinessState, ResultFreshness, Verdict } from "@/api/generated/enums";
-import type { FleetRepository, FleetRunState, ReviewPreparation } from "@/api/models";
+import { FleetScope, ReadinessState, ResultFreshness, Verdict } from "@/domain/api/generated/enums";
+import type { FleetRepository, FleetRunState, ReviewPreparation } from "@/domain/api/models";
 
 export type MaintenanceStage = "add-repositories" | "running" | "resolve" | "check" | "preview" | "apply" | "review";
 

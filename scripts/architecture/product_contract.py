@@ -62,7 +62,7 @@ def check_product_workflow_contract() -> list[Violation]:
     if "target=request.target" not in route_text or "repository_ids=" not in route_text:
         violations.append(Violation(routes, "targeted campaigns must reuse the canonical fleet-run admission endpoint"))
 
-    client = UX_ROOT / "api" / "client.ts"
+    client = UX_ROOT / "app" / "createApiClient.ts"
     client_text = client.read_text(encoding="utf-8")
     if "dependencyCampaign" not in client_text or "target: options?.target" not in client_text:
         violations.append(Violation(client, "browser campaigns must use canonical campaign/fleet APIs"))
@@ -84,12 +84,14 @@ def check_product_workflow_contract() -> list[Violation]:
     command_service = PYTHON_ROOT / "services" / "command_center.py"
     security_service = PYTHON_ROOT / "services" / "security.py"
     migration_service = PYTHON_ROOT / "services" / "migration.py"
-    product_runner = PYTHON_ROOT / "integrations" / "product_runner.py"
+    capability_executor = PYTHON_ROOT / "services" / "capability_executor.py"
     for path, token, message in (
         (command_service, "journal.current(", "fleet recipes must project from target-aware journal facts"),
         (security_service, "journal.current(", "security aggregation must project from UV audit journal facts"),
         (migration_service, "preview_from(self, state: LocalStateReadView)", "migration preview must use a pinned durable state cut"),
-        (product_runner, "capability_for(action, target)", "product execution must resolve through the capability registry"),
+        (capability_executor, "capability_for(action, target)", "capability execution must resolve through the capability registry"),
+        (capability_executor, "self._adapters[capability.runner_kind]", "capability execution must dispatch from the canonical runner kind"),
+        (capability_executor, "self._journal.commit_operation(result.report)", "CapabilityExecutor must commit the canonical operation report"),
     ):
         if token not in path.read_text(encoding="utf-8"):
             violations.append(Violation(path, message))

@@ -1,18 +1,18 @@
 import { useTranslation } from "react-i18next";
 
-import { OperationAction as OperationActionValue } from "@/api/generated/enums";
-import type { FleetRunDetail, FleetSummary, OperationAction, OperationReport, OperationTarget } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { OperationAction as OperationActionValue } from "@/domain/api/generated/enums";
+import type { FleetRunDetail, FleetSummary, OperationAction, OperationReport, OperationTarget } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { OperationResultCard } from "@/features/history/components/OperationResultCard";
 import {
-  actionLabel,
-  outcomeLabel,
+  actionKey,
+  outcomeKey,
   outcomeTone,
   requiresReadyInit,
-  runStatusLabel,
+  runStatusKey,
   runStatusTone,
   targetLabel,
-} from "@/features/operations/presentation";
+} from "@/domain/presentation/operations";
 
 interface RunDetailProps {
   detail: FleetRunDetail;
@@ -48,12 +48,12 @@ export function RunDetail({ detail, summary, actionsDisabled, onRunAgain }: RunD
       <div className="run-detail-heading">
         <div>
           <span className="eyebrow">{t("history.runDetail")}</span>
-          <h3>{actionLabel(t, run.action)}</h3>
+          <h3>{t(actionKey(run.action))}</h3>
           <small>{run.fleet_run_id}</small>
         </div>
         <div className="run-detail-badges">
-          <StatusBadge label={outcomeLabel(t, detail.outcome)} tone={outcomeTone(detail.outcome)} />
-          <StatusBadge label={runStatusLabel(t, run.status)} tone={runStatusTone(run.status)} />
+          <StatusBadge label={t(outcomeKey(detail.outcome))} tone={outcomeTone(detail.outcome)} />
+          <StatusBadge label={t(runStatusKey(run.status))} tone={runStatusTone(run.status)} />
         </div>
       </div>
 
@@ -78,7 +78,7 @@ export function RunDetail({ detail, summary, actionsDisabled, onRunAgain }: RunD
               repositoryIds: run.targets.map((target) => target.repository_id),
             })}
           >
-            {t("history.runAgain", { action: actionLabel(t, run.action) })}
+            {t("history.runAgain", { action: t(actionKey(run.action)) })}
           </button>
           {rerunBlocked && requiresReadyInit(run.action) && included > 0 ? (
             <small>{t("history.reinitializeBeforeRerun")}</small>

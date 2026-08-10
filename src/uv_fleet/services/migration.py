@@ -7,7 +7,7 @@ from uv_fleet.core.migration_detection import detect_migration_candidate
 from uv_fleet.core.vocabulary import FleetScope, MigrationReadiness
 from uv_fleet.core.models.migration import AdoptUvPreview
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
-from uv_fleet.integrations.exclusions import canonical_path
+from uv_fleet.runtime.exclusions import canonical_path
 from uv_fleet.runtime.state import LocalState, LocalStateReadView
 
 _SKIP = {".git", ".venv", "node_modules", ".tox", ".cache", "dist", "build"}

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
-import { OperationAction } from "@/api/generated/enums";
-import type { FleetRepository, FleetRunState, OperationAction as OperationActionType, OperationTarget, ReviewPreparation } from "@/api/models";
+import { OperationAction } from "@/domain/api/generated/enums";
+import type { FleetRepository, FleetRunState, OperationAction as OperationActionType, OperationTarget, ReviewPreparation } from "@/domain/api/models";
 import { maintenanceState } from "@/features/maintenance/model";
 
 interface Props {

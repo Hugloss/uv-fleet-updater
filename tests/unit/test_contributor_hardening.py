@@ -8,9 +8,9 @@ from uv_fleet.cli import main as cli_main
 from uv_fleet.core.identity import canonical_repository_path, repository_id
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.vocabulary import OperationAction
-from uv_fleet.runtime.coordinator import ExecutionCoordinator
+from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution import ExecutionLeaseManager
+from uv_fleet.runtime.execution.sqlite_lease import SQLiteExecutionLeaseStore
 from uv_fleet.runtime.journal import Journal
 
 
@@ -26,7 +26,7 @@ def test_repository_identity_is_stable_for_equivalent_canonical_paths(tmp_path: 
 
 def test_execution_coordinator_releases_lease_when_worker_raises(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
-    coordinator = ExecutionCoordinator(ExecutionLeaseManager(database))
+    coordinator = ExecutionCoordinator(SQLiteExecutionLeaseStore(database))
     ticket = coordinator.reserve_direct()
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -39,7 +39,7 @@ def test_execution_coordinator_releases_lease_when_worker_raises(tmp_path: Path)
 
 def test_execution_session_treats_lost_sqlite_lease_as_cancellation(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
-    leases = ExecutionLeaseManager(database)
+    leases = SQLiteExecutionLeaseStore(database)
     coordinator = ExecutionCoordinator(leases)
     ticket = coordinator.reserve_fleet("fleet-test")
 

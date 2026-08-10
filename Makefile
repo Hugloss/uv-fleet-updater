@@ -1,4 +1,4 @@
-.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types state-vocabulary contracts generate check-generated test test-python test-ux check check-python check-ux legacy-test build-release
+.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types contracts generate check-generated test test-python test-ux coverage-python quality-check quality-raise check check-python check-ux build-release
 
 setup:
 	uv sync --group dev
@@ -38,15 +38,12 @@ api-schema:
 api-types: api-schema
 	uv run python scripts/generate_api_types.py
 
-state-vocabulary:
-	uv run python scripts/export_state_vocabulary.py
-
-contracts: api-types state-vocabulary
+contracts: api-types
 
 generate: contracts
 
 check-generated:
-	python scripts/check_generated.py
+	uv run python scripts/check_generated.py
 
 test-python:
 	uv run pytest
@@ -54,21 +51,31 @@ test-python:
 test-ux:
 	cd ux && npm run test
 
+coverage-python:
+	uv run pytest --cov=uv_fleet --cov-branch --cov-report=term --cov-report=json:coverage-python.json
+
+quality-check: coverage-python
+	uv run python scripts/check_quality_ratchet.py check --area python
+
+quality-raise:
+	uv run pytest --cov=uv_fleet --cov-branch --cov-report=json:coverage-python.json
+	cd ux && npm run test:coverage
+	uv run python scripts/check_quality_ratchet.py raise
+
 test: test-python test-ux
 
 check-python:
 	uv run ruff check src tests scripts
 	uv run ruff format --check src tests scripts
 	uv run mypy src tests scripts
-	uv run pytest
+	uv run python scripts/check_quality_ratchet.py guard
+	uv run pytest --cov=uv_fleet --cov-branch --cov-report=term --cov-report=json:coverage-python.json
+	uv run python scripts/check_quality_ratchet.py check --area python
 
 check-ux:
 	cd ux && npm run check
 
 check: architecture check-python check-ux
-
-legacy-test:
-	UV_FLEET_SKIP_REAL_UV=true ./tests/legacy-test.sh
 
 build-release:
 	./scripts/build_release.sh

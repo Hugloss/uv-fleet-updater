@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.integrations.commands import CommandCancelledError, run_command
+from uv_fleet.engine.command import CommandCancelledError, run_command
 
 
 def test_run_command_supports_working_directory_and_environment(tmp_path: Path) -> None:

@@ -34,11 +34,12 @@ const localOnlyGlobals = [
   { name: "cookieStore", message: "UV Fleet must not persist state in cookies." },
 ];
 
+const aliasOnlyImportRule = {
+  group: ["./**", "../**"],
+  message: "Use the @/ alias for source imports; relative source imports are forbidden.",
+};
+
 const localOnlySyntax = [
-  {
-    selector: "MemberExpression[object.name='window'][property.name='localStorage']",
-    message: "UV Fleet must not use localStorage.",
-  },
   {
     selector: "MemberExpression[object.name='window'][property.name='sessionStorage']",
     message: "UV Fleet must not use sessionStorage.",
@@ -67,7 +68,7 @@ const localOnlySyntax = [
 
 export default defineConfig(
   {
-    ignores: ["dist/**", "coverage/**", "src/api/generated/**"],
+    ignores: ["dist/**", "coverage/**", "src/domain/api/generated/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -91,47 +92,80 @@ export default defineConfig(
       ...typedRules,
       "no-console": "error",
       "no-restricted-globals": ["error", ...localOnlyGlobals],
+      "no-restricted-imports": ["error", { patterns: [aliasOnlyImportRule] }],
       "no-restricted-syntax": ["error", ...localOnlySyntax],
     },
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/api/**"],
+    ignores: ["src/app/createApiClient.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
         ...localOnlySyntax,
         {
           selector: "CallExpression[callee.name='fetch']",
-          message: "Use the typed local API client in src/api instead of calling fetch directly.",
+          message: "Use ApiClientProvider instead of calling fetch directly.",
         },
       ],
     },
   },
   {
-    files: ["src/components/**/*.{ts,tsx}"],
+    files: ["src/components/common/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/features/**", "@/pages/**"], message: "Shared components must not depend on features or pages." }] },
+        { patterns: [aliasOnlyImportRule, { group: ["@/app/**", "@/domain/**", "@/features/**"], message: "Common UI primitives must not depend on application or business layers." }] },
       ],
     },
   },
   {
-    files: ["src/api/**/*.{ts,tsx}"],
+    files: ["src/domain/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/components/**", "@/features/**", "@/pages/**"], message: "The API layer must not depend on UI layers." }] },
+        {
+          paths: [
+            { name: "react", message: "Domain must remain framework-agnostic." },
+            { name: "react-dom", message: "Domain must remain framework-agnostic." },
+            { name: "react-i18next", message: "Domain must remain framework-agnostic." },
+            { name: "i18next", message: "Domain must remain translation-framework-agnostic." },
+          ],
+          patterns: [aliasOnlyImportRule, { group: ["@/app/**", "@/components/**", "@/features/**", "@/i18n/**"], message: "Domain must not depend on UI/application layers." }],
+        },
       ],
     },
   },
   {
-    files: ["src/features/**/*.{ts,tsx}"],
+    files: ["src/features/*/hooks/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...localOnlySyntax,
+        { selector: "TryStatement", message: "Feature hooks must delegate async read/write error lifecycle to canonical infrastructure." },
+        { selector: "CallExpression[callee.property.name='then']", message: "Feature hooks must not own promise-chain lifecycle." },
+        { selector: "CallExpression[callee.property.name='catch']", message: "Feature hooks must not own promise-chain lifecycle." },
+        { selector: "CallExpression[callee.name='setInterval']", message: "Feature hooks must not own polling timers." },
+        { selector: "CallExpression[callee.name='setTimeout']", message: "Feature hooks must not own polling timers." },
+        { selector: "CallExpression[callee.object.name='window'][callee.property.name='setInterval']", message: "Feature hooks must not own polling timers." },
+        { selector: "CallExpression[callee.object.name='window'][callee.property.name='setTimeout']", message: "Feature hooks must not own polling timers." },
+      ],
+    },
+  },
+  {
+    files: ["src/app/pages/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/pages/**"], message: "Features must not depend on pages." }] },
+        {
+          patterns: [
+            aliasOnlyImportRule,
+            {
+              group: ["@/features/*/components/**", "@/features/*/hooks/**", "@/features/*/model", "@/features/*/model/**"],
+              message: "App pages must import a feature through its named *Feature.ts public root.",
+            },
+          ],
+        },
       ],
     },
   },

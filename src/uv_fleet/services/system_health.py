@@ -3,7 +3,7 @@ import re
 from uv_fleet.core.vocabulary import SystemHealthStatus, ToolHealthReason, ToolStatus
 from uv_fleet.core.models.tool_health import SystemHealth, ToolHealth
 from uv_fleet.core.policy import MIN_UV_VERSION
-from uv_fleet.integrations.commands import executable, run_command
+from uv_fleet.engine.command import executable, run_command
 
 MIN_UV_VERSION_PARTS = tuple(int(part) for part in MIN_UV_VERSION.split("."))
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -11,7 +11,7 @@ VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 class SystemHealthService:
     REQUIRED = ("git", "uv")
-    OPTIONAL = ("mani",)
+    OPTIONAL: tuple[str, ...] = ()
 
     def inspect(self) -> SystemHealth:
         tools = [self._inspect_tool(name, required=True) for name in self.REQUIRED]

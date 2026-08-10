@@ -1,20 +1,20 @@
 # Generated files
 
-Machine-generated files are outputs, never edit points.
+Only the API boundary is generated:
 
 ```text
-Python models/capabilities
-    ├── FastAPI OpenAPI → ux/openapi.json
-    │                    → ux/src/api/generated/schema.d.ts
-    │                    → ux/src/api/generated/enums.ts
-    └── vocabulary/reason semantics → engine/generated/state-vocabulary.json
+Python Pydantic/API models
+  -> ux/openapi.json
+  -> ux/src/domain/api/generated/schema.d.ts
+  -> ux/src/domain/api/generated/enums.ts
+  -> ux/src/domain/api/generated/contracts.json
 ```
 
-Commands:
+`schema.d.ts` provides strict TypeScript payload types. `enums.ts` provides generated runtime enums. `contracts.json` is the runtime validation source consumed by `domain/api/contracts.ts`, so request and response validation stays aligned with the same OpenAPI SSOT.
+
+Do not edit generated files manually.
 
 ```bash
 make generate
 make check-generated
 ```
-
-`check-generated` hashes committed outputs, regenerates them, and fails if anything changed.

@@ -7,7 +7,7 @@ def check_junior_ux_contract() -> list[Violation]:
     """Keep the default GUI task-oriented and progressively disclose specialist tooling."""
     violations: list[Violation] = []
 
-    overview = UX_ROOT / "pages" / "OverviewPage.tsx"
+    overview = UX_ROOT / "app" / "pages" / "OverviewPage.tsx"
     if overview.exists():
         violations.append(Violation(overview, "the monolithic OverviewPage must not return; use task-focused pages"))
 
@@ -17,7 +17,7 @@ def check_junior_ux_contract() -> list[Violation]:
         if required not in app_text:
             violations.append(Violation(app, f"app shell must expose task-focused page {required!r}"))
 
-    fleet = UX_ROOT / "pages" / "FleetPage.tsx"
+    fleet = UX_ROOT / "app" / "pages" / "FleetPage.tsx"
     fleet_text = fleet.read_text(encoding="utf-8")
     for forbidden in (
         "FleetCommandCenter",
@@ -46,18 +46,18 @@ def check_junior_ux_contract() -> list[Violation]:
         if required not in maintenance_text:
             violations.append(Violation(maintenance, f"guided maintenance missing canonical action {required!r}"))
 
-    settings = UX_ROOT / "pages" / "SettingsPage.tsx"
+    settings = UX_ROOT / "app" / "pages" / "SettingsPage.tsx"
     settings_text = settings.read_text(encoding="utf-8")
     for required in ("ExperienceMode", "SnapshotProvenance", "SystemHealthPanel", "PrivacyNotice", "advancedOpen"):
         if required not in settings_text:
             violations.append(Violation(settings, f"Settings progressive-disclosure contract missing {required!r}"))
 
-    preferences = UX_ROOT / "preferences" / "storage.ts"
+    preferences = UX_ROOT / "app" / "preferences.ts"
     preference_text = preferences.read_text(encoding="utf-8")
     if 'return window.localStorage.getItem(EXPERIENCE_KEY) === "advanced" ? "advanced" : "standard"' not in preference_text:
         violations.append(Violation(preferences, "Standard experience must remain the default"))
 
-    tools = UX_ROOT / "pages" / "ToolsPage.tsx"
+    tools = UX_ROOT / "app" / "pages" / "ToolsPage.tsx"
     tools_text = tools.read_text(encoding="utf-8")
     for required in ("STANDARD_TOOLS", "ADVANCED_TOOLS", 'experience === "advanced"'):
         if required not in tools_text:

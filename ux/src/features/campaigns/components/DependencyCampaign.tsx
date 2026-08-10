@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { OperationAction as OperationActionValue, ReadinessState } from "@/api/generated/enums";
-import type { DependencyCampaignPreview, DependencyTarget, OperationAction } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { OperationAction as OperationActionValue, ReadinessState } from "@/domain/api/generated/enums";
+import type { DependencyCampaignPreview, DependencyTarget, OperationAction } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface DependencyCampaignProps {
   preview: DependencyCampaignPreview | null;

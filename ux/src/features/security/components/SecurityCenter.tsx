@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 
-import { OperationTargetKind, UvRecipeId } from "@/api/generated/enums";
-import type { FleetSecuritySummary, OperationTarget } from "@/api/models";
-import { StatusBadge } from "@/components/StatusBadge";
+import { OperationTargetKind, UvRecipeId } from "@/domain/api/generated/enums";
+import type { FleetSecuritySummary, OperationTarget } from "@/domain/api/models";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 interface Props {
   security: FleetSecuritySummary | null;

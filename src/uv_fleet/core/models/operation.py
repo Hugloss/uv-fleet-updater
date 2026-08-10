@@ -130,7 +130,7 @@ class ValidationResult(StrictModel):
 
 
 class OperationReport(StrictModel):
-    """Canonical machine result shared by engine, API, CLI, mani reports, and UX."""
+    """Canonical machine result shared by engine, API, CLI, and UX."""
 
     schema_version: int = OPERATION_SCHEMA_VERSION
     summary_kind: SummaryKind = SummaryKind.OPERATION

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from architecture.common import PYTHON_ROOT, ROOT, Violation
+from architecture.common import PYTHON_ROOT, Violation
 
 
 def check_explanation_ssot_contract() -> list[Violation]:
@@ -11,7 +11,6 @@ def check_explanation_ssot_contract() -> list[Violation]:
     explanation_path = PYTHON_ROOT / "core" / "models" / "explanation.py"
     projection_path = PYTHON_ROOT / "core" / "projections" / "explanation.py"
     run_model_path = PYTHON_ROOT / "core" / "models" / "run.py"
-    vocabulary_exporter = ROOT / "scripts" / "export_state_vocabulary.py"
 
     for reason in ReasonCode:
         try:
@@ -37,7 +36,4 @@ def check_explanation_ssot_contract() -> list[Violation]:
             Violation(run_model_path, f"run events duplicate canonical operation outcome fields: {sorted(duplicated)}")
         )
 
-    exporter_text = vocabulary_exporter.read_text(encoding="utf-8")
-    if '"reason_code": {' not in exporter_text or "reason_semantics(reason)" not in exporter_text:
-        violations.append(Violation(vocabulary_exporter, "portable state vocabulary must export canonical reason semantics"))
     return violations

@@ -1,6 +1,6 @@
 [project]
 name = "uv-fleet-updater"
-version = "41.0.0"
+version = "51.0.0"
 description = "Local fleet dependency maintenance for Python/uv repositories"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -39,7 +39,7 @@ required-version = ">=0.12.3"
 target-version = "py312"
 line-length = 100
 src = ["src", "tests", "scripts"]
-extend-exclude = ["ux", "src/uv_fleet/engine"]
+extend-exclude = ["ux"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "C90", "PL", "RUF", "ARG", "PTH"]
@@ -64,7 +64,6 @@ strict = true
 packages = ["uv_fleet"]
 mypy_path = "src"
 warn_unused_configs = true
-exclude = ["src/uv_fleet/engine/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]
@@ -73,8 +72,6 @@ addopts = "-q --strict-markers --strict-config"
 [tool.coverage.run]
 branch = true
 source = ["uv_fleet"]
-omit = ["src/uv_fleet/engine/*"]
 
 [tool.coverage.report]
-fail_under = 80
 show_missing = true

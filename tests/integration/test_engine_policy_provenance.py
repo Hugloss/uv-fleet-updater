@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from uv_fleet.core.vocabulary import OperationAction, PolicySource, ResolutionStrategy
-from uv_fleet.integrations.engine import EngineRunner
+from uv_fleet.engine.runner import EngineRunner
 
 
 def git(repository: Path, *args: str) -> None:

@@ -1,0 +1,4503 @@
+{
+  "AdoptUvPreview": {
+    "properties": {
+      "already_uv": {
+        "default": 0,
+        "title": "Already Uv",
+        "type": "integer"
+      },
+      "discovered": {
+        "default": 0,
+        "title": "Discovered",
+        "type": "integer"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/MigrationCandidate"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "review_required": {
+        "default": 0,
+        "title": "Review Required",
+        "type": "integer"
+      },
+      "safe_automatic": {
+        "default": 0,
+        "title": "Safe Automatic",
+        "type": "integer"
+      },
+      "unsupported": {
+        "default": 0,
+        "title": "Unsupported",
+        "type": "integer"
+      }
+    },
+    "title": "AdoptUvPreview",
+    "type": "object"
+  },
+  "ApiErrorResponse": {
+    "properties": {
+      "code": {
+        "title": "Code",
+        "type": "string"
+      },
+      "details": {
+        "additionalProperties": true,
+        "title": "Details",
+        "type": "object"
+      },
+      "message": {
+        "title": "Message",
+        "type": "string"
+      },
+      "retryable": {
+        "default": false,
+        "title": "Retryable",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "code",
+      "message"
+    ],
+    "title": "ApiErrorResponse",
+    "type": "object"
+  },
+  "AttentionGroup": {
+    "properties": {
+      "auto_fix_action": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutoFixAction"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "can_auto_fix": {
+        "default": false,
+        "title": "Can Auto Fix",
+        "type": "boolean"
+      },
+      "phase": {
+        "$ref": "#/components/schemas/OperationPhase"
+      },
+      "reason_code": {
+        "$ref": "#/components/schemas/ReasonCode"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/AttentionRepository"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "risk": {
+        "$ref": "#/components/schemas/RiskLevel"
+      }
+    },
+    "required": [
+      "reason_code",
+      "phase",
+      "risk"
+    ],
+    "title": "AttentionGroup",
+    "type": "object"
+  },
+  "AttentionRepository": {
+    "properties": {
+      "auto_fix_action": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutoFixAction"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "can_auto_fix": {
+        "title": "Can Auto Fix",
+        "type": "boolean"
+      },
+      "phase": {
+        "$ref": "#/components/schemas/OperationPhase"
+      },
+      "reason_code": {
+        "$ref": "#/components/schemas/ReasonCode"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "risk": {
+        "$ref": "#/components/schemas/RiskLevel"
+      }
+    },
+    "required": [
+      "repository",
+      "reason_code",
+      "phase",
+      "risk",
+      "can_auto_fix"
+    ],
+    "title": "AttentionRepository",
+    "type": "object"
+  },
+  "AuditState": {
+    "enum": [
+      "NOT_RUN",
+      "PASSED",
+      "VULNERABILITIES_FOUND",
+      "UNAVAILABLE",
+      "NOT_SUPPORTED",
+      "SKIPPED"
+    ],
+    "title": "AuditState",
+    "type": "string"
+  },
+  "AutoFixAction": {
+    "enum": [
+      "INITIALIZE",
+      "GIT_PREPARE"
+    ],
+    "title": "AutoFixAction",
+    "type": "string"
+  },
+  "BrowseResponse": {
+    "properties": {
+      "directories": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Directories",
+        "type": "array"
+      },
+      "parent": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Parent"
+      },
+      "path": {
+        "title": "Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "parent",
+      "directories"
+    ],
+    "title": "BrowseResponse",
+    "type": "object"
+  },
+  "CapabilityDescriptor": {
+    "description": "Public, immutable description of one supported execution capability.",
+    "properties": {
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "capability_id": {
+        "title": "Capability Id",
+        "type": "string"
+      },
+      "description": {
+        "title": "Description",
+        "type": "string"
+      },
+      "fleet_supported": {
+        "title": "Fleet Supported",
+        "type": "boolean"
+      },
+      "label": {
+        "title": "Label",
+        "type": "string"
+      },
+      "parallel_safe": {
+        "title": "Parallel Safe",
+        "type": "boolean"
+      },
+      "produces_sbom": {
+        "default": false,
+        "title": "Produces Sbom",
+        "type": "boolean"
+      },
+      "produces_security_findings": {
+        "default": false,
+        "title": "Produces Security Findings",
+        "type": "boolean"
+      },
+      "recipe": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/UvRecipeId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "requires_ready_init": {
+        "title": "Requires Ready Init",
+        "type": "boolean"
+      },
+      "requires_uv_project": {
+        "title": "Requires Uv Project",
+        "type": "boolean"
+      },
+      "safety": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CommandSafety"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "target_kind": {
+        "$ref": "#/components/schemas/CapabilityTargetKind"
+      },
+      "user_configurable": {
+        "default": false,
+        "title": "User Configurable",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "capability_id",
+      "action",
+      "label",
+      "description",
+      "target_kind",
+      "fleet_supported",
+      "parallel_safe",
+      "requires_uv_project",
+      "requires_ready_init"
+    ],
+    "title": "CapabilityDescriptor",
+    "type": "object"
+  },
+  "CapabilityTargetKind": {
+    "enum": [
+      "NONE",
+      "DEPENDENCY",
+      "RECIPE",
+      "MIGRATION",
+      "PYTHON",
+      "DEPENDENCY_GROUP"
+    ],
+    "title": "CapabilityTargetKind",
+    "type": "string"
+  },
+  "CheckState": {
+    "enum": [
+      "NOT_RUN",
+      "PASSED",
+      "FAILED"
+    ],
+    "title": "CheckState",
+    "type": "string"
+  },
+  "CommandSafety": {
+    "enum": [
+      "READ_ONLY",
+      "ENVIRONMENT_MUTATION",
+      "WORKTREE_MUTATION"
+    ],
+    "title": "CommandSafety",
+    "type": "string"
+  },
+  "DeferredCheck": {
+    "enum": [
+      "lock_validation",
+      "environment_sync",
+      "security_audit",
+      "pytest",
+      "dependency_resolution",
+      "dependency_diff"
+    ],
+    "title": "DeferredCheck",
+    "type": "string"
+  },
+  "DependencyCampaignPreview": {
+    "properties": {
+      "affected": {
+        "default": 0,
+        "title": "Affected",
+        "type": "integer"
+      },
+      "blocked": {
+        "default": 0,
+        "title": "Blocked",
+        "type": "integer"
+      },
+      "ready": {
+        "default": 0,
+        "title": "Ready",
+        "type": "integer"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/DependencyCampaignRepository"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "safe_for_update": {
+        "default": 0,
+        "title": "Safe For Update",
+        "type": "integer"
+      },
+      "target": {
+        "$ref": "#/components/schemas/DependencyTarget"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "title": "DependencyCampaignPreview",
+    "type": "object"
+  },
+  "DependencyCampaignRepository": {
+    "properties": {
+      "current_versions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Current Versions",
+        "type": "array"
+      },
+      "dependency_kind": {
+        "$ref": "#/components/schemas/DependencyKind"
+      },
+      "plan_freshness": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ResultFreshness"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plan_verdict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "readiness_state": {
+        "$ref": "#/components/schemas/ReadinessState"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "safe_for_update": {
+        "readOnly": true,
+        "title": "Safe For Update",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "repository",
+      "dependency_kind",
+      "readiness_state",
+      "safe_for_update"
+    ],
+    "title": "DependencyCampaignRepository",
+    "type": "object"
+  },
+  "DependencyChange": {
+    "additionalProperties": false,
+    "properties": {
+      "after": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "After"
+      },
+      "before": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Before"
+      },
+      "changes": {
+        "items": {
+          "$ref": "#/components/schemas/DependencyChangeKind"
+        },
+        "title": "Changes",
+        "type": "array"
+      },
+      "dependency_kind": {
+        "$ref": "#/components/schemas/DependencyKind"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "dependency_kind",
+      "before",
+      "after",
+      "changes"
+    ],
+    "title": "DependencyChange",
+    "type": "object"
+  },
+  "DependencyChangeKind": {
+    "enum": [
+      "ADDED",
+      "REMOVED",
+      "VERSION",
+      "SOURCE",
+      "ARTIFACT",
+      "METADATA"
+    ],
+    "title": "DependencyChangeKind",
+    "type": "string"
+  },
+  "DependencyEvidence": {
+    "additionalProperties": false,
+    "properties": {
+      "direct_changed": {
+        "default": 0,
+        "title": "Direct Changed",
+        "type": "integer"
+      },
+      "packages_changed": {
+        "default": 0,
+        "title": "Packages Changed",
+        "type": "integer"
+      },
+      "transitive_changed": {
+        "default": 0,
+        "title": "Transitive Changed",
+        "type": "integer"
+      }
+    },
+    "title": "DependencyEvidence",
+    "type": "object"
+  },
+  "DependencyGroupCampaignPreview": {
+    "properties": {
+      "affected": {
+        "default": 0,
+        "title": "Affected",
+        "type": "integer"
+      },
+      "blocked": {
+        "default": 0,
+        "title": "Blocked",
+        "type": "integer"
+      },
+      "ready": {
+        "default": 0,
+        "title": "Ready",
+        "type": "integer"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/DependencyGroupRepository"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "safe_for_update": {
+        "default": 0,
+        "title": "Safe For Update",
+        "type": "integer"
+      },
+      "target": {
+        "$ref": "#/components/schemas/DependencyGroupTarget"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "title": "DependencyGroupCampaignPreview",
+    "type": "object"
+  },
+  "DependencyGroupRepository": {
+    "properties": {
+      "packages": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Packages",
+        "type": "array"
+      },
+      "plan_freshness": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ResultFreshness"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plan_verdict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "readiness_state": {
+        "$ref": "#/components/schemas/ReadinessState"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "safe_for_update": {
+        "readOnly": true,
+        "title": "Safe For Update",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "repository",
+      "readiness_state",
+      "safe_for_update"
+    ],
+    "title": "DependencyGroupRepository",
+    "type": "object"
+  },
+  "DependencyGroupTarget": {
+    "description": "Canonical dependency-group campaign intent.",
+    "properties": {
+      "group": {
+        "title": "Group",
+        "type": "string"
+      },
+      "kind": {
+        "const": "dependency_group",
+        "default": "dependency_group",
+        "title": "Kind",
+        "type": "string"
+      }
+    },
+    "required": [
+      "group"
+    ],
+    "title": "DependencyGroupTarget",
+    "type": "object"
+  },
+  "DependencyKind": {
+    "enum": [
+      "direct",
+      "transitive"
+    ],
+    "title": "DependencyKind",
+    "type": "string"
+  },
+  "DependencyResult": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "default": 0,
+        "title": "Added",
+        "type": "integer"
+      },
+      "artifact_changes": {
+        "default": 0,
+        "title": "Artifact Changes",
+        "type": "integer"
+      },
+      "artifact_only_changes": {
+        "default": 0,
+        "title": "Artifact Only Changes",
+        "type": "integer"
+      },
+      "changes": {
+        "items": {
+          "$ref": "#/components/schemas/DependencyChange"
+        },
+        "title": "Changes",
+        "type": "array"
+      },
+      "direct_changed": {
+        "default": 0,
+        "title": "Direct Changed",
+        "type": "integer"
+      },
+      "direct_dependency_count": {
+        "default": 0,
+        "title": "Direct Dependency Count",
+        "type": "integer"
+      },
+      "lock_drift": {
+        "$ref": "#/components/schemas/LockDriftState",
+        "default": "NOT_RUN"
+      },
+      "packages_changed": {
+        "default": 0,
+        "title": "Packages Changed",
+        "type": "integer"
+      },
+      "pyproject_toml": {
+        "$ref": "#/components/schemas/FileState",
+        "default": "UNCHANGED"
+      },
+      "removed": {
+        "default": 0,
+        "title": "Removed",
+        "type": "integer"
+      },
+      "resolution": {
+        "$ref": "#/components/schemas/ResolutionState",
+        "default": "NOT_RUN"
+      },
+      "source_changes": {
+        "default": 0,
+        "title": "Source Changes",
+        "type": "integer"
+      },
+      "standard_snapshot": {
+        "$ref": "#/components/schemas/SnapshotState",
+        "default": "NOT_RUN"
+      },
+      "transitive_changed": {
+        "default": 0,
+        "title": "Transitive Changed",
+        "type": "integer"
+      },
+      "uv_lock": {
+        "$ref": "#/components/schemas/FileState",
+        "default": "MISSING"
+      },
+      "version_changes": {
+        "default": 0,
+        "title": "Version Changes",
+        "type": "integer"
+      }
+    },
+    "title": "DependencyResult",
+    "type": "object"
+  },
+  "DependencyTarget": {
+    "description": "Canonical dependency campaign target shared by run and operation facts.",
+    "properties": {
+      "kind": {
+        "const": "dependency",
+        "default": "dependency",
+        "title": "Kind",
+        "type": "string"
+      },
+      "package": {
+        "title": "Package",
+        "type": "string"
+      }
+    },
+    "required": [
+      "package"
+    ],
+    "title": "DependencyTarget",
+    "type": "object"
+  },
+  "DiagnosticEvidence": {
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "$ref": "#/components/schemas/OperationDiagnosticCode"
+      },
+      "detail": {
+        "title": "Detail",
+        "type": "string"
+      }
+    },
+    "required": [
+      "code",
+      "detail"
+    ],
+    "title": "DiagnosticEvidence",
+    "type": "object"
+  },
+  "ExcludeRepositoryRequest": {
+    "properties": {
+      "reason": {
+        "default": "Excluded by user",
+        "maxLength": 500,
+        "title": "Reason",
+        "type": "string"
+      },
+      "repository": {
+        "title": "Repository",
+        "type": "string"
+      }
+    },
+    "required": [
+      "repository"
+    ],
+    "title": "ExcludeRepositoryRequest",
+    "type": "object"
+  },
+  "ExclusionRecord": {
+    "properties": {
+      "excluded_at": {
+        "format": "date-time",
+        "title": "Excluded At",
+        "type": "string"
+      },
+      "path": {
+        "title": "Path",
+        "type": "string"
+      },
+      "reason": {
+        "title": "Reason",
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "reason",
+      "excluded_at"
+    ],
+    "title": "ExclusionRecord",
+    "type": "object"
+  },
+  "ExecutionStatus": {
+    "enum": [
+      "NOT_RUN",
+      "COMPLETED",
+      "BLOCKED",
+      "SKIPPED",
+      "FAILED"
+    ],
+    "title": "ExecutionStatus",
+    "type": "string"
+  },
+  "ExplanationEvidence": {
+    "additionalProperties": false,
+    "properties": {
+      "dependencies": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DependencyEvidence"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diagnostic": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DiagnosticEvidence"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "exclusion_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Exclusion Reason"
+      },
+      "git": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/GitEvidence"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "validation": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ValidationEvidence"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "title": "ExplanationEvidence",
+    "type": "object"
+  },
+  "FileState": {
+    "enum": [
+      "MISSING",
+      "UNCHANGED",
+      "CHANGED"
+    ],
+    "title": "FileState",
+    "type": "string"
+  },
+  "FleetAttention": {
+    "properties": {
+      "action_required": {
+        "default": 0,
+        "title": "Action Required",
+        "type": "integer"
+      },
+      "groups": {
+        "items": {
+          "$ref": "#/components/schemas/AttentionGroup"
+        },
+        "title": "Groups",
+        "type": "array"
+      },
+      "healthy": {
+        "default": 0,
+        "title": "Healthy",
+        "type": "integer"
+      }
+    },
+    "title": "FleetAttention",
+    "type": "object"
+  },
+  "FleetCommandCenter": {
+    "properties": {
+      "journal_revision": {
+        "minimum": 0.0,
+        "title": "Journal Revision",
+        "type": "integer"
+      },
+      "recipes": {
+        "items": {
+          "$ref": "#/components/schemas/RecipeFleetStatus"
+        },
+        "title": "Recipes",
+        "type": "array"
+      },
+      "state_revision": {
+        "minimum": 0.0,
+        "title": "State Revision",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "state_revision",
+      "journal_revision",
+      "recipes"
+    ],
+    "title": "FleetCommandCenter",
+    "type": "object"
+  },
+  "FleetRepository": {
+    "properties": {
+      "excluded_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Excluded At"
+      },
+      "exclusion_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Exclusion Reason"
+      },
+      "guidance": {
+        "$ref": "#/components/schemas/RepositoryExplanation"
+      },
+      "init": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plan": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "readiness_state": {
+        "$ref": "#/components/schemas/ReadinessState"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "scope": {
+        "$ref": "#/components/schemas/FleetScope"
+      },
+      "update": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "verify": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "repository",
+      "scope",
+      "readiness_state",
+      "guidance"
+    ],
+    "title": "FleetRepository",
+    "type": "object"
+  },
+  "FleetRunDetail": {
+    "properties": {
+      "operations": {
+        "items": {
+          "$ref": "#/components/schemas/OperationReport"
+        },
+        "title": "Operations",
+        "type": "array"
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/FleetRunOutcome",
+        "readOnly": true
+      },
+      "run": {
+        "$ref": "#/components/schemas/FleetRunState"
+      }
+    },
+    "required": [
+      "run",
+      "outcome"
+    ],
+    "title": "FleetRunDetail",
+    "type": "object"
+  },
+  "FleetRunEvent": {
+    "description": "One immutable lifecycle fact. Event-specific payload is strictly validated.",
+    "properties": {
+      "action": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationAction"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "error": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Error"
+      },
+      "event_type": {
+        "$ref": "#/components/schemas/FleetRunEventType"
+      },
+      "fleet_run_id": {
+        "title": "Fleet Run Id",
+        "type": "string"
+      },
+      "generated_at": {
+        "format": "date-time",
+        "title": "Generated At",
+        "type": "string"
+      },
+      "operation_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Operation Id"
+      },
+      "repository_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Repository Id"
+      },
+      "sequence": {
+        "minimum": 1.0,
+        "title": "Sequence",
+        "type": "integer"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      },
+      "targets": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryIdentity"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Targets"
+      }
+    },
+    "required": [
+      "sequence",
+      "fleet_run_id",
+      "event_type"
+    ],
+    "title": "FleetRunEvent",
+    "type": "object"
+  },
+  "FleetRunEventBatch": {
+    "properties": {
+      "events": {
+        "items": {
+          "$ref": "#/components/schemas/FleetRunEvent"
+        },
+        "title": "Events",
+        "type": "array"
+      },
+      "next_sequence": {
+        "minimum": 0.0,
+        "title": "Next Sequence",
+        "type": "integer"
+      },
+      "run": {
+        "$ref": "#/components/schemas/FleetRunState"
+      }
+    },
+    "required": [
+      "run",
+      "events",
+      "next_sequence"
+    ],
+    "title": "FleetRunEventBatch",
+    "type": "object"
+  },
+  "FleetRunEventType": {
+    "enum": [
+      "RUN_QUEUED",
+      "TARGETS_CAPTURED",
+      "RUN_STARTED",
+      "REPOSITORY_STARTED",
+      "REPOSITORY_COMPLETED",
+      "RUN_CANCEL_REQUESTED",
+      "RUN_COMPLETED",
+      "RUN_CANCELLED",
+      "RUN_FAILED"
+    ],
+    "title": "FleetRunEventType",
+    "type": "string"
+  },
+  "FleetRunHistoryItem": {
+    "description": "Compact durable-history projection; full operation reports stay in FleetRunDetail.",
+    "properties": {
+      "outcome": {
+        "$ref": "#/components/schemas/FleetRunOutcome",
+        "readOnly": true
+      },
+      "queued_revision": {
+        "minimum": 1.0,
+        "title": "Queued Revision",
+        "type": "integer"
+      },
+      "run": {
+        "$ref": "#/components/schemas/FleetRunState"
+      }
+    },
+    "required": [
+      "queued_revision",
+      "run",
+      "outcome"
+    ],
+    "title": "FleetRunHistoryItem",
+    "type": "object"
+  },
+  "FleetRunHistoryPage": {
+    "description": "Newest-first page over immutable fleet-run history.",
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/components/schemas/FleetRunHistoryItem"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "journal_revision": {
+        "minimum": 0.0,
+        "title": "Journal Revision",
+        "type": "integer"
+      },
+      "next_before_revision": {
+        "anyOf": [
+          {
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Next Before Revision"
+      }
+    },
+    "required": [
+      "journal_revision",
+      "items"
+    ],
+    "title": "FleetRunHistoryPage",
+    "type": "object"
+  },
+  "FleetRunOutcome": {
+    "enum": [
+      "IN_PROGRESS",
+      "SUCCESS",
+      "ATTENTION_REQUIRED",
+      "CANCELLED",
+      "FAILED"
+    ],
+    "title": "FleetRunOutcome",
+    "type": "string"
+  },
+  "FleetRunProgress": {
+    "properties": {
+      "completed": {
+        "title": "Completed",
+        "type": "integer"
+      },
+      "failed": {
+        "title": "Failed",
+        "type": "integer"
+      },
+      "needs_attention": {
+        "default": 0,
+        "title": "Needs Attention",
+        "type": "integer"
+      },
+      "succeeded": {
+        "title": "Succeeded",
+        "type": "integer"
+      },
+      "total": {
+        "title": "Total",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "total",
+      "completed",
+      "succeeded",
+      "failed"
+    ],
+    "title": "FleetRunProgress",
+    "type": "object"
+  },
+  "FleetRunRequest": {
+    "properties": {
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "repository_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Repository Ids"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "title": "FleetRunRequest",
+    "type": "object"
+  },
+  "FleetRunState": {
+    "description": "Read model projected from one canonical fleet-run event stream.",
+    "properties": {
+      "accepted_at": {
+        "format": "date-time",
+        "title": "Accepted At",
+        "type": "string"
+      },
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "cancel_requested_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Cancel Requested At"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Error"
+      },
+      "finished_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Finished At"
+      },
+      "fleet_run_id": {
+        "title": "Fleet Run Id",
+        "type": "string"
+      },
+      "progress": {
+        "$ref": "#/components/schemas/FleetRunProgress"
+      },
+      "started_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Started At"
+      },
+      "status": {
+        "$ref": "#/components/schemas/FleetRunStatus"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      },
+      "targets": {
+        "items": {
+          "$ref": "#/components/schemas/RepositoryIdentity"
+        },
+        "title": "Targets",
+        "type": "array"
+      }
+    },
+    "required": [
+      "fleet_run_id",
+      "action",
+      "status",
+      "targets",
+      "accepted_at",
+      "progress"
+    ],
+    "title": "FleetRunState",
+    "type": "object"
+  },
+  "FleetRunStatus": {
+    "enum": [
+      "QUEUED",
+      "RUNNING",
+      "CANCELLING",
+      "COMPLETED",
+      "CANCELLED",
+      "FAILED"
+    ],
+    "title": "FleetRunStatus",
+    "type": "string"
+  },
+  "FleetSbomBundle": {
+    "properties": {
+      "documents": {
+        "items": {
+          "$ref": "#/components/schemas/FleetSbomDocument"
+        },
+        "title": "Documents",
+        "type": "array"
+      },
+      "fleet_run_id": {
+        "title": "Fleet Run Id",
+        "type": "string"
+      },
+      "journal_revision": {
+        "minimum": 0.0,
+        "title": "Journal Revision",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "fleet_run_id",
+      "journal_revision",
+      "documents"
+    ],
+    "title": "FleetSbomBundle",
+    "type": "object"
+  },
+  "FleetSbomDocument": {
+    "properties": {
+      "component_count": {
+        "minimum": 0.0,
+        "title": "Component Count",
+        "type": "integer"
+      },
+      "document": {
+        "additionalProperties": true,
+        "title": "Document",
+        "type": "object"
+      },
+      "operation_id": {
+        "title": "Operation Id",
+        "type": "string"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      }
+    },
+    "required": [
+      "repository",
+      "operation_id",
+      "component_count",
+      "document"
+    ],
+    "title": "FleetSbomDocument",
+    "type": "object"
+  },
+  "FleetScope": {
+    "enum": [
+      "INCLUDED",
+      "EXCLUDED"
+    ],
+    "title": "FleetScope",
+    "type": "string"
+  },
+  "FleetSecurityFinding": {
+    "properties": {
+      "advisory_id": {
+        "title": "Advisory Id",
+        "type": "string"
+      },
+      "aliases": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Aliases",
+        "type": "array"
+      },
+      "fixed_versions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Fixed Versions",
+        "type": "array"
+      },
+      "package": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Package"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/RepositoryIdentity"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Summary"
+      }
+    },
+    "required": [
+      "advisory_id"
+    ],
+    "title": "FleetSecurityFinding",
+    "type": "object"
+  },
+  "FleetSecuritySummary": {
+    "properties": {
+      "affected_repositories": {
+        "minimum": 0.0,
+        "title": "Affected Repositories",
+        "type": "integer"
+      },
+      "audited": {
+        "minimum": 0.0,
+        "title": "Audited",
+        "type": "integer"
+      },
+      "clean": {
+        "minimum": 0.0,
+        "title": "Clean",
+        "type": "integer"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/components/schemas/FleetSecurityFinding"
+        },
+        "title": "Findings",
+        "type": "array"
+      },
+      "journal_revision": {
+        "minimum": 0.0,
+        "title": "Journal Revision",
+        "type": "integer"
+      },
+      "latest_audit_run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Latest Audit Run Id"
+      },
+      "repositories": {
+        "minimum": 0.0,
+        "title": "Repositories",
+        "type": "integer"
+      },
+      "stale": {
+        "minimum": 0.0,
+        "title": "Stale",
+        "type": "integer"
+      },
+      "state_revision": {
+        "minimum": 0.0,
+        "title": "State Revision",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "state_revision",
+      "journal_revision",
+      "repositories",
+      "audited",
+      "clean",
+      "affected_repositories",
+      "stale"
+    ],
+    "title": "FleetSecuritySummary",
+    "type": "object"
+  },
+  "FleetSnapshot": {
+    "properties": {
+      "active_fleet_run": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FleetRunDetail"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "attention": {
+        "$ref": "#/components/schemas/FleetAttention"
+      },
+      "latest_fleet_runs": {
+        "items": {
+          "$ref": "#/components/schemas/FleetRunDetail"
+        },
+        "title": "Latest Fleet Runs",
+        "type": "array"
+      },
+      "provenance": {
+        "$ref": "#/components/schemas/FleetSnapshotProvenance"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/FleetRepository"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "review_preparation": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ReviewPreparation"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "summary": {
+        "$ref": "#/components/schemas/FleetSummary"
+      }
+    },
+    "required": [
+      "provenance",
+      "summary",
+      "attention"
+    ],
+    "title": "FleetSnapshot",
+    "type": "object"
+  },
+  "FleetSnapshotProvenance": {
+    "additionalProperties": false,
+    "properties": {
+      "active_fleet_run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Active Fleet Run Id"
+      },
+      "generated_at": {
+        "format": "date-time",
+        "title": "Generated At",
+        "type": "string"
+      },
+      "journal_revision": {
+        "minimum": 0.0,
+        "title": "Journal Revision",
+        "type": "integer"
+      },
+      "latest_fleet_run_ids": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "propertyNames": {
+          "$ref": "#/components/schemas/OperationAction"
+        },
+        "title": "Latest Fleet Run Ids",
+        "type": "object"
+      },
+      "policy_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Policy Ids",
+        "type": "array"
+      },
+      "snapshot_id": {
+        "title": "Snapshot Id",
+        "type": "string"
+      },
+      "source_operations": {
+        "items": {
+          "$ref": "#/components/schemas/SnapshotOperationSource"
+        },
+        "title": "Source Operations",
+        "type": "array"
+      },
+      "state_revision": {
+        "minimum": 0.0,
+        "title": "State Revision",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "snapshot_id",
+      "generated_at",
+      "state_revision",
+      "journal_revision"
+    ],
+    "title": "FleetSnapshotProvenance",
+    "type": "object"
+  },
+  "FleetSummary": {
+    "properties": {
+      "discovered": {
+        "default": 0,
+        "title": "Discovered",
+        "type": "integer"
+      },
+      "excluded": {
+        "default": 0,
+        "title": "Excluded",
+        "type": "integer"
+      },
+      "failed": {
+        "default": 0,
+        "title": "Failed",
+        "type": "integer"
+      },
+      "included": {
+        "default": 0,
+        "title": "Included",
+        "type": "integer"
+      },
+      "needs_attention": {
+        "default": 0,
+        "title": "Needs Attention",
+        "type": "integer"
+      },
+      "not_checked": {
+        "default": 0,
+        "title": "Not Checked",
+        "type": "integer"
+      },
+      "ready_for_update": {
+        "default": 0,
+        "title": "Ready For Update",
+        "type": "integer"
+      },
+      "stale": {
+        "default": 0,
+        "title": "Stale",
+        "type": "integer"
+      },
+      "unchanged": {
+        "default": 0,
+        "title": "Unchanged",
+        "type": "integer"
+      },
+      "updated": {
+        "default": 0,
+        "title": "Updated",
+        "type": "integer"
+      }
+    },
+    "title": "FleetSummary",
+    "type": "object"
+  },
+  "GitBranchState": {
+    "enum": [
+      "NOT_CHECKED",
+      "NAMED",
+      "DETACHED",
+      "UNAVAILABLE"
+    ],
+    "title": "GitBranchState",
+    "type": "string"
+  },
+  "GitEvidence": {
+    "additionalProperties": false,
+    "properties": {
+      "branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Branch"
+      },
+      "branch_state": {
+        "$ref": "#/components/schemas/GitBranchState",
+        "default": "NOT_CHECKED"
+      },
+      "default_branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Default Branch"
+      },
+      "remote_state": {
+        "$ref": "#/components/schemas/RemoteState",
+        "default": "NOT_CHECKED"
+      },
+      "unexpected_files": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Unexpected Files",
+        "type": "array"
+      }
+    },
+    "title": "GitEvidence",
+    "type": "object"
+  },
+  "GitFinalState": {
+    "enum": [
+      "UNKNOWN",
+      "NOT_GIT",
+      "WRONG_PROJECT_ROOT",
+      "CLEAN",
+      "DIRTY",
+      "UNEXPECTED_BASELINE_CHANGES",
+      "UNEXPECTED_CHANGES",
+      "CHANGED_BY_UPDATE",
+      "CHANGED_BY_FAILED_UPDATE",
+      "GIT_POSITION_CHANGED"
+    ],
+    "title": "GitFinalState",
+    "type": "string"
+  },
+  "GitResult": {
+    "additionalProperties": false,
+    "properties": {
+      "branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Branch"
+      },
+      "branch_state": {
+        "$ref": "#/components/schemas/GitBranchState",
+        "default": "NOT_CHECKED"
+      },
+      "default_branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Default Branch"
+      },
+      "final_state": {
+        "$ref": "#/components/schemas/GitFinalState",
+        "default": "UNKNOWN"
+      },
+      "head_after": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Head After"
+      },
+      "head_before": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Head Before"
+      },
+      "head_invariant": {
+        "$ref": "#/components/schemas/InvariantState",
+        "default": "NOT_RUN"
+      },
+      "initial_state": {
+        "$ref": "#/components/schemas/WorktreeState",
+        "default": "UNKNOWN"
+      },
+      "remote_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Remote Name"
+      },
+      "remote_state": {
+        "$ref": "#/components/schemas/RemoteState",
+        "default": "NOT_CHECKED"
+      },
+      "unexpected_files": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Unexpected Files",
+        "type": "array"
+      },
+      "worktree_invariant": {
+        "$ref": "#/components/schemas/InvariantState",
+        "default": "NOT_RUN"
+      }
+    },
+    "title": "GitResult",
+    "type": "object"
+  },
+  "IncludeRepositoryRequest": {
+    "properties": {
+      "repository": {
+        "title": "Repository",
+        "type": "string"
+      }
+    },
+    "required": [
+      "repository"
+    ],
+    "title": "IncludeRepositoryRequest",
+    "type": "object"
+  },
+  "IndexPolicy": {
+    "enum": [
+      "PROJECT_CONFIGURED",
+      "DEFAULT_OR_USER_CONFIG"
+    ],
+    "title": "IndexPolicy",
+    "type": "string"
+  },
+  "InvariantState": {
+    "enum": [
+      "NOT_RUN",
+      "PASSED",
+      "FAILED"
+    ],
+    "title": "InvariantState",
+    "type": "string"
+  },
+  "LocationRequest": {
+    "properties": {
+      "path": {
+        "title": "Path",
+        "type": "string"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "LocationRequest",
+    "type": "object"
+  },
+  "LocationsResponse": {
+    "properties": {
+      "locations": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Locations",
+        "type": "array"
+      }
+    },
+    "required": [
+      "locations"
+    ],
+    "title": "LocationsResponse",
+    "type": "object"
+  },
+  "LockDriftState": {
+    "enum": [
+      "NOT_RUN",
+      "NONE",
+      "DETECTED",
+      "NOT_APPLICABLE"
+    ],
+    "title": "LockDriftState",
+    "type": "string"
+  },
+  "LockPresenceState": {
+    "enum": [
+      "NOT_CHECKED",
+      "UNKNOWN",
+      "PRESENT",
+      "MISSING"
+    ],
+    "title": "LockPresenceState",
+    "type": "string"
+  },
+  "MigrationCandidate": {
+    "properties": {
+      "readiness": {
+        "$ref": "#/components/schemas/MigrationReadiness"
+      },
+      "reasons": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Reasons",
+        "type": "array"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "source": {
+        "$ref": "#/components/schemas/MigrationSource"
+      },
+      "source_files": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Source Files",
+        "type": "array"
+      }
+    },
+    "required": [
+      "repository",
+      "source",
+      "readiness"
+    ],
+    "title": "MigrationCandidate",
+    "type": "object"
+  },
+  "MigrationMode": {
+    "enum": [
+      "ADOPT"
+    ],
+    "title": "MigrationMode",
+    "type": "string"
+  },
+  "MigrationReadiness": {
+    "enum": [
+      "ALREADY_UV",
+      "SAFE_AUTOMATIC",
+      "REVIEW_REQUIRED",
+      "UNSUPPORTED"
+    ],
+    "title": "MigrationReadiness",
+    "type": "string"
+  },
+  "MigrationResult": {
+    "properties": {
+      "branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Branch"
+      },
+      "changed_files": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Changed Files",
+        "type": "array"
+      },
+      "commit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Commit"
+      },
+      "created_files": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Created Files",
+        "type": "array"
+      },
+      "readiness": {
+        "$ref": "#/components/schemas/MigrationReadiness"
+      },
+      "source": {
+        "$ref": "#/components/schemas/MigrationSource"
+      },
+      "validation_steps": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Validation Steps",
+        "type": "array"
+      }
+    },
+    "required": [
+      "source",
+      "readiness"
+    ],
+    "title": "MigrationResult",
+    "type": "object"
+  },
+  "MigrationSource": {
+    "enum": [
+      "UV",
+      "PYPROJECT",
+      "PIP_REQUIREMENTS",
+      "PIP_TOOLS",
+      "POETRY",
+      "PDM",
+      "RYE",
+      "UNKNOWN"
+    ],
+    "title": "MigrationSource",
+    "type": "string"
+  },
+  "MigrationTarget": {
+    "description": "Adopt-UV migration intent. Source manager is derived per repository.",
+    "properties": {
+      "kind": {
+        "const": "migration",
+        "default": "migration",
+        "title": "Kind",
+        "type": "string"
+      },
+      "mode": {
+        "$ref": "#/components/schemas/MigrationMode",
+        "default": "ADOPT"
+      }
+    },
+    "title": "MigrationTarget",
+    "type": "object"
+  },
+  "OperationAction": {
+    "enum": [
+      "status",
+      "init",
+      "plan",
+      "update",
+      "verify",
+      "git-ready",
+      "git-prepare",
+      "prepare-review",
+      "recipe",
+      "adopt-uv"
+    ],
+    "title": "OperationAction",
+    "type": "string"
+  },
+  "OperationDiagnostic": {
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "$ref": "#/components/schemas/OperationDiagnosticCode"
+      },
+      "detail": {
+        "title": "Detail",
+        "type": "string"
+      }
+    },
+    "required": [
+      "code",
+      "detail"
+    ],
+    "title": "OperationDiagnostic",
+    "type": "object"
+  },
+  "OperationDiagnosticCode": {
+    "enum": [
+      "ENGINE_CONTRACT_INVALID",
+      "ENGINE_REPORT_MISSING"
+    ],
+    "title": "OperationDiagnosticCode",
+    "type": "string"
+  },
+  "OperationPhase": {
+    "enum": [
+      "SCOPE",
+      "TOOLING",
+      "GIT",
+      "BASELINE",
+      "RESOLUTION",
+      "SYNC",
+      "SECURITY",
+      "TESTS",
+      "FINAL_VALIDATION",
+      "READY"
+    ],
+    "title": "OperationPhase",
+    "type": "string"
+  },
+  "OperationProvenance": {
+    "additionalProperties": false,
+    "properties": {
+      "after": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/RepositoryStateFingerprint"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "before": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/RepositoryStateFingerprint"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "finished_at": {
+        "format": "date-time",
+        "title": "Finished At",
+        "type": "string"
+      },
+      "fleet_run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Fleet Run Id"
+      },
+      "operation_id": {
+        "title": "Operation Id",
+        "type": "string"
+      },
+      "policy_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Policy Id"
+      },
+      "repository_id": {
+        "title": "Repository Id",
+        "type": "string"
+      },
+      "started_at": {
+        "format": "date-time",
+        "title": "Started At",
+        "type": "string"
+      }
+    },
+    "required": [
+      "operation_id",
+      "started_at",
+      "finished_at",
+      "repository_id"
+    ],
+    "title": "OperationProvenance",
+    "type": "object"
+  },
+  "OperationReport": {
+    "additionalProperties": false,
+    "description": "Canonical machine result shared by engine, API, CLI, and UX.",
+    "properties": {
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "deferred_to_update": {
+        "items": {
+          "$ref": "#/components/schemas/DeferredCheck"
+        },
+        "title": "Deferred To Update",
+        "type": "array"
+      },
+      "dependencies": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DependencyResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "diagnostic": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OperationDiagnostic"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "excluded": {
+        "default": false,
+        "title": "Excluded",
+        "type": "boolean"
+      },
+      "exclusion_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Exclusion Reason"
+      },
+      "execution_status": {
+        "$ref": "#/components/schemas/ExecutionStatus",
+        "default": "NOT_RUN"
+      },
+      "git": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/GitResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "migration": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MigrationResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "policy": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/PolicySnapshot"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "provenance": {
+        "$ref": "#/components/schemas/OperationProvenance"
+      },
+      "python": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/PythonRuntimeResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "readiness": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ReadinessChecks"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reason_code": {
+        "$ref": "#/components/schemas/ReasonCode"
+      },
+      "recipe": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/UvRecipeResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "repository_verdict": {
+        "$ref": "#/components/schemas/Verdict",
+        "default": "UNKNOWN"
+      },
+      "schema_version": {
+        "default": 13,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "scope": {
+        "$ref": "#/components/schemas/FleetScope",
+        "default": "INCLUDED"
+      },
+      "summary_kind": {
+        "$ref": "#/components/schemas/SummaryKind",
+        "default": "operation"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      },
+      "tools": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ToolchainResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "validation": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ValidationResult"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "provenance",
+      "action",
+      "repository",
+      "reason_code"
+    ],
+    "title": "OperationReport",
+    "type": "object"
+  },
+  "OperationState": {
+    "properties": {
+      "explanation": {
+        "$ref": "#/components/schemas/RepositoryExplanation"
+      },
+      "freshness": {
+        "$ref": "#/components/schemas/ResultFreshness"
+      },
+      "report": {
+        "$ref": "#/components/schemas/OperationReport"
+      }
+    },
+    "required": [
+      "report",
+      "freshness",
+      "explanation"
+    ],
+    "title": "OperationState",
+    "type": "object"
+  },
+  "PolicySnapshot": {
+    "additionalProperties": false,
+    "properties": {
+      "captured_at": {
+        "format": "date-time",
+        "title": "Captured At",
+        "type": "string"
+      },
+      "policy_id": {
+        "title": "Policy Id",
+        "type": "string"
+      },
+      "sources": {
+        "$ref": "#/components/schemas/PolicySources"
+      },
+      "values": {
+        "$ref": "#/components/schemas/PolicyValues"
+      }
+    },
+    "required": [
+      "policy_id",
+      "captured_at",
+      "values",
+      "sources"
+    ],
+    "title": "PolicySnapshot",
+    "type": "object"
+  },
+  "PolicySource": {
+    "enum": [
+      "FLEET_POLICY",
+      "UV_ENVIRONMENT",
+      "PROJECT",
+      "BUILTIN_DEFAULT",
+      "DERIVED",
+      "AMBIENT_OR_DEFAULT",
+      "ABSENT"
+    ],
+    "title": "PolicySource",
+    "type": "string"
+  },
+  "PolicySources": {
+    "additionalProperties": false,
+    "properties": {
+      "audit_timeout_seconds": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "default_branch": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "exclude_newer": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "fail_on_audit": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "git_timeout_seconds": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "index_policy": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "malware_check": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "min_uv_version": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "prerelease": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "remote": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "require_audit": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "require_python_pin": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "require_remote": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "resolution": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "test_command": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "uv_required_version": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "workspace_mode": {
+        "$ref": "#/components/schemas/PolicySource"
+      },
+      "workspace_scope": {
+        "$ref": "#/components/schemas/PolicySource"
+      }
+    },
+    "required": [
+      "remote",
+      "default_branch",
+      "require_remote",
+      "test_command",
+      "require_audit",
+      "fail_on_audit",
+      "audit_timeout_seconds",
+      "git_timeout_seconds",
+      "exclude_newer",
+      "malware_check",
+      "workspace_mode",
+      "workspace_scope",
+      "resolution",
+      "prerelease",
+      "index_policy",
+      "uv_required_version",
+      "min_uv_version",
+      "require_python_pin"
+    ],
+    "title": "PolicySources",
+    "type": "object"
+  },
+  "PolicyValues": {
+    "additionalProperties": false,
+    "properties": {
+      "audit_timeout_seconds": {
+        "title": "Audit Timeout Seconds",
+        "type": "integer"
+      },
+      "default_branch": {
+        "title": "Default Branch",
+        "type": "string"
+      },
+      "exclude_newer": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Exclude Newer"
+      },
+      "fail_on_audit": {
+        "title": "Fail On Audit",
+        "type": "boolean"
+      },
+      "git_timeout_seconds": {
+        "title": "Git Timeout Seconds",
+        "type": "integer"
+      },
+      "index_policy": {
+        "$ref": "#/components/schemas/IndexPolicy"
+      },
+      "malware_check": {
+        "title": "Malware Check",
+        "type": "boolean"
+      },
+      "min_uv_version": {
+        "title": "Min Uv Version",
+        "type": "string"
+      },
+      "prerelease": {
+        "$ref": "#/components/schemas/PrereleaseStrategy"
+      },
+      "remote": {
+        "title": "Remote",
+        "type": "string"
+      },
+      "require_audit": {
+        "title": "Require Audit",
+        "type": "boolean"
+      },
+      "require_python_pin": {
+        "title": "Require Python Pin",
+        "type": "boolean"
+      },
+      "require_remote": {
+        "title": "Require Remote",
+        "type": "boolean"
+      },
+      "resolution": {
+        "$ref": "#/components/schemas/ResolutionStrategy"
+      },
+      "test_command": {
+        "title": "Test Command",
+        "type": "string"
+      },
+      "uv_required_version": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Uv Required Version"
+      },
+      "workspace_mode": {
+        "$ref": "#/components/schemas/WorkspaceMode"
+      },
+      "workspace_scope": {
+        "$ref": "#/components/schemas/WorkspaceScope"
+      }
+    },
+    "required": [
+      "remote",
+      "default_branch",
+      "require_remote",
+      "test_command",
+      "require_audit",
+      "fail_on_audit",
+      "audit_timeout_seconds",
+      "git_timeout_seconds",
+      "exclude_newer",
+      "malware_check",
+      "workspace_mode",
+      "workspace_scope",
+      "resolution",
+      "prerelease",
+      "index_policy",
+      "uv_required_version",
+      "min_uv_version",
+      "require_python_pin"
+    ],
+    "title": "PolicyValues",
+    "type": "object"
+  },
+  "PrereleaseStrategy": {
+    "enum": [
+      "disallow",
+      "allow",
+      "if-necessary",
+      "explicit",
+      "if-necessary-or-explicit"
+    ],
+    "title": "PrereleaseStrategy",
+    "type": "string"
+  },
+  "PrivacyResponse": {
+    "properties": {
+      "browser_preferences": {
+        "default": true,
+        "title": "Browser Preferences",
+        "type": "boolean"
+      },
+      "local_database_file": {
+        "title": "Local Database File",
+        "type": "string"
+      },
+      "local_database_storage": {
+        "default": true,
+        "title": "Local Database Storage",
+        "type": "boolean"
+      },
+      "loopback_only": {
+        "default": true,
+        "title": "Loopback Only",
+        "type": "boolean"
+      },
+      "mode": {
+        "const": "LOCAL_ONLY",
+        "default": "LOCAL_ONLY",
+        "title": "Mode",
+        "type": "string"
+      },
+      "persistent_repository_state": {
+        "default": true,
+        "title": "Persistent Repository State",
+        "type": "boolean"
+      },
+      "source_upload": {
+        "default": false,
+        "title": "Source Upload",
+        "type": "boolean"
+      },
+      "telemetry": {
+        "default": false,
+        "title": "Telemetry",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "local_database_file"
+    ],
+    "title": "PrivacyResponse",
+    "type": "object"
+  },
+  "PythonCampaignMode": {
+    "enum": [
+      "DEVELOPMENT",
+      "MINIMUM_SUPPORTED"
+    ],
+    "title": "PythonCampaignMode",
+    "type": "string"
+  },
+  "PythonCampaignPreview": {
+    "properties": {
+      "affected": {
+        "default": 0,
+        "title": "Affected",
+        "type": "integer"
+      },
+      "blocked": {
+        "default": 0,
+        "title": "Blocked",
+        "type": "integer"
+      },
+      "ready": {
+        "default": 0,
+        "title": "Ready",
+        "type": "integer"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/PythonCampaignRepository"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "review_required": {
+        "default": 0,
+        "title": "Review Required",
+        "type": "integer"
+      },
+      "safe_for_update": {
+        "default": 0,
+        "title": "Safe For Update",
+        "type": "integer"
+      },
+      "target": {
+        "$ref": "#/components/schemas/PythonTarget"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "title": "PythonCampaignPreview",
+    "type": "object"
+  },
+  "PythonCampaignRepository": {
+    "properties": {
+      "automatic_minimum_update": {
+        "default": false,
+        "title": "Automatic Minimum Update",
+        "type": "boolean"
+      },
+      "automatic_target_eligible": {
+        "default": true,
+        "title": "Automatic Target Eligible",
+        "type": "boolean"
+      },
+      "current_pin": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Current Pin"
+      },
+      "plan_freshness": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ResultFreshness"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plan_verdict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "readiness_state": {
+        "$ref": "#/components/schemas/ReadinessState"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "requires_python": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Requires Python"
+      },
+      "safe_for_update": {
+        "readOnly": true,
+        "title": "Safe For Update",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "repository",
+      "readiness_state",
+      "safe_for_update"
+    ],
+    "title": "PythonCampaignRepository",
+    "type": "object"
+  },
+  "PythonPinReadiness": {
+    "enum": [
+      "NOT_CHECKED",
+      "OPTIONAL",
+      "PRESENT",
+      "REQUIRED_MISSING"
+    ],
+    "title": "PythonPinReadiness",
+    "type": "string"
+  },
+  "PythonRuntimeResult": {
+    "additionalProperties": false,
+    "properties": {
+      "pin": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Pin"
+      },
+      "requires": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Requires"
+      },
+      "selected": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Selected"
+      }
+    },
+    "title": "PythonRuntimeResult",
+    "type": "object"
+  },
+  "PythonTarget": {
+    "description": "Canonical Python runtime campaign intent.",
+    "properties": {
+      "kind": {
+        "const": "python",
+        "default": "python",
+        "title": "Kind",
+        "type": "string"
+      },
+      "mode": {
+        "$ref": "#/components/schemas/PythonCampaignMode",
+        "default": "DEVELOPMENT"
+      },
+      "version": {
+        "title": "Version",
+        "type": "string"
+      }
+    },
+    "required": [
+      "version"
+    ],
+    "title": "PythonTarget",
+    "type": "object"
+  },
+  "ReadinessCheckState": {
+    "enum": [
+      "NOT_CHECKED",
+      "READY",
+      "NOT_READY"
+    ],
+    "title": "ReadinessCheckState",
+    "type": "string"
+  },
+  "ReadinessChecks": {
+    "additionalProperties": false,
+    "properties": {
+      "branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Branch"
+      },
+      "branch_state": {
+        "$ref": "#/components/schemas/GitBranchState",
+        "default": "NOT_CHECKED"
+      },
+      "default_branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Default Branch"
+      },
+      "project": {
+        "$ref": "#/components/schemas/ReadinessCheckState",
+        "default": "NOT_CHECKED"
+      },
+      "python_pin": {
+        "$ref": "#/components/schemas/PythonPinReadiness",
+        "default": "NOT_CHECKED"
+      },
+      "remote_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Remote Name"
+      },
+      "remote_state": {
+        "$ref": "#/components/schemas/RemoteState",
+        "default": "NOT_CHECKED"
+      },
+      "safe_git_preparation": {
+        "$ref": "#/components/schemas/SafeGitPreparationState",
+        "default": "NONE"
+      },
+      "tools": {
+        "$ref": "#/components/schemas/ReadinessCheckState",
+        "default": "NOT_CHECKED"
+      },
+      "uv_lock": {
+        "$ref": "#/components/schemas/LockPresenceState",
+        "default": "NOT_CHECKED"
+      },
+      "working_tree": {
+        "$ref": "#/components/schemas/WorktreeState",
+        "default": "NOT_CHECKED"
+      }
+    },
+    "title": "ReadinessChecks",
+    "type": "object"
+  },
+  "ReadinessState": {
+    "enum": [
+      "NOT_CHECKED",
+      "READY",
+      "STALE",
+      "MANUAL_ACTION_REQUIRED",
+      "FAILED"
+    ],
+    "title": "ReadinessState",
+    "type": "string"
+  },
+  "ReasonCode": {
+    "enum": [
+      "EXCLUDED",
+      "NOT_CHECKED",
+      "READY",
+      "READINESS_STALE",
+      "DIRTY_WORKTREE",
+      "UV_LOCK_MISSING",
+      "TOOLING_REQUIRED",
+      "REMOTE_AHEAD",
+      "REMOTE_DIVERGED",
+      "REMOTE_UNAVAILABLE",
+      "DEPENDENCIES_UPDATED",
+      "NO_UPDATES",
+      "TESTS_FAILED",
+      "VULNERABILITIES_FOUND",
+      "AUDIT_UNAVAILABLE",
+      "LOCK_DRIFT",
+      "UNEXPECTED_FILE_CHANGES",
+      "GIT_POSITION_CHANGED",
+      "VERIFICATION_FAILED",
+      "ENGINE_CONTRACT_INVALID",
+      "ENGINE_REPORT_MISSING",
+      "OPERATION_FAILED",
+      "MANUAL_ACTION_REQUIRED",
+      "REVIEW_PREPARED",
+      "MIGRATION_APPLIED"
+    ],
+    "title": "ReasonCode",
+    "type": "string"
+  },
+  "RecipeFleetStatus": {
+    "properties": {
+      "attention_repository_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Attention Repository Ids",
+        "type": "array"
+      },
+      "latest_outcome": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FleetRunOutcome"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "latest_run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Latest Run Id"
+      },
+      "needs_attention": {
+        "minimum": 0.0,
+        "title": "Needs Attention",
+        "type": "integer"
+      },
+      "not_run": {
+        "minimum": 0.0,
+        "title": "Not Run",
+        "type": "integer"
+      },
+      "repositories": {
+        "minimum": 0.0,
+        "title": "Repositories",
+        "type": "integer"
+      },
+      "spec": {
+        "$ref": "#/components/schemas/UvRecipeSpec"
+      },
+      "stale": {
+        "minimum": 0.0,
+        "title": "Stale",
+        "type": "integer"
+      },
+      "stale_repository_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Stale Repository Ids",
+        "type": "array"
+      },
+      "successful": {
+        "minimum": 0.0,
+        "title": "Successful",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "spec",
+      "repositories",
+      "successful",
+      "needs_attention",
+      "stale",
+      "not_run"
+    ],
+    "title": "RecipeFleetStatus",
+    "type": "object"
+  },
+  "RemoteState": {
+    "enum": [
+      "NOT_CHECKED",
+      "UP_TO_DATE",
+      "BEHIND",
+      "AHEAD",
+      "DIVERGED",
+      "UNAVAILABLE",
+      "NO_REMOTE",
+      "LOCAL_ONLY",
+      "NO_DEFAULT_BRANCH",
+      "NO_UPSTREAM",
+      "WRONG_UPSTREAM"
+    ],
+    "title": "RemoteState",
+    "type": "string"
+  },
+  "RepositoryCatalogEntry": {
+    "description": "Discovery + scope only. Readiness and Git facts come from operation results.",
+    "properties": {
+      "excluded_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Excluded At"
+      },
+      "exclusion_reason": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Exclusion Reason"
+      },
+      "repository": {
+        "$ref": "#/components/schemas/RepositoryIdentity"
+      },
+      "scope": {
+        "$ref": "#/components/schemas/FleetScope",
+        "default": "INCLUDED"
+      }
+    },
+    "required": [
+      "repository"
+    ],
+    "title": "RepositoryCatalogEntry",
+    "type": "object"
+  },
+  "RepositoryExplanation": {
+    "additionalProperties": false,
+    "properties": {
+      "auto_fix_action": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutoFixAction"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "can_auto_fix": {
+        "default": false,
+        "title": "Can Auto Fix",
+        "type": "boolean"
+      },
+      "evidence": {
+        "$ref": "#/components/schemas/ExplanationEvidence"
+      },
+      "phase": {
+        "$ref": "#/components/schemas/OperationPhase"
+      },
+      "reason_code": {
+        "$ref": "#/components/schemas/ReasonCode"
+      },
+      "risk": {
+        "$ref": "#/components/schemas/RiskLevel",
+        "default": "NONE"
+      },
+      "system_actions": {
+        "items": {
+          "$ref": "#/components/schemas/SystemActionCode"
+        },
+        "title": "System Actions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "phase",
+      "reason_code"
+    ],
+    "title": "RepositoryExplanation",
+    "type": "object"
+  },
+  "RepositoryIdentity": {
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "path": {
+        "format": "path",
+        "title": "Path",
+        "type": "string"
+      },
+      "repository_id": {
+        "title": "Repository Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "repository_id",
+      "name",
+      "path"
+    ],
+    "title": "RepositoryIdentity",
+    "type": "object"
+  },
+  "RepositoryStateFingerprint": {
+    "additionalProperties": false,
+    "properties": {
+      "branch": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Branch"
+      },
+      "branch_state": {
+        "$ref": "#/components/schemas/GitBranchState"
+      },
+      "captured_at": {
+        "format": "date-time",
+        "title": "Captured At",
+        "type": "string"
+      },
+      "head_sha": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Head Sha"
+      },
+      "pyproject_sha256": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Pyproject Sha256"
+      },
+      "state_id": {
+        "title": "State Id",
+        "type": "string"
+      },
+      "uv_lock_sha256": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Uv Lock Sha256"
+      },
+      "worktree_state": {
+        "$ref": "#/components/schemas/WorktreeState"
+      }
+    },
+    "required": [
+      "state_id",
+      "captured_at",
+      "branch_state",
+      "worktree_state"
+    ],
+    "title": "RepositoryStateFingerprint",
+    "type": "object"
+  },
+  "ResolutionState": {
+    "enum": [
+      "NOT_RUN",
+      "UPDATED",
+      "NO_UPDATES",
+      "FAILED",
+      "PLAN_COMPLETED",
+      "PLAN_FAILED",
+      "LOWEST_DIRECT"
+    ],
+    "title": "ResolutionState",
+    "type": "string"
+  },
+  "ResolutionStrategy": {
+    "enum": [
+      "highest",
+      "lowest",
+      "lowest-direct"
+    ],
+    "title": "ResolutionStrategy",
+    "type": "string"
+  },
+  "ResultFreshness": {
+    "enum": [
+      "CURRENT",
+      "STALE"
+    ],
+    "title": "ResultFreshness",
+    "type": "string"
+  },
+  "ReviewPreparation": {
+    "properties": {
+      "repositories": {
+        "items": {
+          "$ref": "#/components/schemas/RepositoryIdentity"
+        },
+        "title": "Repositories",
+        "type": "array"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      },
+      "update_fleet_run_id": {
+        "title": "Update Fleet Run Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "update_fleet_run_id"
+    ],
+    "title": "ReviewPreparation",
+    "type": "object"
+  },
+  "RiskLevel": {
+    "enum": [
+      "NONE",
+      "LOW",
+      "MEDIUM",
+      "HIGH"
+    ],
+    "title": "RiskLevel",
+    "type": "string"
+  },
+  "SafeGitPreparationState": {
+    "enum": [
+      "NONE",
+      "APPLIED"
+    ],
+    "title": "SafeGitPreparationState",
+    "type": "string"
+  },
+  "SecurityFinding": {
+    "properties": {
+      "advisory_id": {
+        "title": "Advisory Id",
+        "type": "string"
+      },
+      "aliases": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Aliases",
+        "type": "array"
+      },
+      "fixed_versions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Fixed Versions",
+        "type": "array"
+      },
+      "package": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Package"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Summary"
+      },
+      "version": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Version"
+      }
+    },
+    "required": [
+      "advisory_id"
+    ],
+    "title": "SecurityFinding",
+    "type": "object"
+  },
+  "SnapshotOperationSource": {
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "fleet_run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Fleet Run Id"
+      },
+      "operation_id": {
+        "title": "Operation Id",
+        "type": "string"
+      },
+      "policy_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Policy Id"
+      },
+      "repository_id": {
+        "title": "Repository Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "repository_id",
+      "action",
+      "operation_id"
+    ],
+    "title": "SnapshotOperationSource",
+    "type": "object"
+  },
+  "SnapshotState": {
+    "enum": [
+      "NOT_RUN",
+      "UNCHANGED",
+      "CHANGED",
+      "FAILED"
+    ],
+    "title": "SnapshotState",
+    "type": "string"
+  },
+  "SummaryKind": {
+    "enum": [
+      "operation",
+      "update_readiness"
+    ],
+    "title": "SummaryKind",
+    "type": "string"
+  },
+  "SystemActionCode": {
+    "enum": [
+      "CHECKED_PROJECT",
+      "CHECKED_TOOLS",
+      "CHECKED_GIT",
+      "PREPARED_GIT",
+      "RESOLVED_DEPENDENCIES",
+      "SYNCED_ENVIRONMENT",
+      "VALIDATED_LOCK",
+      "VALIDATED_ENVIRONMENT",
+      "RAN_SECURITY_AUDIT",
+      "RAN_TESTS",
+      "CHECKED_INVARIANTS"
+    ],
+    "title": "SystemActionCode",
+    "type": "string"
+  },
+  "SystemHealth": {
+    "properties": {
+      "status": {
+        "$ref": "#/components/schemas/SystemHealthStatus"
+      },
+      "tools": {
+        "items": {
+          "$ref": "#/components/schemas/ToolHealth"
+        },
+        "title": "Tools",
+        "type": "array"
+      }
+    },
+    "required": [
+      "status",
+      "tools"
+    ],
+    "title": "SystemHealth",
+    "type": "object"
+  },
+  "SystemHealthStatus": {
+    "enum": [
+      "READY",
+      "SETUP_REQUIRED"
+    ],
+    "title": "SystemHealthStatus",
+    "type": "string"
+  },
+  "ToolHealth": {
+    "properties": {
+      "detail": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Detail"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "reason_code": {
+        "$ref": "#/components/schemas/ToolHealthReason",
+        "default": "NONE"
+      },
+      "required": {
+        "title": "Required",
+        "type": "boolean"
+      },
+      "status": {
+        "$ref": "#/components/schemas/ToolStatus"
+      },
+      "version": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Version"
+      }
+    },
+    "required": [
+      "name",
+      "status",
+      "required"
+    ],
+    "title": "ToolHealth",
+    "type": "object"
+  },
+  "ToolHealthReason": {
+    "enum": [
+      "NONE",
+      "TOOL_BROKEN",
+      "UV_VERSION_UNSUPPORTED",
+      "TOOL_MISSING",
+      "OPTIONAL_TOOL_MISSING"
+    ],
+    "title": "ToolHealthReason",
+    "type": "string"
+  },
+  "ToolStatus": {
+    "enum": [
+      "READY",
+      "MISSING",
+      "VERSION_UNSUPPORTED",
+      "BROKEN",
+      "OPTIONAL_MISSING"
+    ],
+    "title": "ToolStatus",
+    "type": "string"
+  },
+  "ToolchainResult": {
+    "additionalProperties": false,
+    "properties": {
+      "git": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Git"
+      },
+      "python": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Python"
+      },
+      "uv": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Uv"
+      },
+      "uv_fleet_updater": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Uv Fleet Updater"
+      },
+      "uv_status": {
+        "$ref": "#/components/schemas/UvCompatibilityState",
+        "default": "NOT_CHECKED"
+      }
+    },
+    "title": "ToolchainResult",
+    "type": "object"
+  },
+  "UvCompatibilityState": {
+    "enum": [
+      "NOT_CHECKED",
+      "UNKNOWN",
+      "MISSING",
+      "COMPATIBLE",
+      "TOO_OLD"
+    ],
+    "title": "UvCompatibilityState",
+    "type": "string"
+  },
+  "UvRecipeId": {
+    "enum": [
+      "LOCK_CHECK",
+      "OUTDATED",
+      "FORMAT_CHECK",
+      "TYPE_CHECK",
+      "AUDIT",
+      "SYNC_LOCKED",
+      "BUILD",
+      "SBOM",
+      "RUN_TASK"
+    ],
+    "title": "UvRecipeId",
+    "type": "string"
+  },
+  "UvRecipeResult": {
+    "properties": {
+      "argv": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Argv",
+        "type": "array"
+      },
+      "exit_code": {
+        "title": "Exit Code",
+        "type": "integer"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/components/schemas/SecurityFinding"
+        },
+        "title": "Findings",
+        "type": "array"
+      },
+      "output": {
+        "default": "",
+        "title": "Output",
+        "type": "string"
+      },
+      "recipe": {
+        "$ref": "#/components/schemas/UvRecipeId"
+      },
+      "safety": {
+        "$ref": "#/components/schemas/CommandSafety"
+      },
+      "sbom_component_count": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Sbom Component Count"
+      },
+      "structured_output": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "items": {},
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Structured Output"
+      }
+    },
+    "required": [
+      "recipe",
+      "safety",
+      "argv",
+      "exit_code"
+    ],
+    "title": "UvRecipeResult",
+    "type": "object"
+  },
+  "UvRecipeSpec": {
+    "properties": {
+      "capability_id": {
+        "title": "Capability Id",
+        "type": "string"
+      },
+      "description": {
+        "title": "Description",
+        "type": "string"
+      },
+      "label": {
+        "title": "Label",
+        "type": "string"
+      },
+      "parallel_safe": {
+        "default": true,
+        "title": "Parallel Safe",
+        "type": "boolean"
+      },
+      "produces_sbom": {
+        "default": false,
+        "title": "Produces Sbom",
+        "type": "boolean"
+      },
+      "produces_security_findings": {
+        "default": false,
+        "title": "Produces Security Findings",
+        "type": "boolean"
+      },
+      "recipe": {
+        "$ref": "#/components/schemas/UvRecipeId"
+      },
+      "requires_uv_project": {
+        "default": true,
+        "title": "Requires Uv Project",
+        "type": "boolean"
+      },
+      "safety": {
+        "$ref": "#/components/schemas/CommandSafety"
+      }
+    },
+    "required": [
+      "capability_id",
+      "recipe",
+      "label",
+      "description",
+      "safety"
+    ],
+    "title": "UvRecipeSpec",
+    "type": "object"
+  },
+  "UvRecipeTarget": {
+    "description": "Typed UV command intent. Arguments are argv tokens; no shell parsing is used.",
+    "properties": {
+      "args": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 32,
+        "title": "Args",
+        "type": "array"
+      },
+      "kind": {
+        "const": "recipe",
+        "default": "recipe",
+        "title": "Kind",
+        "type": "string"
+      },
+      "recipe": {
+        "$ref": "#/components/schemas/UvRecipeId"
+      },
+      "task": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Task"
+      }
+    },
+    "required": [
+      "recipe"
+    ],
+    "title": "UvRecipeTarget",
+    "type": "object"
+  },
+  "ValidationEvidence": {
+    "additionalProperties": false,
+    "properties": {
+      "environment": {
+        "$ref": "#/components/schemas/ValidationState",
+        "default": "NOT_RUN"
+      },
+      "environment_sync": {
+        "$ref": "#/components/schemas/CheckState",
+        "default": "NOT_RUN"
+      },
+      "lockfile": {
+        "$ref": "#/components/schemas/ValidationState",
+        "default": "NOT_RUN"
+      },
+      "security_audit": {
+        "$ref": "#/components/schemas/AuditState",
+        "default": "NOT_RUN"
+      },
+      "tests": {
+        "$ref": "#/components/schemas/CheckState",
+        "default": "NOT_RUN"
+      }
+    },
+    "title": "ValidationEvidence",
+    "type": "object"
+  },
+  "ValidationResult": {
+    "additionalProperties": false,
+    "properties": {
+      "environment": {
+        "$ref": "#/components/schemas/ValidationState",
+        "default": "NOT_RUN"
+      },
+      "environment_sync": {
+        "$ref": "#/components/schemas/CheckState",
+        "default": "NOT_RUN"
+      },
+      "lockfile": {
+        "$ref": "#/components/schemas/ValidationState",
+        "default": "NOT_RUN"
+      },
+      "security_audit": {
+        "$ref": "#/components/schemas/AuditState",
+        "default": "NOT_RUN"
+      },
+      "tests": {
+        "$ref": "#/components/schemas/CheckState",
+        "default": "NOT_RUN"
+      }
+    },
+    "title": "ValidationResult",
+    "type": "object"
+  },
+  "ValidationState": {
+    "enum": [
+      "NOT_RUN",
+      "VALID",
+      "INVALID",
+      "MISSING"
+    ],
+    "title": "ValidationState",
+    "type": "string"
+  },
+  "Verdict": {
+    "enum": [
+      "UNKNOWN",
+      "NOT_CHECKED",
+      "READY",
+      "UPDATED",
+      "UNCHANGED",
+      "FAILED",
+      "MANUAL_ACTION_REQUIRED",
+      "EXCLUDED"
+    ],
+    "title": "Verdict",
+    "type": "string"
+  },
+  "WorkflowCatalog": {
+    "properties": {
+      "workflows": {
+        "items": {
+          "$ref": "#/components/schemas/WorkflowStatus"
+        },
+        "title": "Workflows",
+        "type": "array"
+      }
+    },
+    "title": "WorkflowCatalog",
+    "type": "object"
+  },
+  "WorkflowCreate": {
+    "properties": {
+      "enabled": {
+        "default": false,
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "interval_minutes": {
+        "anyOf": [
+          {
+            "maximum": 10080.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Interval Minutes"
+      },
+      "name": {
+        "maxLength": 80,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "run_on_start": {
+        "default": false,
+        "title": "Run On Start",
+        "type": "boolean"
+      },
+      "steps": {
+        "items": {
+          "$ref": "#/components/schemas/WorkflowStep"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "title": "Steps",
+        "type": "array"
+      },
+      "stop_on_attention": {
+        "default": true,
+        "title": "Stop On Attention",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "name",
+      "steps"
+    ],
+    "title": "WorkflowCreate",
+    "type": "object"
+  },
+  "WorkflowDefinition": {
+    "properties": {
+      "created_at": {
+        "format": "date-time",
+        "title": "Created At",
+        "type": "string"
+      },
+      "enabled": {
+        "default": false,
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "interval_minutes": {
+        "anyOf": [
+          {
+            "maximum": 10080.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Interval Minutes"
+      },
+      "name": {
+        "maxLength": 80,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "run_on_start": {
+        "default": false,
+        "title": "Run On Start",
+        "type": "boolean"
+      },
+      "steps": {
+        "items": {
+          "$ref": "#/components/schemas/WorkflowStep"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "title": "Steps",
+        "type": "array"
+      },
+      "stop_on_attention": {
+        "default": true,
+        "title": "Stop On Attention",
+        "type": "boolean"
+      },
+      "updated_at": {
+        "format": "date-time",
+        "title": "Updated At",
+        "type": "string"
+      },
+      "workflow_id": {
+        "title": "Workflow Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "workflow_id",
+      "name",
+      "steps",
+      "created_at",
+      "updated_at"
+    ],
+    "title": "WorkflowDefinition",
+    "type": "object"
+  },
+  "WorkflowExecution": {
+    "properties": {
+      "attention_count": {
+        "default": 0,
+        "minimum": 0.0,
+        "title": "Attention Count",
+        "type": "integer"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Error"
+      },
+      "finished_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Finished At"
+      },
+      "fleet_run_ids": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Fleet Run Ids",
+        "type": "array"
+      },
+      "started_at": {
+        "format": "date-time",
+        "title": "Started At",
+        "type": "string"
+      },
+      "status": {
+        "$ref": "#/components/schemas/WorkflowExecutionStatus"
+      },
+      "step_index": {
+        "minimum": 0.0,
+        "title": "Step Index",
+        "type": "integer"
+      },
+      "workflow_id": {
+        "title": "Workflow Id",
+        "type": "string"
+      },
+      "workflow_run_id": {
+        "title": "Workflow Run Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "workflow_run_id",
+      "workflow_id",
+      "status",
+      "step_index",
+      "started_at"
+    ],
+    "title": "WorkflowExecution",
+    "type": "object"
+  },
+  "WorkflowExecutionStatus": {
+    "enum": [
+      "QUEUED",
+      "RUNNING",
+      "COMPLETED",
+      "ATTENTION_REQUIRED",
+      "FAILED",
+      "CANCELLED"
+    ],
+    "title": "WorkflowExecutionStatus",
+    "type": "string"
+  },
+  "WorkflowHealthChange": {
+    "enum": [
+      "FIRST_RUN",
+      "UNCHANGED",
+      "NEW_ISSUES",
+      "RESOLVED",
+      "IMPROVED",
+      "REGRESSED"
+    ],
+    "title": "WorkflowHealthChange",
+    "type": "string"
+  },
+  "WorkflowStatus": {
+    "properties": {
+      "definition": {
+        "$ref": "#/components/schemas/WorkflowDefinition"
+      },
+      "health_change": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/WorkflowHealthChange"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "latest_execution": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/WorkflowExecution"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "definition"
+    ],
+    "title": "WorkflowStatus",
+    "type": "object"
+  },
+  "WorkflowStep": {
+    "properties": {
+      "action": {
+        "$ref": "#/components/schemas/OperationAction"
+      },
+      "repository_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Repository Ids"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "dependency": "#/components/schemas/DependencyTarget",
+                "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                "migration": "#/components/schemas/MigrationTarget",
+                "python": "#/components/schemas/PythonTarget",
+                "recipe": "#/components/schemas/UvRecipeTarget"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DependencyTarget"
+              },
+              {
+                "$ref": "#/components/schemas/DependencyGroupTarget"
+              },
+              {
+                "$ref": "#/components/schemas/PythonTarget"
+              },
+              {
+                "$ref": "#/components/schemas/UvRecipeTarget"
+              },
+              {
+                "$ref": "#/components/schemas/MigrationTarget"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "title": "WorkflowStep",
+    "type": "object"
+  },
+  "WorkspaceMode": {
+    "enum": [
+      "auto",
+      "root",
+      "all"
+    ],
+    "title": "WorkspaceMode",
+    "type": "string"
+  },
+  "WorkspaceScope": {
+    "enum": [
+      "ROOT_ONLY",
+      "ALL_PACKAGES"
+    ],
+    "title": "WorkspaceScope",
+    "type": "string"
+  },
+  "WorktreeState": {
+    "enum": [
+      "NOT_CHECKED",
+      "UNKNOWN",
+      "CLEAN",
+      "DIRTY",
+      "NOT_GIT"
+    ],
+    "title": "WorktreeState",
+    "type": "string"
+  }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { FleetScope, ReadinessState, ResultFreshness, Verdict } from "@/api/generated/enums";
-import type { FleetRepository, ReviewPreparation } from "@/api/models";
+import { FleetScope, OperationAction, OperationPhase, ReadinessState, ReasonCode, ResultFreshness, RiskLevel, Verdict } from "@/domain/api/generated/enums";
+import type { FleetRepository, ReviewPreparation } from "@/domain/api/models";
 import { maintenanceState } from "@/features/maintenance/model";
 
 function repo(overrides: Partial<FleetRepository> = {}): FleetRepository {
@@ -9,9 +9,17 @@ function repo(overrides: Partial<FleetRepository> = {}): FleetRepository {
     repository: { repository_id: "repo-1", name: "repo", path: "/repo" },
     scope: FleetScope.INCLUDED,
     readiness_state: ReadinessState.READY,
-    guidance: { reason_code: "READY", phase: "NONE", risk: "NONE", can_auto_fix: false, auto_fix_action: "NONE", evidence: [], system_actions: [] },
+    guidance: {
+      reason_code: ReasonCode.READY,
+      phase: OperationPhase.READY,
+      risk: RiskLevel.NONE,
+      can_auto_fix: false,
+      auto_fix_action: null,
+      evidence: {},
+      system_actions: [],
+    },
     ...overrides,
-  } as FleetRepository;
+  };
 }
 
 describe("maintenanceState", () => {
@@ -25,8 +33,26 @@ describe("maintenanceState", () => {
   });
 
   it("applies after a current successful preview", () => {
+    const identity = { repository_id: "repo-1", name: "repo", path: "/repo" };
+    const explanation = { reason_code: ReasonCode.READY, phase: OperationPhase.READY };
     const repository = repo({
-      plan: { freshness: ResultFreshness.CURRENT, report: { repository_verdict: Verdict.UNCHANGED } } as any,
+      repository: identity,
+      plan: {
+        freshness: ResultFreshness.CURRENT,
+        explanation,
+        report: {
+          provenance: {
+            operation_id: "op-1",
+            repository_id: identity.repository_id,
+            started_at: "2026-08-10T10:00:00Z",
+            finished_at: "2026-08-10T10:00:01Z",
+          },
+          action: OperationAction.PLAN,
+          repository: identity,
+          reason_code: ReasonCode.READY,
+          repository_verdict: Verdict.UNCHANGED,
+        },
+      },
     });
     expect(maintenanceState([repository], [repository.repository.repository_id], null, null).stage).toBe("apply");
   });

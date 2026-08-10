@@ -6,11 +6,11 @@ import type {
   OperationTarget,
   FleetSummary,
   OperationAction,
-} from "@/api/models";
-import { EmptyState } from "@/components/EmptyState";
-import { StatusBadge } from "@/components/StatusBadge";
+} from "@/domain/api/models";
+import { EmptyState } from "@/components/common/EmptyState";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { RunDetail } from "@/features/history/components/RunDetail";
-import { actionLabel, outcomeLabel, outcomeTone } from "@/features/operations/presentation";
+import { actionKey, outcomeKey, outcomeTone } from "@/domain/presentation/operations";
 
 interface RunHistoryProps {
   items: FleetRunHistoryItem[];
@@ -22,6 +22,7 @@ interface RunHistoryProps {
   actionsDisabled: boolean;
   onSelect: (runId: string) => void;
   onLoadMore: () => void;
+  onClearSelection: () => void;
   onRunAgain: (action: OperationAction, options?: { target?: OperationTarget | null; repositoryIds?: string[] }) => void;
 }
 
@@ -39,6 +40,7 @@ export function RunHistory({
   actionsDisabled,
   onSelect,
   onLoadMore,
+  onClearSelection,
   onRunAgain,
 }: RunHistoryProps) {
   const { t } = useTranslation();
@@ -59,7 +61,7 @@ export function RunHistory({
       ) : null}
 
       {items.length > 0 ? (
-        <div className="history-layout">
+        <div className={selected ? "history-layout history-layout--detail" : "history-layout"}>
           <div className="history-list" role="list">
             {items.map((item) => (
               <button
@@ -69,11 +71,11 @@ export function RunHistory({
                 onClick={() => onSelect(item.run.fleet_run_id)}
               >
                 <span className="history-row-main">
-                  <strong>{actionLabel(t, item.run.action)}</strong>
+                  <strong>{t(actionKey(item.run.action))}</strong>
                   <small>{formatDate(item.run.accepted_at)}</small>
                 </span>
                 <span className="history-row-result">
-                  <StatusBadge label={outcomeLabel(t, item.outcome)} tone={outcomeTone(item.outcome)} />
+                  <StatusBadge label={t(outcomeKey(item.outcome))} tone={outcomeTone(item.outcome)} />
                   <small>{item.run.progress.completed} / {item.run.progress.total}</small>
                 </span>
               </button>
@@ -86,6 +88,7 @@ export function RunHistory({
           </div>
 
           <div className="history-detail-shell">
+            {selected ? <button className="text-button history-mobile-back" type="button" onClick={onClearSelection}>← {t("history.backToRuns")}</button> : null}
             {detailLoading ? <p>{t("history.loadingDetail")}</p> : null}
             {!detailLoading && selected ? (
               <RunDetail

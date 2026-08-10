@@ -117,7 +117,8 @@
       "clear": "Rensa",
       "column": "Välj",
       "repository": "Välj {{name}}"
-    }
+    },
+    "visibleCount": "{{visible}} av {{total}} visas"
   },
   "systemHealth": {
     "title": "Konfigurationen behöver åtgärdas",
@@ -155,7 +156,9 @@
     "campaign": "Kunde inte analysera beroendekampanjen.",
     "pythonCampaign": "Kunde inte analysera Python-kampanjen.",
     "groupCampaign": "Kunde inte analysera beroendegruppskampanjen.",
-    "workflow": "Workflow-åtgärden kunde inte slutföras."
+    "workflow": "Workflow-åtgärden kunde inte slutföras.",
+    "staleWrite": "Det lokala tillståndet ändrades innan skrivningen slutfördes. Uppdatera och försök igen.",
+    "refreshRequired": "Skrivningen sparades, men det uppdaterade tillståndet kunde inte läsas in. Uppdatera för att bekräfta det kanoniska tillståndet."
   },
   "common": {
     "notAvailable": "—",
@@ -429,7 +432,8 @@
     "commit": "Commit",
     "changedFiles": "Ändrade filer",
     "pageTitle": "Körningshistorik",
-    "pageDescription": "Öppna tidigare körningar när du behöver se vad som hände. Fleet-sidan visar alltid det aktuella arbetsflödet."
+    "pageDescription": "Öppna tidigare körningar när du behöver se vad som hände. Fleet-sidan visar alltid det aktuella arbetsflödet.",
+    "backToRuns": "Tillbaka till körningslistan"
   },
   "attention": {
     "eyebrow": "Åtgärder",
@@ -782,5 +786,57 @@
         "body": "Om appen inte kan köra en kontroll, öppna Inställningar → Avancerat och inspektera verktygshälsa. Låt repository-problem vara synliga; använd inte destruktiva Git-kommandon bara för att rensa ett fel."
       }
     }
+  },
+  "diagnostics": {
+    "eyebrow": "Sessionsdiagnostik",
+    "title": "Hanterad diagnostik",
+    "description": "Hanterade applikationsfel registreras en gång här och känsliga lokala detaljer maskeras.",
+    "clear": "Rensa",
+    "emptyTitle": "Inga hanterade fel",
+    "emptyMessage": "Den här sessionen har ingen registrerad applikationsdiagnostik.",
+    "occurrences": "Inträffade {{count}} gång",
+    "occurrences_other": "Inträffade {{count}} gånger"
+  },
+  "mutationFeedback": {
+    "savedRefreshTitle": "Sparat — uppdatering behövs",
+    "savedRefreshMessage": "Ändringen sparades, men vyn kunde inte läsa in det senaste tillståndet. Ditt arbete är bevarat.",
+    "staleTitle": "Vyn är inte längre aktuell",
+    "staleMessage": "Det underliggande tillståndet ändrades innan åtgärden blev klar. Läs in senaste tillståndet innan du försöker igen.",
+    "errorTitle": "Ändringen kunde inte sparas",
+    "recoverableMessage": "Åtgärden misslyckades, men den aktuella vyn går fortfarande att använda. Försök igen när du är redo.",
+    "errorMessage": "Åtgärden misslyckades och kan inte göras om säkert från den här vyn. Uppdatera för att läsa in senaste tillståndet.",
+    "refresh": "Uppdatera vyn",
+    "reload": "Läs in senaste tillståndet",
+    "retry": "Försök igen"
+  },
+  "recovery": {
+    "fatal": {
+      "title": "UV Fleet behöver startas om",
+      "message": "Ett allvarligt programfel gjorde att gränssnittet inte kunde fortsätta säkert."
+    },
+    "feature": {
+      "title": "Den här arbetsytan kunde inte visas",
+      "message": "Resten av UV Fleet är fortfarande tillgängligt. Försök igen eller gå till en annan sida."
+    },
+    "reloadApp": "Ladda om appen",
+    "tryAgain": "Försök igen"
+  },
+  "readState": {
+    "refreshing": "Hämtar senaste data…",
+    "staleTitle": "Visar tidigare inläst data",
+    "staleMessage": "Den senaste uppdateringen misslyckades. Visade data bekräftades senast {{time}}."
+  },
+  "bootstrap": {
+    "eyebrow": "Lokal start",
+    "title": "Förbereder UV Fleet",
+    "starting": "Startar den lokala applikationen…",
+    "checkingBackend": "Ansluter till den lokala UV Fleet-tjänsten…",
+    "loadingConfiguration": "Läser in repository-platser…",
+    "loadingFleet": "Läser in aktuell fleet-snapshot…",
+    "backendTitle": "Den lokala tjänsten är inte tillgänglig",
+    "backendError": "UV Fleet kunde inte ansluta till den lokala backend-tjänsten.",
+    "recoveryTitle": "Starten behöver åtgärdas",
+    "fleetError": "UV Fleet anslöt lokalt men kunde inte läsa in aktuell fleet-status.",
+    "retry": "Försök igen"
   }
 }

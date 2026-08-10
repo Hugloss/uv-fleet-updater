@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from uv_fleet.integrations.commands import run_command
+from uv_fleet.engine.command import run_command
 
 
 def repository_root(path: Path) -> Path | None:

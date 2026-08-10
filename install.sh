@@ -27,17 +27,20 @@ if ! CONFIG_FILE="$(find_config)"; then
 fi
 
 mkdir -p -- "$WORKSPACE/.mani"
-install -m 0644 "$SOURCE_DIR/uv-fleet-updater.yaml" "$WORKSPACE/.mani/uv-fleet-updater.yaml"
+install -m 0644 "$SOURCE_DIR/mani/uv-fleet-updater.yaml" "$WORKSPACE/.mani/uv-fleet-updater.yaml"
 install -m 0644 "$SOURCE_DIR/VERSION" "$WORKSPACE/.mani/uv-fleet-VERSION"
-install -m 0755 "$SOURCE_DIR/scripts/uv-fleet-updater.sh" "$WORKSPACE/.mani/uv-fleet-updater.sh"
-install -m 0755 "$SOURCE_DIR/scripts/uv-fleet-inspect.py" "$WORKSPACE/.mani/uv-fleet-inspect.py"
-install -m 0755 "$SOURCE_DIR/scripts/uv-fleet-report" "$WORKSPACE/.mani/uv-fleet-report"
-install -m 0755 "$SOURCE_DIR/scripts/uv-fleet-report.py" "$WORKSPACE/.mani/uv-fleet-report.py"
+install -m 0755 "$SOURCE_DIR/src/uv_fleet/engine/uv-fleet-updater.sh" "$WORKSPACE/.mani/uv-fleet-updater.sh"
+install -m 0755 "$SOURCE_DIR/src/uv_fleet/engine/uv-fleet-inspect.py" "$WORKSPACE/.mani/uv-fleet-inspect.py"
+install -m 0755 "$SOURCE_DIR/src/uv_fleet/engine/uv-fleet-report" "$WORKSPACE/.mani/uv-fleet-report"
+install -m 0755 "$SOURCE_DIR/src/uv_fleet/engine/uv-fleet-report.py" "$WORKSPACE/.mani/uv-fleet-report.py"
+install -m 0644 "$SOURCE_DIR/src/uv_fleet/engine/state-vocabulary.json" "$WORKSPACE/.mani/state-vocabulary.json"
+install -m 0755 "$SOURCE_DIR/src/uv_fleet/integrations/exclusions.py" "$WORKSPACE/.mani/uv-fleet-exclusions.py"
 install -m 0644 "$SOURCE_DIR/AGENTS.md" "$WORKSPACE/.mani/uv-fleet-AGENTS.md"
 mkdir -p -- "$WORKSPACE/.mani/uv-fleet-docs"
 install -m 0644 "$SOURCE_DIR/docs/QUICKSTART.md" "$WORKSPACE/.mani/uv-fleet-docs/QUICKSTART.md"
 install -m 0644 "$SOURCE_DIR/docs/SAFETY.md" "$WORKSPACE/.mani/uv-fleet-docs/SAFETY.md"
 install -m 0644 "$SOURCE_DIR/docs/TROUBLESHOOTING.md" "$WORKSPACE/.mani/uv-fleet-docs/TROUBLESHOOTING.md"
+install -m 0644 "$SOURCE_DIR/docs/DATAFLOW.md" "$WORKSPACE/.mani/uv-fleet-docs/DATAFLOW.md"
 
 TASK_RELATIVE="./.mani/uv-fleet-updater.yaml"
 if ! grep -Fqx -- "  - $TASK_RELATIVE" "$CONFIG_FILE" && ! grep -Fqx -- "- $TASK_RELATIVE" "$CONFIG_FILE"; then

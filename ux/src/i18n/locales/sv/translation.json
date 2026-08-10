@@ -1,0 +1,530 @@
+{
+  "app": {
+    "eyebrow": "Lokal hantering av Python-beroenden",
+    "title": "UV Fleet",
+    "subtitle": "Förbered, uppdatera, verifiera och förstå alla lokala uv-repon från ett ställe.",
+    "refresh": "Uppdatera"
+  },
+  "language": {
+    "label": "Språk",
+    "english": "Engelska",
+    "swedish": "Svenska"
+  },
+  "privacy": {
+    "title": "Lokalt som standard",
+    "summary": "UV Fleet körs helt lokalt på den här datorn. Ofarliga UI-inställningar som språk kan sparas i den lokala webbläsaren; repository-tillstånd och historik ägs av den lokala SQLite-baserade FastAPI-backenden.",
+    "networkNote": "Git och uv kan kontakta dina konfigurerade remotes, paketindex och säkerhetstjänster under körningar. UV Fleet laddar inte upp din källkod.",
+    "loopback": "Endast loopback",
+    "noTelemetry": "Ingen telemetri",
+    "noUpload": "Ingen uppladdning av källkod",
+    "policyStorage": "Lokal SQLite-state",
+    "localPrefs": "Lokala UI-inställningar"
+  },
+  "summary": {
+    "repositories": "Repon",
+    "repositoriesHint": "Upptäckta uv-repon",
+    "attention": "Behöver åtgärd",
+    "attentionHint": "Granska orsaken före uppdatering",
+    "ariaLabel": "Översikt över repon",
+    "excluded": "Exkluderade",
+    "excludedHint": "Hoppas över permanent före Git-, uv- och testkontroller",
+    "ready": "Redo att uppdatera",
+    "readyHint": "Klarade den senaste snabba beredskapskontrollen Initiera",
+    "notChecked": "Inte kontrollerade",
+    "notCheckedHint": "Inkluderade repon som inte har kört Initiera i den här sessionen",
+    "stale": "Beredskap inaktuell",
+    "staleHint": "Repon som har ändrats sedan senaste Initiera-kontrollen"
+  },
+  "locations": {
+    "eyebrow": "Repo-platser",
+    "title": "Var ska UV Fleet leta?",
+    "addFolder": "Lägg till mapp",
+    "chooseFolder": "Välj mapp",
+    "close": "Stäng",
+    "remove": "Ta bort",
+    "useFolder": "Använd den här mappen",
+    "dialogLabel": "Välj mapp med repon",
+    "parent": ".."
+  },
+  "fleet": {
+    "eyebrow": "Fleet",
+    "title": "Repon",
+    "loading": "Laddar repon…",
+    "emptyTitle": "Inga repon hittades",
+    "emptyMessage": "Lägg till en repo-plats. UV Fleet letar efter Git-rötter med pyproject.toml."
+  },
+  "repositories": {
+    "columns": {
+      "repository": "Repo",
+      "branch": "Branch",
+      "git": "Git",
+      "verdict": "Status",
+      "reason": "Orsak",
+      "nextAction": "Nästa åtgärd",
+      "scope": "Omfattning",
+      "action": "Åtgärd",
+      "readiness": "Beredskap",
+      "lastUpdate": "Senaste uppdatering",
+      "lastPlan": "Senaste plan",
+      "lastVerify": "Senaste verifiering"
+    },
+    "verdict": {
+      "NOT_INITIALIZED": "Inte initierad",
+      "READY": "Redo",
+      "UPDATED": "Uppdaterad",
+      "UNCHANGED": "Oförändrad",
+      "FAILED": "Misslyckad",
+      "MANUAL_ACTION_REQUIRED": "Manuell åtgärd",
+      "EXCLUDED": "Exkluderad",
+      "NOT_CHECKED": "Inte kontrollerad",
+      "UNKNOWN": "Okänd"
+    },
+    "notChecked": "Inte kontrollerad",
+    "scope": {
+      "included": "Ingår",
+      "excluded": "Exkluderad"
+    },
+    "actions": {
+      "exclude": "Exkludera",
+      "include": "Inkludera"
+    },
+    "readiness": {
+      "NOT_CHECKED": "Inte kontrollerad",
+      "READY": "Redo",
+      "STALE": "Kör Initiera igen",
+      "MANUAL_ACTION_REQUIRED": "Manuell åtgärd",
+      "FAILED": "Misslyckad"
+    },
+    "branch": {
+      "DETACHED": "Frånkopplad HEAD",
+      "UNAVAILABLE": "Inte tillgänglig"
+    }
+  },
+  "systemHealth": {
+    "title": "Konfigurationen behöver åtgärdas",
+    "description": "Nödvändiga lokala verktyg måste fungera innan beroenden kan uppdateras.",
+    "status": {
+      "READY": "Redo",
+      "MISSING": "Saknas",
+      "VERSION_UNSUPPORTED": "Versionen stöds inte",
+      "BROKEN": "Fungerar inte",
+      "OPTIONAL_MISSING": "Valfri · inte installerad"
+    },
+    "reason": {
+      "TOOL_MISSING": "{{tool}} finns inte i PATH.",
+      "OPTIONAL_TOOL_MISSING": "{{tool}} är inte installerat. Gränssnittet fungerar ändå.",
+      "TOOL_BROKEN": "{{tool}} är installerat men kunde inte köras korrekt.",
+      "UV_VERSION_UNSUPPORTED": "Den installerade uv-versionen är äldre än den lägsta version som stöds.",
+      "NONE": "Redo"
+    },
+    "technicalDetail": "Teknisk detalj"
+  },
+  "errors": {
+    "title": "Något behöver åtgärdas",
+    "refresh": "UV Fleet kunde inte uppdatera det lokala tillståndet.",
+    "discovery": "Repo-sökningen misslyckades.",
+    "folderBrowse": "Det gick inte att bläddra bland mappar.",
+    "folderAdd": "Mappen kunde inte läggas till.",
+    "folderRemove": "Mappen kunde inte tas bort.",
+    "exclude": "Repot kunde inte exkluderas.",
+    "include": "Repot kunde inte inkluderas.",
+    "operation": "Fleet-körningen kunde inte slutföras.",
+    "operationProgress": "UV Fleet tappade den lokala statusuppföljningen. Uppdatera sidan för att läsa det kanoniska körningstillståndet.",
+    "cancelOperation": "Fleet-körningen kunde inte avbrytas.",
+    "history": "UV Fleet kunde inte läsa in mer körningshistorik.",
+    "runDetail": "UV Fleet kunde inte läsa detaljerna för den valda körningen.",
+    "campaign": "Kunde inte analysera beroendekampanjen.",
+    "pythonCampaign": "Kunde inte analysera Python-kampanjen.",
+    "groupCampaign": "Kunde inte analysera beroendegruppskampanjen.",
+    "workflow": "Workflow-åtgärden kunde inte slutföras."
+  },
+  "common": {
+    "notAvailable": "—",
+    "loading": "Laddar…",
+    "remove": "Ta bort"
+  },
+  "exclusions": {
+    "title": "{{count}} repo är exkluderat",
+    "title_other": "{{count}} repon är exkluderade",
+    "message": "Exkluderade repon visas nedan för tydlighet, men Initiera, Planera, Uppdatera, Verifiera samt Git-, uv-, audit- och pytest-kontroller granskar eller ändrar dem inte."
+  },
+  "operations": {
+    "eyebrow": "Arbetsflöde",
+    "title": "Kör fleet-arbetsflödet",
+    "description": "Initiera kontrollerar snabb beredskap. Planera förhandsgranskar den deterministiska uppdateringen. Uppdatera kör hela beroendeflödet. Verifiera kontrollerar repots aktuella tillstånd igen.",
+    "action": {
+      "init": "Initiera",
+      "plan": "Planera uppdateringar",
+      "update": "Uppdatera fleet",
+      "status": "Status",
+      "verify": "Verifiera",
+      "gitReady": "Git-beredskap",
+      "gitPrepare": "Förbered Git",
+      "prepareReview": "Förbered granskning",
+      "recipe": "UV-kommando",
+      "adoptUv": "Adoptera UV"
+    },
+    "running": "{{action}}…",
+    "scopeHint": "Kör endast på {{count}} inkluderade repon. Exkluderade repon granskas aldrig.",
+    "initFirst": "Kör Initiera först: {{ready}} av {{count}} inkluderade repon är REDO.",
+    "progress": "{{action}}: {{completed}} av {{total}} repon klara.",
+    "staleHint": "{{stale}} av {{count}} inkluderade repon har ändrats efter Initiera. Kör Initiera igen före Planera eller Uppdatera.",
+    "latestOutcomes": "Senaste fleet-resultat per åtgärd",
+    "resultCount": "{{completed}} av {{total}} repon klara",
+    "notRun": "Inte körd ännu",
+    "outcome": {
+      "IN_PROGRESS": "Pågår",
+      "SUCCESS": "Lyckad",
+      "ATTENTION_REQUIRED": "Behöver åtgärd",
+      "FAILED": "Körningen misslyckades",
+      "CANCELLED": "Avbruten"
+    },
+    "cancel": "Avbryt körning",
+    "cancelling": "Avbryter…"
+  },
+  "explanations": {
+    "EXCLUDED": {
+      "what": "Repot ligger utanför den aktiva fleet-omfattningen.",
+      "reason": "Du har exkluderat repot från UV Fleet-kontroller.",
+      "impact": "Initiera, Planera, Uppdatera, Verifiera, Git, uv, audit och pytest granskar eller ändrar inte repot.",
+      "nextAction": "Inkludera repot igen när det ska delta i fleet-underhållet."
+    },
+    "NOT_CHECKED": {
+      "what": "Repots beredskap har inte kontrollerats i den här sessionen.",
+      "reason": "Initiera har ännu inte skapat ett aktuellt beredskapsresultat.",
+      "impact": "Planera och Uppdatera är blockerade för repot.",
+      "nextAction": "Kör Initiera."
+    },
+    "READY": {
+      "what": "Repot är redo för beroendeunderhåll.",
+      "reason": "De snabba beredskapskontrollerna godkändes.",
+      "impact": "Planera och Uppdatera kan köras, med sina egna deterministiska återkontroller.",
+      "nextAction": "Planera uppdateringar eller kör Uppdatera."
+    },
+    "READINESS_STALE": {
+      "what": "Det tidigare beredskapsresultatet är inte längre aktuellt.",
+      "reason": "En senare körning ändrade eller återkontrollerade repots tillstånd efter Initiera.",
+      "impact": "UV Fleet återanvänder inte det gamla beredskapsresultatet för en ny Planera- eller Uppdatera-körning.",
+      "nextAction": "Kör Initiera igen."
+    },
+    "DIRTY_WORKTREE": {
+      "what": "Repot har lokala Git-ändringar.",
+      "reason": "Arbetskatalogen var inte ren när beredskapen kontrollerades.",
+      "impact": "UV Fleet byter inte branch eller uppdaterar beroenden när lokalt arbete kan skrivas över eller blandas in.",
+      "nextAction": "Commita, stasha eller kasta de lokala ändringarna och kör sedan Initiera igen."
+    },
+    "UV_LOCK_MISSING": {
+      "what": "Repot saknar filen uv.lock.",
+      "reason": "UV Fleet kräver en befintlig lockfil innan fleet-underhållet börjar.",
+      "impact": "Det deterministiska uppdateringsflödet kan inte etablera den förväntade baslinjen.",
+      "nextAction": "Skapa och granska projektets första uv.lock och kör sedan Initiera igen."
+    },
+    "TOOLING_REQUIRED": {
+      "what": "Nödvändiga lokala verktyg är inte redo.",
+      "reason": "Ett obligatoriskt verktyg saknas, är trasigt eller har en version som inte stöds.",
+      "impact": "UV Fleet kan inte köra repo-flödet säkert.",
+      "nextAction": "Öppna Systemhälsa, åtgärda verktygsproblemet och kör Initiera igen."
+    },
+    "REMOTE_AHEAD": {
+      "what": "Den lokala standardbranchen har commits som saknas på remote.",
+      "reason": "Repot ligger före sin konfigurerade upstream.",
+      "impact": "UV Fleet pushar inte lokala commits och bestämmer inte hur de ska publiceras.",
+      "nextAction": "Granska och publicera eller hantera de lokala commitsen manuellt och kör sedan Initiera igen."
+    },
+    "REMOTE_DIVERGED": {
+      "what": "Den lokala och den fjärrbaserade standardbranchen har divergerat.",
+      "reason": "Båda sidor innehåller commits som den andra sidan saknar.",
+      "impact": "Automatisk merge, rebase, reset eller force-push kräver ett mänskligt Git-beslut.",
+      "nextAction": "Lös branch-divergensen manuellt och kör sedan Initiera igen."
+    },
+    "REMOTE_UNAVAILABLE": {
+      "what": "UV Fleet kunde inte etablera en användbar remote-baslinje.",
+      "reason": "Remote eller upstream var otillgänglig eller saknades trots att den krävs.",
+      "impact": "UV Fleet kan inte bekräfta att beroendearbetet startar från förväntat delat branchtillstånd.",
+      "nextAction": "Åtgärda remote/upstream eller nätverksåtkomst och kör sedan Initiera igen."
+    },
+    "DEPENDENCIES_UPDATED": {
+      "what": "Beroendeupplösningen skapade ändringar.",
+      "reason": "Nya kompatibla beroendeversioner valdes.",
+      "impact": "Den ändrade lockfilen måste granskas och repots beredskap måste etableras igen före nästa fleet-cykel.",
+      "nextAction": "Granska beroendediffen och verifieringen, commita en accepterad uppdatering och kör sedan Initiera igen."
+    },
+    "NO_UPDATES": {
+      "what": "Inga beroendeändringar behövdes.",
+      "reason": "Den nuvarande lockfilen uppfyller redan den valda uppdateringspolicyn.",
+      "impact": "Det finns ingen beroendediff att granska för den här uppdateringskörningen.",
+      "nextAction": "Kör Initiera innan nästa fleet-uppdateringscykel."
+    },
+    "TESTS_FAILED": {
+      "what": "Beroendebehandlingen slutfördes men repots tester misslyckades.",
+      "reason": "uv run --locked pytest gav ett misslyckat resultat efter körningen.",
+      "impact": "Beroendetillståndet bör inte accepteras innan regressionen är förstådd.",
+      "nextAction": "Granska de misslyckade testerna och beroendeändringarna innan du väljer att fixa eller återställa uppdateringen."
+    },
+    "VULNERABILITIES_FOUND": {
+      "what": "Säkerhetsgranskningen hittade kända sårbarheter.",
+      "reason": "Det upplösta beroendesetet matchade en eller flera sårbarhetsposter.",
+      "impact": "Beroenderesultatet kräver säkerhetsgranskning innan det bör accepteras.",
+      "nextAction": "Granska de rapporterade sårbarheterna och uppdatera eller hantera berörda beroenden uttryckligen."
+    },
+    "AUDIT_UNAVAILABLE": {
+      "what": "Säkerhetsgranskningen kunde inte slutföras.",
+      "reason": "Den konfigurerade audit-funktionen eller sårbarhetstjänsten var otillgänglig.",
+      "impact": "Säkerhetsstatus är okänd för körningen och motsvarar inte en godkänd audit.",
+      "nextAction": "Återställ audit-funktionen och kör Verifiera eller Uppdatera igen enligt policyn."
+    },
+    "LOCK_DRIFT": {
+      "what": "uv.lock ändrades efter beroendeupplösningen.",
+      "reason": "En senare fas ändrade lockfilen som skulle ha varit fixerad.",
+      "impact": "Den deterministiska uppdateringsinvarianten bröts och resultatet kan inte betraktas som tillförlitligt.",
+      "nextAction": "Granska teknisk evidens och workflow-kommandon innan du försöker igen."
+    },
+    "UNEXPECTED_FILE_CHANGES": {
+      "what": "Spårade filer ändrades utanför den tillåtna beroendeuppdateringen.",
+      "reason": "Workflowet upptäckte arbetskatalogsändringar utöver den avsedda lockfilsändringen.",
+      "impact": "Uppdateringen kan ha blandat in orelaterade genererade filer eller teständringar.",
+      "nextAction": "Granska de ändrade filerna och återställ eller hantera dem avsiktligt innan du försöker igen."
+    },
+    "GIT_POSITION_CHANGED": {
+      "what": "Repots Git-position ändrades under körningen.",
+      "reason": "HEAD matchar inte längre commiten som sparades när det deterministiska flödet startade.",
+      "impact": "Verifieringen avser inte längre samma källrevision som ursprungligen kontrollerades.",
+      "nextAction": "Granska Git-historiken och återställ ett känt branchtillstånd innan du kör Initiera igen."
+    },
+    "VERIFICATION_FAILED": {
+      "what": "Beroendeuppdateringen klarade inte alla verifieringsgrindar.",
+      "reason": "En eller flera deterministiska verifieringskontroller misslyckades.",
+      "impact": "Det resulterande beroendetillståndet bör inte accepteras som redo.",
+      "nextAction": "Öppna de tekniska detaljerna, åtgärda den misslyckade kontrollen och kör rätt workflow igen."
+    },
+    "OPERATION_FAILED": {
+      "what": "Den begärda körningen misslyckades.",
+      "reason": "UV Fleet kunde inte slutföra körningen framgångsrikt.",
+      "impact": "Repots tillstånd har inte accepterats av det kanoniska workflowet.",
+      "nextAction": "Granska teknisk output och evidens, åtgärda orsaken och försök igen."
+    },
+    "MANUAL_ACTION_REQUIRED": {
+      "what": "UV Fleet stoppade innan ett osäkert beslut kunde tas.",
+      "reason": "Repot kräver ett mänskligt beslut utanför den säkra automatiska policyn.",
+      "impact": "Det berörda workflowet är blockerat, men UV Fleet gissar inte och kör inga destruktiva Git-åtgärder.",
+      "nextAction": "Granska repots detaljer, lös problemet manuellt och kör sedan Initiera igen."
+    },
+    "ENGINE_CONTRACT_INVALID": {
+      "what": "UV Fleet tog emot en engine-rapport som inte matchar det kanoniska kontraktet.",
+      "reason": "Den deterministiska engine-delen och applikationens schema är inte synkroniserade.",
+      "impact": "Körningsresultatet avvisas i stället för att tolkas med ett inkompatibelt schema.",
+      "nextAction": "Uppdatera eller reparera UV Fleet så att engine och applikation använder samma version och försök igen."
+    },
+    "ENGINE_REPORT_MISSING": {
+      "what": "Engine-delen skapade inte den strukturerade rapport som krävs.",
+      "reason": "Kommandot avslutades utan ett giltigt kanoniskt maskinresultat.",
+      "impact": "UV Fleet kan inte säkert härleda repots tillstånd från terminaltext.",
+      "nextAction": "Granska den tekniska diagnostiken, åtgärda engine- eller verktygsproblemet och försök igen."
+    },
+    "REVIEW_PREPARED": {
+      "what": "En granskningsbar beroendeändring har förberetts.",
+      "reason": "UV Fleet skapade en lokal branch och commit efter att de deterministiska uppdateringskontrollerna passerat.",
+      "impact": "Beroendeändringen är redo för mänsklig granskning utan att något pushats.",
+      "nextAction": "Granska den lokala committen och pusha eller öppna en pull request när du vill."
+    },
+    "MIGRATION_APPLIED": {
+      "what": "UV-införande förberett",
+      "reason": "UV-projektmetadata och låsstatus skapades och validerades.",
+      "impact": "Migreringen är committad på en lokal granskningsbranch; inget har pushats.",
+      "nextAction": "Granska den lokala migreringscommiten och pusha när du är redo."
+    }
+  },
+  "provenance": {
+    "ariaLabel": "Aktuell fleet-proveniens",
+    "title": "Proveniens för aktuellt tillstånd",
+    "description": "Identifierar de exakta state- och journalrevisioner som användes för att bygga denna webbläsarsnapshot.",
+    "snapshot": "Snapshot",
+    "generated": "Skapad",
+    "initRun": "Senaste Initiera-körning",
+    "updateRun": "Senaste Uppdatera-körning",
+    "policies": "Effektiva policyer",
+    "planRun": "Senaste Planera-körning",
+    "verifyRun": "Senaste Verifiera-körning",
+    "stateRevision": "State-revision",
+    "journalRevision": "Journalrevision"
+  },
+  "history": {
+    "eyebrow": "Historik",
+    "title": "Historik för fleet-körningar",
+    "description": "Granska beständig körningshistorik och öppna de exakta operationsrapporter som accepterades av varje körning.",
+    "loading": "Läser historik…",
+    "loadingDetail": "Läser körningsdetaljer…",
+    "emptyTitle": "Inga fleet-körningar ännu",
+    "emptyMessage": "Kör Initiera, Planera, Uppdatera eller Verifiera för att skapa beständig historik.",
+    "loadMore": "Läs äldre körningar",
+    "selectRun": "Välj en körning för att granska reporesultat och tekniska bevis.",
+    "runDetail": "Körningsdetalj",
+    "accepted": "Accepterad",
+    "started": "Startad",
+    "finished": "Avslutad",
+    "progressLabel": "Slutförda repon",
+    "runError": "Körningsfel",
+    "runAgain": "Kör {{action}} igen",
+    "reinitializeBeforeRerun": "Initiera de inkluderade repona igen innan du kör denna åtgärd på nytt.",
+    "notCompleted": "Inte slutförd",
+    "reason": "Orsak:",
+    "impact": "Påverkan:",
+    "nextAction": "Nästa åtgärd:",
+    "diagnostic": "Diagnostik",
+    "packagesChanged": "{{count}} paket ändrades",
+    "directChanged": "{{count}} direkta ändrades",
+    "transitiveChanged": "{{count}} transitiva ändrades",
+    "dependencyChanges": "Beroendeändringar ({{count}})",
+    "package": "Paket",
+    "kind": "Typ",
+    "before": "Före",
+    "after": "Efter",
+    "change": "Ändring",
+    "technicalDetails": "Tekniska detaljer",
+    "operationId": "Operations-ID",
+    "reasonCode": "Orsakskod",
+    "execution": "Körning",
+    "policy": "Policy",
+    "branch": "Gren",
+    "gitFinal": "Slutligt Git-tillstånd",
+    "tests": "Tester",
+    "audit": "Säkerhetsgranskning",
+    "lockfile": "Validering av låsfil",
+    "environment": "Miljövalidering",
+    "unexpectedFiles": "Oväntade filer",
+    "status": {
+      "QUEUED": "Köad",
+      "RUNNING": "Körs",
+      "CANCELLING": "Avbryts",
+      "COMPLETED": "Slutförd",
+      "CANCELLED": "Avbruten",
+      "FAILED": "Misslyckad"
+    },
+    "target": "Mål",
+    "commandOutput": "Kommandoresultat",
+    "command": "Kommando",
+    "exitCode": "Exitkod",
+    "sbomComponents": "SBOM-komponenter",
+    "migrationResult": "Migreringsresultat",
+    "migrationSource": "Källformat",
+    "commit": "Commit",
+    "changedFiles": "Ändrade filer"
+  },
+  "attention": {
+    "eyebrow": "Åtgärder",
+    "title": "Behöver uppmärksamhet",
+    "description": "Fokusera på det som behöver åtgärdas nu. Lösta problem försvinner automatiskt från vyn.",
+    "healthy": "friska",
+    "actionRequired": "behöver åtgärd",
+    "clearTitle": "Allt ser bra ut",
+    "clearMessage": "Inget inkluderat repo behöver åtgärdas eller kontrolleras om just nu.",
+    "repositoryCount": "{{count}} repositories",
+    "recheck": "Kontrollera berörda igen"
+  },
+  "campaign": {
+    "eyebrow": "Kampanj",
+    "title": "Uppdatera ett beroende i hela fleet",
+    "description": "Hitta alla repositories som använder ett paket, planera ändringen och uppdatera bara de repositories som är säkra just nu.",
+    "placeholder": "Paketnamn, till exempel pydantic",
+    "inspect": "Kontrollera paket",
+    "loading": "Kontrollerar…",
+    "affected": " berörda",
+    "ready": " redo",
+    "blocked": " blockerade",
+    "safe": " säkra att uppdatera",
+    "plan": "Planera {{count}} redo",
+    "update": "Uppdatera {{count}} säkra",
+    "unknownVersion": "Version hittades inte i låsfilen",
+    "package": "Paket"
+  },
+  "review": {
+    "readyTitle": "{{count}} repositories har verifierade ändringar redo för granskning",
+    "readyMessage": "Skapa en lokal branch och commit med endast accepterade uv.lock-ändringar. Inget pushas.",
+    "prepare": "Förbered commits för granskning"
+  },
+  "commands": {
+    "eyebrow": "UV-kontrollplan",
+    "title": "Fleet Command Center",
+    "description": "Kör stödda UV-kontroller och uppgifter över inkluderade repon med samma avbrott, historik och exekveringsskydd.",
+    "passed": "godkända",
+    "attention": "behöver åtgärd",
+    "notRun": "inte körda",
+    "runAll": "Kör på {{count}} repon",
+    "rerunAttention": "Kör om {{count}} berörda",
+    "taskTitle": "Projektuppgift",
+    "taskDescription": "Kör ett körbart program med uv run --locked över fleet. Ingen shell-sträng accepteras.",
+    "runTask": "Kör uppgift",
+    "executionNote": "Kommandon körs som kanoniska {{action}}-fleetkörningar."
+  },
+  "security": {
+    "eyebrow": "Leveranskedja",
+    "title": "Fleet-säkerhet och SBOM",
+    "description": "Sammanställ uv audit-fynd över fleet och gör berörda paket till riktade åtgärdsplaner.",
+    "audited": "granskade",
+    "clean": "rena",
+    "affected": "berörda repon",
+    "audit": "Granska fleet",
+    "sbom": "Skapa SBOM",
+    "downloadSbom": "Öppna senaste SBOM-paket",
+    "noFindings": "Inga aktuella granskningsfynd.",
+    "repositories": "{{count}} repon",
+    "fixed": "fixad: {{versions}}",
+    "planRemediation": "Planera åtgärd"
+  },
+  "migration": {
+    "eyebrow": "Införande",
+    "title": "Adoptera UV",
+    "description": "Hitta Python-repon som ännu inte hanteras av UV och migrera bara deterministiska projektformer automatiskt. Poetry, PDM, Rye och tvetydiga requirements kräver granskning.",
+    "alreadyUv": "redan UV",
+    "safe": "säkra automatiska",
+    "review": "kräver granskning",
+    "unsupported": "stöds inte",
+    "migrate": "Adoptera UV i {{count}} repon",
+    "noManifest": "Inget manifest som stöds"
+  },
+  "pythonCampaign": {
+    "eyebrow": "Python-fleet",
+    "title": "Python-runtimekampanjer",
+    "description": "Planera och tillämpa en Python-runtime över valda repon. Utvecklingspin och lägsta stödda Python hålls separata.",
+    "minimum": "Höj lägsta stödda Python",
+    "inspect": "Inspektera fleet",
+    "affected": " berörda",
+    "plan": "Planera {{count}}",
+    "update": "Uppdatera {{count}}",
+    "current": "Pin {{pin}} · requires-python {{requires}}",
+    "reviewRequired": " kräver granskning",
+    "manualReview": "Manuell granskning"
+  },
+  "groupCampaign": {
+    "eyebrow": "Beroendegrupper",
+    "title": "Kampanjer för beroendegrupper",
+    "description": "Uppgradera en UV-beroendegrupp i alla repon som deklarerar den.",
+    "inspect": "Inspektera grupp",
+    "affected": " berörda",
+    "plan": "Planera {{count}}",
+    "update": "Uppdatera {{count}}"
+  },
+  "workflows": {
+    "eyebrow": "Automation",
+    "title": "Sparade fleet-workflows",
+    "description": "Kombinera typade UV-funktioner till repeterbara lokala hälsokontroller. Aktivera en workflow för bevakning medan UV Fleet körs.",
+    "minutes": "minuter",
+    "save": "Spara workflow",
+    "steps": "{{count}} steg · var {{minutes}} min",
+    "run": "Kör nu",
+    "enable": "Aktivera bevakning",
+    "disable": "Inaktivera bevakning",
+    "health": {
+      "FIRST_RUN": "Första slutförda körningen",
+      "UNCHANGED": "Ingen hälsoförändring",
+      "NEW_ISSUES": "Nya problem",
+      "RESOLVED": "Problem lösta",
+      "IMPROVED": "Fleet förbättrad",
+      "REGRESSED": "Fleet försämrad"
+    },
+    "enableNotifications": "Aktivera notiser",
+    "notificationTitle": "UV Fleet-hälsan ändrades",
+    "notificationBody": "{{name}}: {{change}}",
+    "runOnStart": "Kör när appen startar"
+  }
+}

@@ -1,0 +1,379 @@
+# uv-fleet-updater: deterministic local dependency maintenance for Python/uv repos.
+# Imported by the workspace mani.yaml.
+
+env:
+  # Git policy. "auto" discovers the value per repository.
+  UV_FLEET_REMOTE: auto
+  UV_FLEET_DEFAULT_BRANCH: auto
+  UV_FLEET_REQUIRE_REMOTE: "true"
+
+  # Verification policy. Override globally, per project, or at invocation time.
+  UV_FLEET_TEST_COMMAND: "uv run --locked pytest"
+  UV_FLEET_REQUIRE_AUDIT: "false"
+  UV_FLEET_FAIL_ON_AUDIT: "true"
+  UV_FLEET_AUDIT_TIMEOUT: "20"
+  UV_FLEET_GIT_TIMEOUT: "30"
+
+  # uv policy. Empty means: inherit project/user uv configuration.
+  UV_FLEET_EXCLUDE_NEWER: ""
+  UV_FLEET_MALWARE_CHECK: "false"
+
+  # Workspace mode: auto | root | all
+  # auto installs/exports all packages when [tool.uv.workspace] is detected.
+  UV_FLEET_WORKSPACE_MODE: auto
+
+  # Reports are written outside repositories by default (XDG state directory).
+  UV_FLEET_REPORTS: "true"
+  UV_FLEET_REPORT_HISTORY: "false"
+
+  # Toolchain and resolution policy.
+  UV_FLEET_MIN_UV_VERSION: "0.12.3"
+  UV_FLEET_REQUIRE_PYTHON_PIN: "false"
+  UV_FLEET_RESOLUTION: ""
+  UV_FLEET_PRERELEASE: ""
+
+specs:
+  uv-fleet:
+    output: table
+    parallel: false
+    ignore_errors: true
+    ignore_non_existing: true
+    omit_empty_rows: true
+    omit_empty_columns: true
+
+  uv-fleet-stream:
+    output: stream
+    parallel: false
+    ignore_errors: true
+    ignore_non_existing: true
+    omit_empty_rows: true
+    omit_empty_columns: true
+
+  # Read-only/preview fleet operations can safely use modest parallelism.
+  uv-fleet-read:
+    output: table
+    parallel: true
+    forks: 4
+    ignore_errors: true
+    ignore_non_existing: true
+    omit_empty_rows: true
+    omit_empty_columns: true
+
+  uv-fleet-read-stream:
+    output: stream
+    parallel: true
+    forks: 4
+    ignore_errors: true
+    ignore_non_existing: true
+    omit_empty_rows: true
+    omit_empty_columns: true
+
+  # Fast init may safely switch/fast-forward independent repositories in parallel.
+  uv-fleet-init:
+    output: table
+    parallel: true
+    forks: 4
+    ignore_errors: true
+    ignore_non_existing: true
+    omit_empty_rows: true
+    omit_empty_columns: true
+
+targets:
+  uv-fleet-all:
+    all: true
+  uv-fleet-cwd:
+    cwd: true
+
+tasks:
+  _uv-fleet-run:
+    shell: bash
+    cmd: |
+      set -Eeuo pipefail
+      locate_runner() {
+        local directory="$PWD"
+        while [[ "$directory" != "/" ]]; do
+          if [[ -x "$directory/.mani/uv-fleet-updater.sh" ]]; then
+            printf '%s\n' "$directory/.mani/uv-fleet-updater.sh"
+            return 0
+          fi
+          directory="$(dirname -- "$directory")"
+        done
+        return 1
+      }
+      runner="$(locate_runner)" || {
+        echo "ERROR: cannot locate .mani/uv-fleet-updater.sh" >&2
+        exit 2
+      }
+      exec "$runner" "${UV_FLEET_ACTION:?UV_FLEET_ACTION is required}"
+
+  # Primary workflow ---------------------------------------------------------
+  help:
+    desc: Show the safe beginner workflow and command groups
+    spec: uv-fleet-stream
+    target: uv-fleet-cwd
+    env: { UV_FLEET_ACTION: help }
+    commands: [{ task: _uv-fleet-run }]
+
+  status:
+    desc: Read-only readiness overview for every repository
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: status }
+    commands: [{ task: _uv-fleet-run }]
+
+  excluded:
+    desc: Show repositories persistently excluded from fleet checks
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: excluded }
+    commands: [{ task: _uv-fleet-run }]
+
+  exclude-current:
+    desc: Persistently exclude the current repository from fleet checks
+    spec: uv-fleet-stream
+    target: uv-fleet-cwd
+    env:
+      UV_FLEET_ACTION: exclude
+      exclusion_reason: "Excluded by user"
+    commands: [{ task: _uv-fleet-run }]
+
+  include-current:
+    desc: Include the current repository in fleet checks again
+    spec: uv-fleet-stream
+    target: uv-fleet-cwd
+    env: { UV_FLEET_ACTION: include }
+    commands: [{ task: _uv-fleet-run }]
+
+  init:
+    desc: Fast pre-update readiness check with safe Git preparation; no lock validation or tests
+    spec: uv-fleet-init
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: init }
+    commands: [{ task: _uv-fleet-run }]
+
+  plan:
+    desc: Dry-run a full dependency upgrade without modifying uv.lock or tracked files
+    spec: uv-fleet-read-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: plan }
+    commands: [{ task: _uv-fleet-run }]
+
+  update:
+    desc: Deterministically upgrade, sync, audit, test, diff, and report
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: update }
+    commands: [{ task: _uv-fleet-run }]
+
+  verify:
+    desc: Validate lock/environment, audit, and run the configured test command
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: verify }
+    commands: [{ task: _uv-fleet-run }]
+
+  policy:
+    desc: Show the effective uv-fleet policy for every repository
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: policy }
+    commands: [{ task: _uv-fleet-run }]
+
+  report:
+    desc: Show the latest machine-readable report path for each repository
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env:
+      UV_FLEET_ACTION: report
+      report_action: update
+    commands: [{ task: _uv-fleet-run }]
+
+  retry:
+    desc: List only repositories whose latest report still needs attention
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env:
+      UV_FLEET_ACTION: retry
+      report_action: update
+    commands: [{ task: _uv-fleet-run }]
+
+  # Git ----------------------------------------------------------------------
+  git-ready:
+    desc: Report Git readiness without switching branches or files
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: git-ready }
+    commands: [{ task: _uv-fleet-run }]
+
+  git-prepare:
+    desc: Safely switch to the default branch and fast-forward behind repos
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: git-prepare }
+    commands: [{ task: _uv-fleet-run }]
+
+  git-status:
+    desc: Show branch, remote/upstream state, and changed files
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: git-status }
+    commands: [{ task: _uv-fleet-run }]
+
+  git-changed:
+    desc: Show only repositories with Git-visible changes
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: git-changed }
+    commands: [{ task: _uv-fleet-run }]
+
+  # Python/toolchain ---------------------------------------------------------
+  python-status:
+    desc: Show requires-python, .python-version, selected Python, and uv policy
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: python-status }
+    commands: [{ task: _uv-fleet-run }]
+
+  python-pin:
+    desc: Explicitly create/update .python-version in clean repositories
+    spec: uv-fleet
+    target: uv-fleet-all
+    env:
+      UV_FLEET_ACTION: python-pin
+      version: ""
+    commands: [{ task: _uv-fleet-run }]
+
+  verify-lowest:
+    desc: Test declared lower bounds in an isolated Git worktree
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: verify-lowest }
+    commands: [{ task: _uv-fleet-run }]
+
+  # Dependency inspection ----------------------------------------------------
+  uv-doctor:
+    desc: Show toolchain, Python, uv capabilities, workspace, and policy
+    spec: uv-fleet-read
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: doctor }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-outdated:
+    desc: Show outdated resolved dependencies without modifying uv.lock
+    spec: uv-fleet-read-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-outdated }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-audit:
+    desc: Audit the frozen dependency set when supported by installed uv
+    spec: uv-fleet-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-audit }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-sbom:
+    desc: Export a CycloneDX SBOM into the external fleet report directory
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-sbom }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-check:
+    desc: Check that uv.lock and the current environment are valid
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-check }
+    commands: [{ task: _uv-fleet-run }]
+
+  test:
+    desc: Run the configured deterministic test command
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: test }
+    commands: [{ task: _uv-fleet-run }]
+
+  # Update variants ----------------------------------------------------------
+  uv-update-lock:
+    desc: Upgrade only uv.lock after Git readiness checks
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-update-lock }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-update-package:
+    desc: Deterministically update one package, then sync/audit/test
+    spec: uv-fleet
+    target: uv-fleet-all
+    env:
+      UV_FLEET_ACTION: uv-update-package
+      package: ""
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-update-group:
+    desc: Deterministically update one dependency group, then sync/audit/test
+    spec: uv-fleet
+    target: uv-fleet-all
+    env:
+      UV_FLEET_ACTION: uv-update-group
+      group: ""
+    commands: [{ task: _uv-fleet-run }]
+
+  # Environment/recovery -----------------------------------------------------
+  uv-sync:
+    desc: Synchronize .venv exactly from the existing lock
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-sync }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-recreate-env:
+    desc: Delete .venv and recreate it from the existing lock
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-recreate-env }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-fresh:
+    desc: "Recovery only: delete .venv/uv.lock and resolve from scratch"
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-fresh }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-rollback:
+    desc: Safely restore only an update-produced uv.lock and resync .venv
+    spec: uv-fleet
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-rollback }
+    commands: [{ task: _uv-fleet-run }]
+
+  uv-diff:
+    desc: Show pyproject.toml and uv.lock Git diffs
+    spec: uv-fleet-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: uv-diff }
+    commands: [{ task: _uv-fleet-run }]
+
+  # Housekeeping -------------------------------------------------------------
+  cleanup-preview:
+    desc: Preview ignored files/directories Git would remove
+    spec: uv-fleet-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: cleanup-preview }
+    commands: [{ task: _uv-fleet-run }]
+
+  cleanup-interactive:
+    desc: Interactively select ignored files/directories to remove
+    spec: uv-fleet-stream
+    target: uv-fleet-all
+    tty: true
+    env: { UV_FLEET_ACTION: cleanup-interactive }
+    commands: [{ task: _uv-fleet-run }]
+
+  cleanup:
+    desc: "Destructive: remove every Git-ignored file/directory with git clean -fdX"
+    spec: uv-fleet-stream
+    target: uv-fleet-all
+    env: { UV_FLEET_ACTION: cleanup }
+    commands: [{ task: _uv-fleet-run }]

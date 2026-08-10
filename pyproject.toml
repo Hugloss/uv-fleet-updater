@@ -1,0 +1,80 @@
+[project]
+name = "uv-fleet-updater"
+version = "31.0.0"
+description = "Local fleet dependency maintenance for Python/uv repositories"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+  "fastapi>=0.139.2,<0.140",
+  "pydantic>=2.11,<3",
+  "uvicorn[standard]>=0.35,<0.36",
+]
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28,<0.29",
+  "mypy>=1.17,<2",
+  "pytest>=8.4,<9",
+  "pytest-cov>=6.2,<7",
+  "ruff>=0.12,<0.13",
+]
+[project.scripts]
+uv-fleet = "uv_fleet.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+artifacts = ["src/uv_fleet/static/**"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uv_fleet"]
+
+[tool.uv]
+required-version = ">=0.12.3"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "scripts"]
+extend-exclude = ["ux", "src/uv_fleet/engine"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "C90", "PL", "RUF", "ARG", "PTH"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 10
+max-returns = 6
+max-statements = 45
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ARG", "PLR0913"]
+"src/uv_fleet/cli.py" = ["T201"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["uv_fleet"]
+mypy_path = "src"
+warn_unused_configs = true
+exclude = ["src/uv_fleet/engine/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration"]
+addopts = "-q --strict-markers --strict-config"
+
+[tool.coverage.run]
+branch = true
+source = ["uv_fleet"]
+omit = ["src/uv_fleet/engine/*"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

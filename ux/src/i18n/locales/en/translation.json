@@ -1,0 +1,530 @@
+{
+  "app": {
+    "eyebrow": "Local Python dependency maintenance",
+    "title": "UV Fleet",
+    "subtitle": "Prepare, update, verify, and understand every local uv repository from one place.",
+    "refresh": "Refresh"
+  },
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "swedish": "Swedish"
+  },
+  "privacy": {
+    "title": "Local by design",
+    "summary": "UV Fleet runs entirely on this machine. Harmless UI preferences such as language may be stored in the local browser; repository state and history are owned by the local SQLite-backed FastAPI backend.",
+    "networkNote": "Git and uv may contact your configured remotes, package indexes, and security audit services during operations. UV Fleet does not upload your source code.",
+    "loopback": "Loopback only",
+    "noTelemetry": "No telemetry",
+    "noUpload": "No source upload",
+    "policyStorage": "Local SQLite state",
+    "localPrefs": "Local UI preferences"
+  },
+  "summary": {
+    "repositories": "Repositories",
+    "repositoriesHint": "Discovered uv repositories",
+    "attention": "Need attention",
+    "attentionHint": "Review the reason before updating",
+    "ariaLabel": "Fleet summary",
+    "excluded": "Excluded",
+    "excludedHint": "Persistently skipped before Git, uv, or test checks",
+    "ready": "Ready to update",
+    "readyHint": "Passed the latest fast Initialize readiness check",
+    "notChecked": "Not checked",
+    "notCheckedHint": "Included repositories that have not run Initialize in this session",
+    "stale": "Readiness stale",
+    "staleHint": "Repositories changed since their latest Initialize check"
+  },
+  "locations": {
+    "eyebrow": "Repository locations",
+    "title": "Where should UV Fleet look?",
+    "addFolder": "Add folder",
+    "chooseFolder": "Choose folder",
+    "close": "Close",
+    "remove": "Remove",
+    "useFolder": "Use this folder",
+    "dialogLabel": "Choose repository folder",
+    "parent": ".."
+  },
+  "fleet": {
+    "eyebrow": "Fleet",
+    "title": "Repositories",
+    "loading": "Loading repositories…",
+    "emptyTitle": "No repositories discovered",
+    "emptyMessage": "Add a repository location. UV Fleet looks for Git roots with pyproject.toml."
+  },
+  "repositories": {
+    "columns": {
+      "repository": "Repository",
+      "branch": "Branch",
+      "git": "Git",
+      "verdict": "Verdict",
+      "reason": "Reason",
+      "nextAction": "Next action",
+      "scope": "Scope",
+      "action": "Action",
+      "readiness": "Readiness",
+      "lastUpdate": "Last update",
+      "lastPlan": "Latest plan",
+      "lastVerify": "Latest verify"
+    },
+    "verdict": {
+      "NOT_INITIALIZED": "Not initialized",
+      "READY": "Ready",
+      "UPDATED": "Updated",
+      "UNCHANGED": "Unchanged",
+      "FAILED": "Failed",
+      "MANUAL_ACTION_REQUIRED": "Manual action",
+      "EXCLUDED": "Excluded",
+      "NOT_CHECKED": "Not checked",
+      "UNKNOWN": "Unknown"
+    },
+    "notChecked": "Not checked",
+    "scope": {
+      "included": "Included",
+      "excluded": "Excluded"
+    },
+    "actions": {
+      "exclude": "Exclude",
+      "include": "Include"
+    },
+    "readiness": {
+      "NOT_CHECKED": "Not checked",
+      "READY": "Ready",
+      "STALE": "Run Initialize again",
+      "MANUAL_ACTION_REQUIRED": "Manual action",
+      "FAILED": "Failed"
+    },
+    "branch": {
+      "DETACHED": "Detached HEAD",
+      "UNAVAILABLE": "Unavailable"
+    }
+  },
+  "systemHealth": {
+    "title": "Setup needs attention",
+    "description": "Required local tools must be ready before dependency updates can run.",
+    "status": {
+      "READY": "Ready",
+      "MISSING": "Missing",
+      "VERSION_UNSUPPORTED": "Unsupported version",
+      "BROKEN": "Broken",
+      "OPTIONAL_MISSING": "Optional · not installed"
+    },
+    "reason": {
+      "TOOL_MISSING": "{{tool}} is not available in PATH.",
+      "OPTIONAL_TOOL_MISSING": "{{tool}} is not installed. The UI continues to work without it.",
+      "TOOL_BROKEN": "{{tool}} is installed but could not run correctly.",
+      "UV_VERSION_UNSUPPORTED": "The installed uv version is older than the minimum supported version.",
+      "NONE": "Ready"
+    },
+    "technicalDetail": "Technical detail"
+  },
+  "errors": {
+    "title": "Something needs attention",
+    "refresh": "UV Fleet could not refresh the local state.",
+    "discovery": "Repository discovery failed.",
+    "folderBrowse": "Folder browsing failed.",
+    "folderAdd": "The folder could not be added.",
+    "folderRemove": "The folder could not be removed.",
+    "exclude": "The repository could not be excluded.",
+    "include": "The repository could not be included.",
+    "operation": "The fleet operation could not be completed.",
+    "operationProgress": "UV Fleet lost the local progress stream. Refresh to read the canonical run state.",
+    "cancelOperation": "The fleet run could not be cancelled.",
+    "history": "UV Fleet could not load more run history.",
+    "runDetail": "UV Fleet could not load the selected run details.",
+    "campaign": "Could not inspect the dependency campaign.",
+    "pythonCampaign": "Could not inspect the Python campaign.",
+    "groupCampaign": "Could not inspect the dependency-group campaign.",
+    "workflow": "The workflow operation could not be completed."
+  },
+  "common": {
+    "notAvailable": "—",
+    "loading": "Loading…",
+    "remove": "Remove"
+  },
+  "exclusions": {
+    "title": "{{count}} repository excluded",
+    "title_other": "{{count}} repositories excluded",
+    "message": "Excluded repositories are listed below for visibility, but Initialize, Plan, Update, Verify, Git, uv, audit, and pytest checks do not inspect or modify them."
+  },
+  "operations": {
+    "eyebrow": "Workflow",
+    "title": "Run the fleet workflow",
+    "description": "Initialize checks fast readiness. Plan previews the deterministic update. Update runs the full dependency workflow. Verify rechecks the current repository state.",
+    "action": {
+      "init": "Initialize",
+      "plan": "Plan updates",
+      "update": "Update fleet",
+      "status": "Status",
+      "verify": "Verify",
+      "gitReady": "Git readiness",
+      "gitPrepare": "Prepare Git",
+      "prepareReview": "Prepare review",
+      "recipe": "UV command",
+      "adoptUv": "Adopt UV"
+    },
+    "running": "{{action}}…",
+    "scopeHint": "Runs only on {{count}} included repositories. Excluded repositories are never inspected.",
+    "initFirst": "Initialize first: {{ready}} of {{count}} included repositories are READY.",
+    "progress": "{{action}}: {{completed}} of {{total}} repositories complete.",
+    "staleHint": "{{stale}} of {{count}} included repositories changed after Initialize. Run Initialize again before Plan or Update.",
+    "latestOutcomes": "Latest fleet action outcomes",
+    "resultCount": "{{completed}} of {{total}} repositories completed",
+    "notRun": "Not run yet",
+    "outcome": {
+      "IN_PROGRESS": "In progress",
+      "SUCCESS": "Successful",
+      "ATTENTION_REQUIRED": "Needs attention",
+      "FAILED": "Run failed",
+      "CANCELLED": "Cancelled"
+    },
+    "cancel": "Cancel run",
+    "cancelling": "Cancelling…"
+  },
+  "explanations": {
+    "EXCLUDED": {
+      "what": "Repository is outside the active fleet scope.",
+      "reason": "You excluded this repository from UV Fleet checks.",
+      "impact": "Initialize, Plan, Update, Verify, Git, uv, audit, and pytest do not inspect or modify it.",
+      "nextAction": "Include the repository when it should participate in fleet maintenance again."
+    },
+    "NOT_CHECKED": {
+      "what": "Repository readiness has not been checked in this session.",
+      "reason": "Initialize has not produced a current readiness result yet.",
+      "impact": "Plan and Update remain blocked for this repository.",
+      "nextAction": "Run Initialize."
+    },
+    "READY": {
+      "what": "Repository is ready for dependency maintenance.",
+      "reason": "The fast readiness checks passed.",
+      "impact": "Plan and Update may run, subject to their own deterministic revalidation.",
+      "nextAction": "Plan updates or run Update."
+    },
+    "READINESS_STALE": {
+      "what": "The previous readiness result is no longer current.",
+      "reason": "A later operation changed or revalidated repository state after Initialize.",
+      "impact": "UV Fleet will not reuse the old readiness result for a new Plan or Update.",
+      "nextAction": "Run Initialize again."
+    },
+    "DIRTY_WORKTREE": {
+      "what": "Repository has local Git changes.",
+      "reason": "The working tree was not clean when readiness was checked.",
+      "impact": "UV Fleet will not switch branches or update dependencies while local work could be overwritten or mixed into the update.",
+      "nextAction": "Commit, stash, or discard the local changes, then run Initialize again."
+    },
+    "UV_LOCK_MISSING": {
+      "what": "The repository does not have a uv.lock file.",
+      "reason": "UV Fleet requires an existing lockfile before fleet maintenance begins.",
+      "impact": "The deterministic update workflow cannot establish the expected baseline.",
+      "nextAction": "Create and review the initial uv.lock for this project, then run Initialize again."
+    },
+    "TOOLING_REQUIRED": {
+      "what": "Required local tooling is not ready.",
+      "reason": "A required tool is missing, broken, or outside the supported version range.",
+      "impact": "UV Fleet cannot safely execute the repository workflow.",
+      "nextAction": "Open System Health, fix the reported tool issue, then run Initialize again."
+    },
+    "REMOTE_AHEAD": {
+      "what": "The local default branch contains commits not present on its remote.",
+      "reason": "The repository is ahead of the configured upstream.",
+      "impact": "UV Fleet will not push local commits or decide how they should be published.",
+      "nextAction": "Review and publish or otherwise resolve the local commits manually, then run Initialize again."
+    },
+    "REMOTE_DIVERGED": {
+      "what": "The local and remote default branches have diverged.",
+      "reason": "Both sides contain commits the other side does not have.",
+      "impact": "Automatic merge, rebase, reset, or force-push would require a human Git decision.",
+      "nextAction": "Resolve the branch divergence manually, then run Initialize again."
+    },
+    "REMOTE_UNAVAILABLE": {
+      "what": "UV Fleet could not establish a usable remote baseline.",
+      "reason": "The remote or upstream was unavailable or not configured as required.",
+      "impact": "UV Fleet cannot confirm that dependency work starts from the expected shared branch state.",
+      "nextAction": "Fix the remote/upstream or network access, then run Initialize again."
+    },
+    "DEPENDENCIES_UPDATED": {
+      "what": "Dependency resolution produced changes.",
+      "reason": "New compatible dependency versions were selected.",
+      "impact": "The changed lockfile must be reviewed and the repository readiness must be re-established before another fleet update cycle.",
+      "nextAction": "Review the dependency diff and validation result, commit the accepted update, then run Initialize again."
+    },
+    "NO_UPDATES": {
+      "what": "No dependency changes were required.",
+      "reason": "The current lockfile already satisfies the selected update policy.",
+      "impact": "There is no dependency diff to review for this update run.",
+      "nextAction": "Run Initialize before starting another fleet update cycle."
+    },
+    "TESTS_FAILED": {
+      "what": "Dependency processing completed but repository tests failed.",
+      "reason": "uv run --locked pytest returned a failing result after the operation.",
+      "impact": "The dependency state should not be accepted until the regression is understood.",
+      "nextAction": "Review the failing tests and dependency changes before deciding whether to fix or roll back the update."
+    },
+    "VULNERABILITIES_FOUND": {
+      "what": "The security audit found known vulnerabilities.",
+      "reason": "The resolved dependency set matched one or more vulnerability records.",
+      "impact": "The dependency result requires security review before it should be accepted.",
+      "nextAction": "Review the reported vulnerabilities and update or explicitly handle the affected dependencies."
+    },
+    "AUDIT_UNAVAILABLE": {
+      "what": "The security audit could not complete.",
+      "reason": "The configured audit capability or vulnerability service was unavailable.",
+      "impact": "Security status is unknown for this run; it is not equivalent to a passed audit.",
+      "nextAction": "Restore audit availability and rerun Verify or Update according to your policy."
+    },
+    "LOCK_DRIFT": {
+      "what": "uv.lock changed after dependency resolution.",
+      "reason": "A later workflow phase modified the lockfile that was supposed to remain fixed.",
+      "impact": "The deterministic update invariant was broken and the resulting state cannot be trusted.",
+      "nextAction": "Inspect the technical evidence and workflow commands before retrying the update."
+    },
+    "UNEXPECTED_FILE_CHANGES": {
+      "what": "Tracked files changed outside the allowed dependency update.",
+      "reason": "The workflow detected worktree changes other than the intended lockfile result.",
+      "impact": "The update may have mixed unrelated generated or test changes into the repository.",
+      "nextAction": "Review the changed files and restore or intentionally handle them before retrying."
+    },
+    "GIT_POSITION_CHANGED": {
+      "what": "The repository Git position changed during the operation.",
+      "reason": "HEAD no longer matches the commit captured at the start of the deterministic workflow.",
+      "impact": "Validation no longer refers to the same source revision that was originally checked.",
+      "nextAction": "Inspect the Git history and restore a known branch state before running Initialize again."
+    },
+    "VERIFICATION_FAILED": {
+      "what": "The dependency update did not satisfy all verification gates.",
+      "reason": "One or more deterministic validation checks failed.",
+      "impact": "The resulting dependency state should not be accepted as ready.",
+      "nextAction": "Open the technical details, fix the failing gate, and rerun the appropriate workflow."
+    },
+    "OPERATION_FAILED": {
+      "what": "The requested operation failed.",
+      "reason": "UV Fleet could not complete the operation successfully.",
+      "impact": "The repository state has not been accepted by the canonical workflow.",
+      "nextAction": "Review the technical output and reported evidence, fix the cause, then retry."
+    },
+    "MANUAL_ACTION_REQUIRED": {
+      "what": "UV Fleet stopped before making an unsafe decision.",
+      "reason": "The repository needs a human decision that is outside the safe automatic policy.",
+      "impact": "The affected workflow remains blocked, but UV Fleet will not guess or perform destructive Git actions.",
+      "nextAction": "Review the repository details, resolve the reported condition manually, then run Initialize again."
+    },
+    "ENGINE_CONTRACT_INVALID": {
+      "what": "UV Fleet received an engine report that does not match the canonical contract.",
+      "reason": "The deterministic engine and application schema are out of sync.",
+      "impact": "The operation result is rejected instead of being interpreted with an incompatible schema.",
+      "nextAction": "Update or repair UV Fleet so the engine and application use the same version, then retry."
+    },
+    "ENGINE_REPORT_MISSING": {
+      "what": "The engine did not produce the required structured operation report.",
+      "reason": "The command ended without a valid canonical machine result.",
+      "impact": "UV Fleet cannot safely infer repository state from terminal text.",
+      "nextAction": "Review the technical diagnostic, repair the engine/tooling issue, and retry."
+    },
+    "REVIEW_PREPARED": {
+      "what": "Reviewable dependency change prepared.",
+      "reason": "UV Fleet created a local branch and commit after the deterministic update gates passed.",
+      "impact": "The dependency change is ready for human review without pushing anything remotely.",
+      "nextAction": "Review the local commit, then push or open a pull request when you choose."
+    },
+    "MIGRATION_APPLIED": {
+      "what": "UV adoption prepared",
+      "reason": "UV project metadata and lock state were generated and validated.",
+      "impact": "The migration is committed on a local review branch; nothing was pushed.",
+      "nextAction": "Review the local migration commit, then push it when you are ready."
+    }
+  },
+  "provenance": {
+    "ariaLabel": "Current fleet provenance",
+    "title": "Current state provenance",
+    "description": "Identifies the exact durable-state and journal revisions used to build this browser snapshot.",
+    "snapshot": "Snapshot",
+    "generated": "Generated",
+    "initRun": "Latest Initialize run",
+    "updateRun": "Latest Update run",
+    "policies": "Effective policies",
+    "planRun": "Latest Plan run",
+    "verifyRun": "Latest Verify run",
+    "stateRevision": "State revision",
+    "journalRevision": "Journal revision"
+  },
+  "history": {
+    "eyebrow": "History",
+    "title": "Fleet run history",
+    "description": "Review durable past runs and open the exact operation reports accepted by each run.",
+    "loading": "Loading history…",
+    "loadingDetail": "Loading run details…",
+    "emptyTitle": "No fleet runs yet",
+    "emptyMessage": "Run Initialize, Plan, Update, or Verify to create durable history.",
+    "loadMore": "Load older runs",
+    "selectRun": "Select a run to inspect repository results and technical evidence.",
+    "runDetail": "Run detail",
+    "accepted": "Accepted",
+    "started": "Started",
+    "finished": "Finished",
+    "progressLabel": "Completed repositories",
+    "runError": "Run failure",
+    "runAgain": "Run {{action}} again",
+    "reinitializeBeforeRerun": "Initialize the included repositories again before rerunning this action.",
+    "notCompleted": "Not completed",
+    "reason": "Reason:",
+    "impact": "Impact:",
+    "nextAction": "Next action:",
+    "diagnostic": "Diagnostic",
+    "packagesChanged": "{{count}} packages changed",
+    "directChanged": "{{count}} direct changed",
+    "transitiveChanged": "{{count}} transitive changed",
+    "dependencyChanges": "Dependency changes ({{count}})",
+    "package": "Package",
+    "kind": "Kind",
+    "before": "Before",
+    "after": "After",
+    "change": "Change",
+    "technicalDetails": "Technical details",
+    "operationId": "Operation ID",
+    "reasonCode": "Reason code",
+    "execution": "Execution",
+    "policy": "Policy",
+    "branch": "Branch",
+    "gitFinal": "Final Git state",
+    "tests": "Tests",
+    "audit": "Security audit",
+    "lockfile": "Lockfile validation",
+    "environment": "Environment validation",
+    "unexpectedFiles": "Unexpected files",
+    "status": {
+      "QUEUED": "Queued",
+      "RUNNING": "Running",
+      "CANCELLING": "Cancelling",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "FAILED": "Failed"
+    },
+    "target": "Target",
+    "commandOutput": "Command result",
+    "command": "Command",
+    "exitCode": "Exit code",
+    "sbomComponents": "SBOM components",
+    "migrationResult": "Migration result",
+    "migrationSource": "Source format",
+    "commit": "Commit",
+    "changedFiles": "Changed files"
+  },
+  "attention": {
+    "eyebrow": "Attention",
+    "title": "Fleet attention",
+    "description": "Focus on what currently needs action. Resolved issues disappear automatically from this view.",
+    "healthy": "healthy",
+    "actionRequired": "need action",
+    "clearTitle": "Fleet is clear",
+    "clearMessage": "No included repository currently needs attention or rechecking.",
+    "repositoryCount": "{{count}} repositories",
+    "recheck": "Recheck affected"
+  },
+  "campaign": {
+    "eyebrow": "Campaign",
+    "title": "Target a dependency across the fleet",
+    "description": "Find every repository using a package, plan the change, then update only the repositories that are currently safe.",
+    "placeholder": "Package name, for example pydantic",
+    "inspect": "Inspect package",
+    "loading": "Inspecting…",
+    "affected": " affected",
+    "ready": " ready",
+    "blocked": " blocked",
+    "safe": " safe to update",
+    "plan": "Plan {{count}} ready",
+    "update": "Update {{count}} safe",
+    "unknownVersion": "Version not found in lock",
+    "package": "Package"
+  },
+  "review": {
+    "readyTitle": "{{count}} repositories have verified changes ready for review",
+    "readyMessage": "Create a local branch and commit only the accepted uv.lock changes. Nothing is pushed.",
+    "prepare": "Prepare review commits"
+  },
+  "commands": {
+    "eyebrow": "UV control plane",
+    "title": "Fleet Command Center",
+    "description": "Run supported UV checks and tasks across included repositories under the same cancellation, history, and execution-safety model.",
+    "passed": "passed",
+    "attention": "attention",
+    "notRun": "not run",
+    "runAll": "Run on {{count}} repos",
+    "rerunAttention": "Re-run {{count}} affected",
+    "taskTitle": "Project task",
+    "taskDescription": "Run one executable with uv run --locked across the fleet. No shell string is accepted.",
+    "runTask": "Run task",
+    "executionNote": "Commands execute as canonical {{action}} fleet runs."
+  },
+  "security": {
+    "eyebrow": "Supply chain",
+    "title": "Fleet Security & SBOM",
+    "description": "Aggregate uv audit findings across the fleet and turn affected packages into targeted remediation plans.",
+    "audited": "audited",
+    "clean": "clean",
+    "affected": "affected repos",
+    "audit": "Audit fleet",
+    "sbom": "Generate SBOMs",
+    "downloadSbom": "Open latest SBOM bundle",
+    "noFindings": "No current audit findings.",
+    "repositories": "{{count}} repositories",
+    "fixed": "fixed: {{versions}}",
+    "planRemediation": "Plan remediation"
+  },
+  "migration": {
+    "eyebrow": "Adoption",
+    "title": "Adopt UV",
+    "description": "Discover Python repositories that are not yet UV-managed and safely migrate only deterministic project shapes. Poetry, PDM, Rye, and ambiguous requirements stay review-only.",
+    "alreadyUv": "already UV",
+    "safe": "safe automatic",
+    "review": "review required",
+    "unsupported": "unsupported",
+    "migrate": "Adopt UV in {{count}} repos",
+    "noManifest": "No supported manifest"
+  },
+  "pythonCampaign": {
+    "eyebrow": "Python fleet",
+    "title": "Python runtime campaigns",
+    "description": "Plan and apply one Python runtime target across eligible repositories. Development pins and minimum supported Python stay distinct.",
+    "minimum": "Raise minimum supported Python",
+    "inspect": "Inspect fleet",
+    "affected": " affected",
+    "plan": "Plan {{count}}",
+    "update": "Update {{count}}",
+    "current": "Pin {{pin}} · requires-python {{requires}}",
+    "reviewRequired": " review required",
+    "manualReview": "Manual review"
+  },
+  "groupCampaign": {
+    "eyebrow": "Dependency groups",
+    "title": "Dependency-group campaigns",
+    "description": "Upgrade one UV dependency group across every repository that declares it.",
+    "inspect": "Inspect group",
+    "affected": " affected",
+    "plan": "Plan {{count}}",
+    "update": "Update {{count}}"
+  },
+  "workflows": {
+    "eyebrow": "Automation",
+    "title": "Saved fleet workflows",
+    "description": "Compose typed UV capabilities into repeatable local health workflows. Enable a workflow for watch mode while UV Fleet is running.",
+    "minutes": "minutes",
+    "save": "Save workflow",
+    "steps": "{{count}} steps · every {{minutes}} min",
+    "run": "Run now",
+    "enable": "Enable watch",
+    "disable": "Disable watch",
+    "health": {
+      "FIRST_RUN": "First completed run",
+      "UNCHANGED": "No health change",
+      "NEW_ISSUES": "New issues",
+      "RESOLVED": "Issues resolved",
+      "IMPROVED": "Fleet improved",
+      "REGRESSED": "Fleet regressed"
+    },
+    "enableNotifications": "Enable notifications",
+    "notificationTitle": "UV Fleet health changed",
+    "notificationBody": "{{name}}: {{change}}",
+    "runOnStart": "Run when app starts"
+  }
+}

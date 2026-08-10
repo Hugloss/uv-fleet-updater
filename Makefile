@@ -1,7 +1,69 @@
-.PHONY: test check
-check:
-	bash -n install.sh uninstall.sh doctor.sh scripts/uv-fleet-updater.sh scripts/uv-fleet-report examples/workflow.sh
-	python3 -S -m py_compile scripts/uv-fleet-report.py scripts/uv-fleet-inspect.py
+.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types state-vocabulary contracts test test-python test-ux check check-python check-ux legacy-test build-release
 
-test: check
-	./tests/test.sh
+setup:
+	uv sync --group dev
+	cd ux && npm install
+
+locks:
+	uv lock
+	cd ux && npm install --package-lock-only
+
+dev:
+	./scripts/dev.sh
+
+lint:
+	uv run ruff check src tests scripts
+	cd ux && npm run lint
+
+i18n-check:
+	cd ux && npm run i18n:check
+
+format:
+	uv run ruff format src tests scripts
+	cd ux && npm run lint:fix
+
+format-check:
+	uv run ruff format --check src tests scripts
+
+typecheck:
+	uv run mypy src tests scripts
+	cd ux && npm run typecheck
+
+architecture:
+	uv run python scripts/check_architecture.py
+
+api-schema:
+	uv run python scripts/export_openapi.py
+
+api-types: api-schema
+	uv run python scripts/generate_api_types.py
+
+state-vocabulary:
+	uv run python scripts/export_state_vocabulary.py
+
+contracts: api-types state-vocabulary
+
+test-python:
+	uv run pytest
+
+test-ux:
+	cd ux && npm run test
+
+test: test-python test-ux
+
+check-python:
+	uv run ruff check src tests scripts
+	uv run ruff format --check src tests scripts
+	uv run mypy src tests scripts
+	uv run pytest
+
+check-ux:
+	cd ux && npm run check
+
+check: architecture check-python check-ux
+
+legacy-test:
+	UV_FLEET_SKIP_REAL_UV=true ./tests/legacy-test.sh
+
+build-release:
+	./scripts/build_release.sh

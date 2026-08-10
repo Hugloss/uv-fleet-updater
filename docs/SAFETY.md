@@ -34,6 +34,15 @@ If you decide to discard an update and `uv.lock` is the sole change:
 mani run uv-rollback
 ```
 
+
+## Execution admission and cancellation
+
+Direct CLI operations and fleet operations compete for one renewable SQLite execution lease. Admission is atomic across processes, so a check-then-run race cannot allow two supported execution paths to mutate repositories concurrently. Lease heartbeat/release traffic is coordination-only and does not alter snapshot state revisions.
+
+Fleet cancellation is a canonical lifecycle transition (`RUN_CANCEL_REQUESTED` → `RUN_CANCELLED`). The active engine subprocess is started in its own process group and cancellation terminates that group before the run becomes `CANCELLED`. An interrupted repository operation does not commit an `OperationReport`, so cancellation cannot publish a half-finished result as canonical history.
+
+If an execution owner crashes, another process may recover admission only after the owner PID is no longer live or its renewable lease has expired. Restart recovery respects a still-live owner instead of manufacturing a second execution authority.
+
 ## Git operations the tool never performs automatically
 
 - commit;

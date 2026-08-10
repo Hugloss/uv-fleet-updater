@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from collections.abc import Callable
 from datetime import datetime
@@ -10,7 +9,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from uv_fleet.core.identity import new_operation_id
-from uv_fleet.core.models.enums import (
+from uv_fleet.engine.invocation import EngineInvocation
+from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetScope,
     OperationAction,
@@ -100,27 +100,28 @@ class EngineRunner:
         action: OperationAction,
         target: DependencyTarget | None,
     ) -> dict[str, str]:
-        environment = os.environ.copy()
-        for key, value in DEFAULT_ENGINE_ENV.items():
-            environment.setdefault(key, value)
-        environment["UV_FLEET_WORKSPACE_ROOT"] = str(repository.parent)
-        environment["UV_FLEET_REPORTS"] = "true"
-        environment["UV_FLEET_REPORT_HISTORY"] = "false"
-        environment["UV_FLEET_REPORT_DIR"] = str(report_dir)
-        environment["UV_FLEET_OPERATION_ID"] = operation_id
-        environment["UV_FLEET_OPERATION_STARTED_AT"] = started_at
-        environment["UV_FLEET_FLEET_RUN_ID"] = fleet_run_id or ""
-        environment["UV_FLEET_PACKAGE"] = target.package if target is not None else ""
+        review_branch = None
+        review_message = None
         if action is OperationAction.PREPARE_REVIEW:
             suffix = (fleet_run_id or operation_id).split("-")[-1][:8]
             label = target.package if target is not None else "dependencies"
-            environment["UV_FLEET_REVIEW_BRANCH"] = f"chore/uv-fleet/{label}-{suffix}"
-            environment["UV_FLEET_REVIEW_MESSAGE"] = (
+            review_branch = f"chore/uv-fleet/{label}-{suffix}"
+            review_message = (
                 f"chore(deps): update {target.package}"
                 if target is not None
                 else "chore(deps): update dependencies"
             )
-        return environment
+        return EngineInvocation(
+            repository=repository,
+            report_dir=report_dir,
+            operation_id=operation_id,
+            fleet_run_id=fleet_run_id,
+            started_at=started_at,
+            action=action.value,
+            package=target.package if target is not None else None,
+            review_branch=review_branch,
+            review_message=review_message,
+        ).environment(DEFAULT_ENGINE_ENV)
 
     @staticmethod
     def _read_report(

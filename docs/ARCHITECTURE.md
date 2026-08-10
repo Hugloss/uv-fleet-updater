@@ -1,6 +1,6 @@
 # Architecture
 
-UV Fleet is a fully local React + FastAPI application around a deterministic shell engine. The architecture favors explicit ownership and immutable facts over convenience caches.
+UV Fleet is a fully local React + FastAPI application with a typed execution boundary and a modular deterministic standalone engine. The architecture favors explicit ownership and immutable facts over convenience caches.
 
 ## Dependency direction
 
@@ -49,7 +49,7 @@ This avoids treating persisted READY state as proof that a repository did not ch
 
 ## Discovery, execution, projection
 
-Discovery owns repository identity/scope discovery only; it does not run Git/uv or calculate readiness. `ExecutionLeaseManager` performs atomic cross-process admission before direct or fleet execution and renews that lease while work is active. `OperationService` executes an explicit action through `EngineRunner` and commits the validated `OperationReport`. `FleetRunManager` owns orchestration against an immutable captured target list and records cancellation through `RUN_CANCEL_REQUESTED` / `RUN_CANCELLED`. `core.projections` owns readiness, explanation/guidance, summary, source manifests, and `FleetSnapshot` construction.
+Discovery owns repository identity/scope discovery only; it does not run Git/uv or calculate readiness. Services use `ExecutionCoordinator` / `ExecutionSession` as the single admission, heartbeat, cancellation, and cleanup boundary; `ExecutionLeaseManager` is the low-level SQLite coordination implementation underneath it. `OperationService` executes an explicit action through `ProductOperationRunner` and commits the validated `OperationReport`. `FleetRunManager` owns orchestration against an immutable captured target list and records cancellation through `RUN_CANCEL_REQUESTED` / `RUN_CANCELLED`. Focused pure modules under `core/projections/` own explanation, readiness/repository views, attention, review preparation, provenance, summaries, and `FleetSnapshot` construction.
 
 Engine subprocesses run in their own process group. Cancellation reaches the active process tree rather than merely changing UI state and waiting for the normal command timeout.
 
@@ -57,7 +57,7 @@ React consumes generated OpenAPI contracts and canonical backend projections. It
 
 ## Typed UV control plane
 
-Fleet execution intent is canonical and discriminated: `DependencyTarget`, `UvRecipeTarget`, or `MigrationTarget`. The target is captured on the run and must match every accepted operation report. `ProductOperationRunner` is the only application execution adapter and delegates to the deterministic dependency engine, typed UV recipe runner, or conservative migration runner while reusing the same execution lease/cancellation/journal lifecycle.
+Fleet execution intent is canonical and discriminated: `DependencyTarget`, `UvRecipeTarget`, or `MigrationTarget`. The target is captured on the run and must match every accepted operation report. `ProductOperationRunner` is the only application execution adapter and delegates to the deterministic dependency engine, typed UV recipe runner, or conservative migration runner while reusing the same execution coordinator/cancellation/journal lifecycle.
 
 The Fleet Command Center, Security Center, SBOM bundles, and Adopt-UV preview are read projections. Do not add recipe-result, security-finding, SBOM, campaign, or migration-candidate tables. Recipe current-state lookup is target-aware so one command result cannot overwrite the semantic visibility of another. Custom tasks are argv-tokenized `uv run --locked` invocations, never shell strings. Preview UV recipes explicitly opt into only their named feature gate (`format-command`, `check-command`, `audit-command`/`json-output`, or `sbom-export`) rather than enabling every preview feature.
 
@@ -87,3 +87,40 @@ The production server binds to loopback only, uses trusted-host and same-origin/
 Saved workflow configuration/execution facts use the same local SQLite database, but workflow health is never persisted as a second issue ledger. `WorkflowScheduler` can only advance `WorkflowExecution` by calling `FleetRunManager`; it has no subprocess adapter or execution lock of its own. Enabled watch workflows are restricted to `CommandSafety.READ_ONLY`, and SQLite enforces one unfinished execution per workflow across processes.
 
 `PythonTarget` and `DependencyGroupTarget` extend canonical `OperationTarget`. Their Plan/Update/Prepare Review policies are registered in `CapabilityRegistry` and dispatched through `CapabilityRunnerKind.CAMPAIGN`. `FleetService` selects eligible repositories through capability selectors and applies generic prerequisites, including the exact-target `CURRENT_PLAN` rule. Campaign previews consume one pinned `LocalStateReadView`; complex minimum-Python constraints stay visible as manual-review candidates and are never auto-rewritten.
+
+## Junior-first frontend composition (v36)
+
+The React application deliberately uses progressive disclosure. Backend capability growth must not turn the Fleet page into a capability catalog.
+
+```text
+AppShell
+├── Fleet      normal task flow
+├── History    exact durable run evidence
+├── Tools      one specialist tool at a time
+├── Settings   preferences + repository locations
+│   └── Advanced diagnostics
+└── Help       task-oriented guidance
+```
+
+The normal Fleet workflow is a projection over canonical backend state:
+
+```text
+repository selection (ephemeral UI intent)
+              +
+FleetSnapshot / active run / ReviewPreparation
+              ↓
+       maintenanceState()
+              ↓
+Check → Resolve → Preview → Update → Prepare review
+```
+
+`maintenanceState()` does not persist lifecycle state and must not become a second operation vocabulary. It uses generated machine enums and current backend projections. Repository selection is deliberately ephemeral UI intent for the next run; include/exclude scope remains backend-owned SQLite state.
+
+Standard mode is the default. Specialist tools and technical evidence are progressively disclosed rather than removed. See `scripts/architecture/junior_ux_contract.py` for the enforced composition rules.
+
+
+## Contributor-oriented decomposition (v41)
+
+The deterministic standalone engine entrypoint is intentionally tiny. Responsibilities are split across `engine/shell/` modules, while application execution enters through the typed `EngineInvocation` / `EngineRunner` boundary. Pure read-model logic is split by projection domain under `core/projections/`; machine vocabulary is split by domain under `core/vocabulary/`. Do not collapse either area back into a monolith.
+
+The low-level SQLite execution lease remains testable in `runtime/execution.py`, but services must depend on `ExecutionCoordinator` / `ExecutionSession`, not lease tokens or heartbeat mechanics. Generated artifacts live in explicit generated locations and are regenerated through `make generate`; contributors should not edit them manually. The complete contributor path is documented under `docs/development/`.

@@ -73,7 +73,7 @@ def check_journal_contract() -> list[Violation]:
         violations.append(Violation(journal_path, "commit_operation() must accept one canonical OperationReport"))
 
     operation_text = operation_service_path.read_text(encoding="utf-8")
-    if "self._journal.commit_operation(execution.report)" not in operation_text:
+    if "self._journal.commit_operation(result.report)" not in operation_text:
         violations.append(Violation(operation_service_path, "OperationService must commit every report through Journal"))
 
     dependencies_text = dependencies_path.read_text(encoding="utf-8")

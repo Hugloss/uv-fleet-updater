@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 
 from uv_fleet.core.identity import new_operation_id
-from uv_fleet.core.models.enums import ExecutionStatus, FleetScope, MigrationReadiness, MigrationSource, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, FleetScope, MigrationReadiness, MigrationSource, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.migration import MigrationResult
 from uv_fleet.core.models.operation import OperationExecution, OperationReport

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
-from uv_fleet.core.models.enums import FleetRunStatus
+from uv_fleet.core.vocabulary import FleetRunStatus
 from uv_fleet.integrations.exclusions import (
     DEFAULT_REASON,
     delete_exclusion,

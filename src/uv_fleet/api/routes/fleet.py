@@ -9,6 +9,7 @@ from uv_fleet.api.dependencies import (
     run_manager,
     security_service,
 )
+from uv_fleet.api.errors import problem
 from uv_fleet.api.schemas.fleet import FleetRunRequest
 from uv_fleet.core.models.campaign import DependencyCampaignPreview
 from uv_fleet.core.models.group_campaign import DependencyGroupCampaignPreview
@@ -57,7 +58,7 @@ def python_campaign_preview(
     minimum_supported: bool = False,
     service: CampaignService = Depends(campaign_service),
 ) -> PythonCampaignPreview:
-    from uv_fleet.core.models.enums import PythonCampaignMode
+    from uv_fleet.core.vocabulary import PythonCampaignMode
     try:
         return service.python_preview(
             PythonTarget(
@@ -133,8 +134,13 @@ def start_fleet_run(
             repository_ids=set(request.repository_ids) if request.repository_ids is not None else None,
         )
     except ValueError as exc:
-        status = 409 if "already" in str(exc).lower() else 400
-        raise HTTPException(status_code=status, detail=str(exc)) from exc
+        busy = "already" in str(exc).lower() or "active" in str(exc).lower()
+        raise problem(
+            "EXECUTION_BUSY" if busy else "RUN_ADMISSION_REJECTED",
+            str(exc),
+            status_code=409 if busy else 400,
+            retryable=busy,
+        ) from exc
 
 
 @router.post("/runs/{fleet_run_id}/cancel", response_model=FleetRunState, status_code=202)
@@ -147,7 +153,7 @@ def cancel_fleet_run(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise problem("RUN_NOT_CANCELLABLE", str(exc), status_code=409) from exc
 
 @router.get("/runs/{fleet_run_id}", response_model=FleetRunDetail)
 def get_fleet_run(

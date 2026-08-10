@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from uv_fleet.core.migration_detection import detect_migration_candidate
-from uv_fleet.core.models.enums import FleetScope, MigrationReadiness
+from uv_fleet.core.vocabulary import FleetScope, MigrationReadiness
 from uv_fleet.core.models.migration import AdoptUvPreview
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
 from uv_fleet.integrations.exclusions import canonical_path

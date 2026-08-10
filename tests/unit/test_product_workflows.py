@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     DependencyKind,
     ExecutionStatus,
     OperationAction,
@@ -17,6 +17,7 @@ from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyTarget
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.dependencies import DependencyCampaignService
@@ -97,9 +98,9 @@ def make_services(
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    operations = OperationService(runner, journal, leases)
+    operations = OperationService(runner, journal, ExecutionCoordinator(leases))
     fleet = FleetService(repositories, operations, state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
     campaigns = DependencyCampaignService(repositories, state)
     return fleet, manager, campaigns
 

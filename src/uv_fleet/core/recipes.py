@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from uv_fleet.core.capabilities import recipe_capability, recipe_capability_policies
-from uv_fleet.core.models.enums import UvRecipeId
+from uv_fleet.core.vocabulary import UvRecipeId
 from uv_fleet.core.models.recipe import UvRecipeSpec
 
 

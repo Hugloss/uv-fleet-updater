@@ -4,7 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetRunEventType, OperationAction
+from uv_fleet.core.vocabulary import FleetRunEventType, OperationAction
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget

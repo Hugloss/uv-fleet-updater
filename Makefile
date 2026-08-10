@@ -1,4 +1,4 @@
-.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types state-vocabulary contracts test test-python test-ux check check-python check-ux legacy-test build-release
+.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types state-vocabulary contracts generate check-generated test test-python test-ux check check-python check-ux legacy-test build-release
 
 setup:
 	uv sync --group dev
@@ -42,6 +42,11 @@ state-vocabulary:
 	uv run python scripts/export_state_vocabulary.py
 
 contracts: api-types state-vocabulary
+
+generate: contracts
+
+check-generated:
+	python scripts/check_generated.py
 
 test-python:
 	uv run pytest

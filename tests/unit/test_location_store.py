@@ -26,7 +26,7 @@ def test_locations_persist_across_application_restart(tmp_path: Path) -> None:
 
 
 def test_state_read_view_pins_scope_locations_and_journal_to_one_cut(tmp_path: Path) -> None:
-    from uv_fleet.core.models.enums import ExecutionStatus, OperationAction, ResultFreshness, Verdict
+    from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, ResultFreshness, Verdict
     from uv_fleet.core.models.explanation import ReasonCode
     from uv_fleet.core.models.operation import OperationReport
     from uv_fleet.core.models.provenance import create_operation_provenance
@@ -82,7 +82,7 @@ def test_state_read_view_pins_scope_locations_and_journal_to_one_cut(tmp_path: P
 
 
 def test_application_restart_fails_interrupted_fleet_run(tmp_path: Path) -> None:
-    from uv_fleet.core.models.enums import FleetRunStatus, OperationAction
+    from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
     from uv_fleet.core.models.repository import RepositoryIdentity
 
     database_path = tmp_path / "state.db"
@@ -103,7 +103,7 @@ def test_application_restart_fails_interrupted_fleet_run(tmp_path: Path) -> None
 
 
 def test_restart_does_not_fail_run_still_owned_by_live_execution_lease(tmp_path: Path) -> None:
-    from uv_fleet.core.models.enums import FleetRunStatus, OperationAction
+    from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
     from uv_fleet.core.models.repository import RepositoryIdentity
     from uv_fleet.runtime.execution import ExecutionLeaseManager
 
@@ -127,7 +127,7 @@ def test_restart_does_not_fail_run_still_owned_by_live_execution_lease(tmp_path:
 
 
 def test_restart_finalizes_abandoned_cancellation_as_cancelled(tmp_path: Path) -> None:
-    from uv_fleet.core.models.enums import FleetRunStatus, OperationAction
+    from uv_fleet.core.vocabulary import FleetRunStatus, OperationAction
     from uv_fleet.core.models.repository import RepositoryIdentity
 
     database_path = tmp_path / "cancel-recovery.db"
@@ -165,7 +165,7 @@ def test_state_read_view_uses_one_sqlite_snapshot_during_concurrent_commit(
 ) -> None:
     from threading import Thread
 
-    from uv_fleet.core.models.enums import ExecutionStatus, OperationAction, ResultFreshness, Verdict
+    from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, ResultFreshness, Verdict
     from uv_fleet.core.models.explanation import ReasonCode
     from uv_fleet.core.models.operation import OperationReport
     from uv_fleet.core.models.provenance import create_operation_provenance

@@ -5,15 +5,15 @@ import json
 from enum import StrEnum
 from pathlib import Path
 
-from uv_fleet.core.models import enums as state_enums
+from uv_fleet.core import vocabulary as state_enums
 from uv_fleet.core.models import explanation as explanation_enums
 from uv_fleet.core.capabilities import capability_policies, fleet_supported_actions
-from uv_fleet.core.models.enums import FleetVerdict, OperationAction, ReadinessState, Verdict
+from uv_fleet.core.vocabulary import FleetVerdict, OperationAction, ReadinessState, Verdict
 from uv_fleet.core.models.explanation import ReasonCode, reason_semantics
 from uv_fleet.core.policy import OPERATION_SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "src" / "uv_fleet" / "engine" / "state-vocabulary.json"
+OUTPUT = ROOT / "src" / "uv_fleet" / "engine" / "generated" / "state-vocabulary.json"
 
 
 def enum_catalog(module: object) -> dict[str, dict[str, str]]:

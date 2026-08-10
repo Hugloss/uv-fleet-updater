@@ -1,5 +1,68 @@
 # Changelog
 
+## 41.0.0 - 2026-08-10
+
+### Phase 37 — Modular deterministic engine boundary
+
+- Replaced the 1,789-line engine entrypoint with a tiny launcher and focused standalone shell modules for bootstrap, Git, project inspection, reporting, readiness, update operations, commands, and dispatch; the installer now carries the same modular layout into `.mani`.
+- Added typed `EngineInvocation` construction at the application boundary and structured command duration reporting, while preserving stdlib/shell portability for deterministic standalone/mani execution.
+
+### Phase 38 — Projection and vocabulary decomposition
+
+- Split the 533-line projection hub into focused pure explanation, repository, attention, review, provenance, and fleet projection modules.
+- Split the 434-line all-purpose enum module into domain vocabulary modules under `core/vocabulary/`; removed the old compatibility enum file.
+- Added golden repository-identity and contributor architecture contracts so decomposition reduces navigation cost without weakening SSOT semantics.
+
+### Phase 39 — Execution coordinator and failure hardening
+
+- Added `ExecutionCoordinator` / `ExecutionSession` as the only service-level admission, heartbeat, cancellation, ownership, and cleanup API; low-level SQLite lease mechanics remain isolated in runtime.
+- Removed low-level lease-manager injection from operation/run services and added fault-oriented tests for exception cleanup and lost-lease cancellation behavior.
+
+### Phase 40 — Boring generated contracts and resilient API client
+
+- Added one typed API error envelope (`code`, `message`, `retryable`, `details`) with FastAPI validation/HTTP exception normalization.
+- Added bounded browser request timeouts, GET-only retry for temporary local-server unavailability, non-retrying mutation requests, and active-run polling backoff/reconnect behavior.
+- Moved the engine state vocabulary under an explicit generated directory and added `make generate` / `make check-generated` deterministic contract workflows.
+
+### Phase 41 — Junior contributor code tour and debugging
+
+- Replaced the large top-level `AGENTS.md` rule wall with a short contribution contract and focused development docs for code tour, write/read paths, SSOT, engine, capabilities, API, generated files, debugging, and glossary.
+- Added `uv-fleet dev explain-run <fleet-run-id>` for capability/target, lifecycle-event, accepted-operation, verdict, and reason tracing.
+- Added contributor architecture guards preventing the engine/projection/vocabulary monoliths from returning.
+- Bumped application/API/frontend version to 41.0.0; SQLite schema remains v3 and immutable operation schema remains v13 because this sweep changes implementation structure and API error representation, not `OperationReport`.
+
+## 36.0.0 - 2026-08-10
+
+### Phase 32 — Onboarding & documentation reset
+
+- Replaced the CLI/mani-first junior quickstart with a GUI-first setup path: `make setup`, `make dev`, open `http://127.0.0.1:5173`, choose a repository folder, and follow the guided maintenance flow.
+- Added first-run onboarding inside the UI and a dedicated getting-started document. Corrected stale review documentation: Prepare Review may create a local branch/commit, but never pushes or opens a remote PR.
+
+### Phase 33 — Navigation & progressive disclosure
+
+- Removed the monolithic `OverviewPage` and introduced separate Fleet, History, Tools, Settings, and Help pages.
+- Added Standard/Advanced experience preference. Standard is the default; specialist Python/group/command/migration tooling and technical repository columns require Advanced mode.
+- Tools now opens one selected tool at a time instead of rendering the entire product surface as a single scrolling dashboard.
+
+### Phase 34 — Guided fleet maintenance
+
+- Added explicit repository selection for the next fleet run, with All / Ready / Needs attention shortcuts and search/filter controls.
+- Added a guided Check → Preview → Update → Prepare review stepper driven from canonical repository/run projections rather than a second wizard lifecycle.
+- Removed manual Verify and the old four-action button wall from the primary Fleet path; the UI presents one recommended next action.
+
+### Phase 35 — Actionable results & current-run UX
+
+- Added current-run progress with repository-level completion outcomes and safe cancellation.
+- Standardized issue/result presentation around What happened / What this means / What to do, keeping reason codes, policy/provenance, and other internals inside technical details.
+- Current Plan/Update/Verify failures are treated as issue-resolution states in the guided flow rather than simply sending the user back to preview.
+
+### Phase 36 — Settings, Help & junior UX contract
+
+- Added a real Settings page for language, repository locations, browser notifications, and experience level, with system health/privacy/provenance collapsed under Advanced diagnostics.
+- Added task-oriented Help covering first use, first update, resolving issues, results, review preparation, advanced tools, and troubleshooting.
+- Added maintenance-state frontend tests and an architecture contract that prevents monolithic-home regression, advanced-panel creep, primary manual Verify, stale GUI quickstarts, and technical diagnostics escaping progressive disclosure.
+- Bumped application/API/frontend version to 36.0.0; SQLite schema and immutable operation schema remain unchanged because this sweep changes UX/docs only.
+
 ## 31.0.0 - 2026-08-10
 
 ### Phase 29 — Saved Fleet Workflows / Watch Mode

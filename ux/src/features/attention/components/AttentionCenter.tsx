@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import { AutoFixAction, OperationAction as OperationActionValue, RiskLevel } from "@/api/generated/enums";
+import { OperationAction as OperationActionValue, RiskLevel } from "@/api/generated/enums";
 import type { FleetAttention, OperationAction } from "@/api/models";
 import { StatusBadge } from "@/components/StatusBadge";
 import { explanationCopy } from "@/features/repositories/explanations";
@@ -9,6 +9,7 @@ interface AttentionCenterProps {
   attention: FleetAttention | null;
   actionsDisabled: boolean;
   onRun: (action: OperationAction, repositoryIds: string[]) => void;
+  onHelp?: () => void;
 }
 
 function riskTone(risk: string): "danger" | "warning" | "info" | "neutral" {
@@ -18,13 +19,13 @@ function riskTone(risk: string): "danger" | "warning" | "info" | "neutral" {
   return "neutral";
 }
 
-export function AttentionCenter({ attention, actionsDisabled, onRun }: AttentionCenterProps) {
+export function AttentionCenter({ attention, actionsDisabled, onRun, onHelp }: AttentionCenterProps) {
   const { t } = useTranslation();
   if (!attention) return null;
   const groups = attention.groups ?? [];
 
   return (
-    <section className="panel attention-panel" aria-label={t("attention.title")}>
+    <section className="panel attention-panel" id="attention-center" aria-label={t("attention.title")}>
       <div className="section-heading">
         <div>
           <span className="eyebrow">{t("attention.eyebrow")}</span>
@@ -45,7 +46,6 @@ export function AttentionCenter({ attention, actionsDisabled, onRun }: Attention
             const repositories = group.repositories ?? [];
             const copy = explanationCopy(t, group.reason_code);
             const repositoryIds = repositories.map((item) => item.repository.repository_id);
-            const canInitialize = group.can_auto_fix && group.auto_fix_action === AutoFixAction.INITIALIZE;
             return (
               <article className="attention-group" key={group.reason_code}>
                 <div className="attention-group-heading">
@@ -54,18 +54,17 @@ export function AttentionCenter({ attention, actionsDisabled, onRun }: Attention
                     <strong>{copy.what}</strong>
                     <small>{t("attention.repositoryCount", { count: repositories.length })}</small>
                   </div>
-                  {canInitialize ? (
-                    <button
-                      className="button button--secondary"
-                      type="button"
-                      disabled={actionsDisabled}
-                      onClick={() => onRun(OperationActionValue.INIT, repositoryIds)}
-                    >
-                      {t("attention.recheck")}
-                    </button>
-                  ) : null}
+                  <button
+                    className="button button--secondary"
+                    type="button"
+                    disabled={actionsDisabled}
+                    onClick={() => onRun(OperationActionValue.INIT, repositoryIds)}
+                  >
+                    {t("attention.recheck")}
+                  </button>
                 </div>
-                <p>{copy.nextAction}</p>
+                <div className="issue-guidance"><div><span>{t("attention.whatHappened")}</span><p>{copy.reason}</p></div><div><span>{t("attention.whatItMeans")}</span><p>{copy.impact}</p></div><div><span>{t("attention.whatToDo")}</span><p>{copy.nextAction}</p></div></div>
+                {onHelp ? <button className="text-button" type="button" onClick={onHelp}>{t("attention.help")}</button> : null}
                 <div className="attention-repositories">
                   {repositories.map((item) => (
                     <span key={item.repository.repository_id} title={item.repository.path}>{item.repository.name}</span>

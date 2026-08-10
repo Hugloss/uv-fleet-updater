@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from uv_fleet.core.identity import new_operation_id
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     CheckState,
     ExecutionStatus,
     FleetScope,

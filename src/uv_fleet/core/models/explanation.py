@@ -5,7 +5,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     AuditState,
     CheckState,
     GitBranchState,

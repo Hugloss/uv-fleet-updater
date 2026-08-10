@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.core.models.enums import ExecutionStatus, FleetRunEventType, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, FleetRunEventType, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
@@ -14,6 +14,7 @@ from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.run import FleetRunStatus
 from uv_fleet.core.ports.operation_runner import OperationCancelledError
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.discovery import DiscoveryService
@@ -104,8 +105,8 @@ def test_manager_owns_one_async_fleet_run_and_returns_journal_detail(tmp_path: P
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(SlowReadyRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(SlowReadyRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
 
     started = manager.start(OperationAction.INIT)
     with pytest.raises(ValueError, match="already"):
@@ -133,8 +134,8 @@ def test_parallel_failure_retains_every_successful_journal_result_in_run_detail(
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(PartiallyFailingRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(PartiallyFailingRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
 
     started = manager.start(OperationAction.INIT)
     deadline = time.monotonic() + 3
@@ -159,8 +160,8 @@ def test_manager_cancels_running_fleet_and_releases_execution_lease(tmp_path: Pa
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(CancellableRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(CancellableRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
 
     started = manager.start(OperationAction.INIT)
     deadline = time.monotonic() + 2

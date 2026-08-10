@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from uv_fleet.core.models.enums import OperationAction
+from uv_fleet.core.vocabulary import OperationAction
 from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.target import OperationTarget
 

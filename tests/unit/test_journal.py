@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetRunEventType,
     FleetRunStatus,

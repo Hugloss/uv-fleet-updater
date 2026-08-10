@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetRunOutcome,
     FleetScope,
@@ -16,6 +16,7 @@ from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.discovery import DiscoveryService
@@ -124,9 +125,9 @@ def make_fleet(tmp_path: Path, runner: object) -> tuple[FleetService, FleetRunMa
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    operations = OperationService(runner, journal, leases)  # type: ignore[arg-type]
+    operations = OperationService(runner, journal, ExecutionCoordinator(leases))  # type: ignore[arg-type]
     fleet = FleetService(repositories, operations, state, MigrationService(state))
-    return fleet, FleetRunManager(fleet, journal, leases), operations
+    return fleet, FleetRunManager(fleet, journal, ExecutionCoordinator(leases)), operations
 
 
 def finish(manager: FleetRunManager, action: OperationAction):
@@ -151,8 +152,8 @@ def test_fleet_snapshot_uses_journal_as_operation_ssot(tmp_path: Path) -> None:
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(ReadyRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(ReadyRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
 
     before = fleet.snapshot()
     repeated_before = fleet.snapshot()

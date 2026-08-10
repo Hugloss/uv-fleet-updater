@@ -51,8 +51,38 @@ make locks
 FastAPI is the source of truth for HTTP contracts.
 
 ```bash
-make api-schema
-make api-types
+make generate
+make check-generated
 ```
 
-`api-schema` writes `ux/openapi.json` without starting the server. `api-types` generates TypeScript declarations under `ux/src/api/generated/`. Generated files are not a place for handwritten application logic.
+`make generate` regenerates OpenAPI, TypeScript declarations/runtime enums, and the standalone engine state vocabulary. `make check-generated` regenerates them in place and fails if committed bytes were stale. Generated files are not a place for handwritten application logic; see `docs/development/GENERATED_FILES.md`.
+
+## UX development contract
+
+Start the full local development application with `make dev` and use `http://127.0.0.1:5173` for manual UX review.
+
+When changing the GUI, test the junior path first:
+
+1. no configured locations → first-run onboarding;
+2. add a repository folder;
+3. select repositories;
+4. Check fleet;
+5. resolve an issue and recheck only the affected repository;
+6. Preview updates;
+7. Update;
+8. inspect the current result;
+9. Prepare review when available.
+
+Do not add a new product panel directly to Fleet. Put specialist capabilities in Tools and technical diagnostics in Settings → Advanced unless the capability is truly part of the guided maintenance path.
+
+## Contributor orientation
+
+Start with `docs/development/CODE_TOUR.md`. The write path, read path, SSOT rules, engine boundary, capability extension path, API contract, generated files, debugging guide, and glossary are split into focused documents under `docs/development/`.
+
+Trace a durable run with:
+
+```bash
+uv run uv-fleet dev explain-run <fleet-run-id>
+```
+
+This prints the resolved capability/target, lifecycle events, accepted operations, verdicts, and reason codes without requiring manual traversal of the journal and projection layers.

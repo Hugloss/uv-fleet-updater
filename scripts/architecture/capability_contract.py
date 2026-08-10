@@ -18,7 +18,7 @@ def check_capability_registry_contract() -> list[Violation]:
         if token not in registry_text:
             violations.append(Violation(registry, f"capability registry contract missing {token!r}"))
 
-    enums = PYTHON_ROOT / "core" / "models" / "enums.py"
+    enums = PYTHON_ROOT / "core" / "vocabulary" / "operation.py"
     enum_text = enums.read_text(encoding="utf-8")
     for forbidden in (
         "def fleet_supported(",

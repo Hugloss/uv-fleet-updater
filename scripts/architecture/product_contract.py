@@ -19,7 +19,7 @@ def check_product_workflow_contract() -> list[Violation]:
         if f"CREATE TABLE {forbidden}" in database_text or f"CREATE TABLE IF NOT EXISTS {forbidden}" in database_text:
             violations.append(Violation(database, "commands/security/migration must project from journal + filesystem facts, not shadow tables"))
 
-    enums = PYTHON_ROOT / "core" / "models" / "enums.py"
+    enums = PYTHON_ROOT / "core" / "vocabulary" / "operation.py"
     enum_text = enums.read_text(encoding="utf-8")
     if "PREPARE_REVIEW = \"prepare-review\"" not in enum_text:
         violations.append(Violation(enums, "canonical prepare-review action vocabulary is missing"))
@@ -36,10 +36,12 @@ def check_product_workflow_contract() -> list[Violation]:
     if "target: OperationTarget | None" not in run_text or "report.target != self.run.target" not in run_text:
         violations.append(Violation(run, "fleet-run intent and operation target lineage must stay unified"))
 
-    projections = PYTHON_ROOT / "core" / "projections.py"
-    projection_text = projections.read_text(encoding="utf-8")
-    for token in ("def build_fleet_attention(", "def build_review_preparation("):
-        if token not in projection_text:
+    projection_files = {
+        "def build_fleet_attention(": PYTHON_ROOT / "core" / "projections" / "attention.py",
+        "def build_review_preparation(": PYTHON_ROOT / "core" / "projections" / "review.py",
+    }
+    for token, projections in projection_files.items():
+        if token not in projections.read_text(encoding="utf-8"):
             violations.append(Violation(projections, f"product read projection missing {token!r}"))
 
     campaign_service = PYTHON_ROOT / "services" / "dependencies.py"
@@ -65,7 +67,7 @@ def check_product_workflow_contract() -> list[Violation]:
     if "dependencyCampaign" not in client_text or "target: options?.target" not in client_text:
         violations.append(Violation(client, "browser campaigns must use canonical campaign/fleet APIs"))
 
-    actions = UX_ROOT / "features" / "operations" / "components" / "FleetActions.tsx"
+    actions = UX_ROOT / "features" / "maintenance" / "components" / "GuidedMaintenance.tsx"
     action_text = actions.read_text(encoding="utf-8")
     if "reviewPreparation" not in action_text:
         violations.append(Violation(actions, "review preparation availability must come from the backend projection"))

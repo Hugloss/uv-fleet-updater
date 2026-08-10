@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from uv_fleet.core.capabilities import action_invalidates
-from uv_fleet.core.models.enums import OperationAction, ResultFreshness
+from uv_fleet.core.vocabulary import OperationAction, ResultFreshness
 
 
 def result_freshness(

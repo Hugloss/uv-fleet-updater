@@ -26,9 +26,7 @@ export function WorkflowCenter({ catalog, commands, actionsDisabled, onCreate, o
   const [interval, setInterval] = useState(1440);
   const [runOnStart, setRunOnStart] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">(
-    () => typeof Notification === "undefined" ? "unsupported" : Notification.permission,
-  );
+  const notificationPermission: NotificationPermission | "unsupported" = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
   const notifiedExecutions = useRef(new Map<string, string>());
   const notificationBaseline = useRef(false);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
@@ -56,10 +54,6 @@ export function WorkflowCenter({ catalog, commands, actionsDisabled, onCreate, o
     notificationBaseline.current = true;
   }, [catalog, notificationPermission, t]);
 
-  const enableNotifications = async () => {
-    if (typeof Notification === "undefined") return;
-    setNotificationPermission(await Notification.requestPermission());
-  };
   const save = () => {
     const chosen = recipes.filter((row) => selectedSet.has(row.spec.recipe));
     if (!name.trim() || chosen.length === 0) return;
@@ -67,7 +61,7 @@ export function WorkflowCenter({ catalog, commands, actionsDisabled, onCreate, o
   };
   return <section className="panel workflow-panel" aria-label={t("workflows.title")}>
     <div className="section-heading"><div><span className="eyebrow">{t("workflows.eyebrow")}</span><h2>{t("workflows.title")}</h2><p>{t("workflows.description")}</p></div></div>
-    <div className="workflow-builder"><input value={name} onChange={(event) => setName(event.target.value)} /><input type="number" min={1} max={10080} value={interval} onChange={(event) => setInterval(Number(event.target.value))} /><span>{t("workflows.minutes")}</span><label className="inline-check"><input type="checkbox" checked={runOnStart} onChange={(event) => setRunOnStart(event.target.checked)} />{t("workflows.runOnStart")}</label>{notificationPermission === "default" ? <button className="button button--secondary" type="button" onClick={enableNotifications}>{t("workflows.enableNotifications")}</button> : null}</div>
+    <div className="workflow-builder"><input value={name} onChange={(event) => setName(event.target.value)} /><input type="number" min={1} max={10080} value={interval} onChange={(event) => setInterval(Number(event.target.value))} /><span>{t("workflows.minutes")}</span><label className="inline-check"><input type="checkbox" checked={runOnStart} onChange={(event) => setRunOnStart(event.target.checked)} />{t("workflows.runOnStart")}</label></div>
     <div className="workflow-recipes">{recipes.map((row) => <label className="inline-check" key={row.spec.recipe}><input type="checkbox" checked={selectedSet.has(row.spec.recipe)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, row.spec.recipe] : current.filter((item) => item !== row.spec.recipe))} />{row.spec.label}</label>)}</div>
     <button className="button button--secondary" type="button" disabled={selected.length === 0} onClick={save}>{t("workflows.save")}</button>
     <div className="workflow-list">{(catalog?.workflows ?? []).map((item) => {

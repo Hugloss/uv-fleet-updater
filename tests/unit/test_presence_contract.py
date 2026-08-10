@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from uv_fleet.core.models.enums import GitBranchState
+from uv_fleet.core.vocabulary import GitBranchState
 from uv_fleet.core.models.operation import DependencyChange, GitResult, ReadinessChecks
 
 ROOT = Path(__file__).resolve().parents[2]

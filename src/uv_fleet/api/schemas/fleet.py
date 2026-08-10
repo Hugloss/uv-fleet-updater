@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, model_validator
 
-from uv_fleet.core.models.enums import OperationAction
+from uv_fleet.core.vocabulary import OperationAction
 from uv_fleet.core.capabilities import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from uv_fleet.core.models.enums import CommandSafety, UvRecipeId
+from uv_fleet.core.vocabulary import CommandSafety, UvRecipeId
 
 
 class UvRecipeSpec(BaseModel):

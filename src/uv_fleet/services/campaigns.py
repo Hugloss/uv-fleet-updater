@@ -4,7 +4,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetScope, OperationAction, PythonCampaignMode
+from uv_fleet.core.vocabulary import FleetScope, OperationAction, PythonCampaignMode
 from uv_fleet.core.models.group_campaign import DependencyGroupCampaignPreview, DependencyGroupRepository
 from uv_fleet.core.models.python_campaign import PythonCampaignPreview, PythonCampaignRepository
 from uv_fleet.core.models.target import DependencyGroupTarget, PythonTarget

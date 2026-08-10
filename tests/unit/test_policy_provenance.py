@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from tests.helpers import make_operation_report
 from uv_fleet.core.identity import stable_id
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     IndexPolicy,
     OperationAction,
     PolicySource,

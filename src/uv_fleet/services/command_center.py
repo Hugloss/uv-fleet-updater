@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uv_fleet.core.models.command_center import FleetCommandCenter, RecipeFleetStatus
 from uv_fleet.core.capabilities import recipe_capability_policies
-from uv_fleet.core.models.enums import FleetScope, OperationAction, ResultFreshness
+from uv_fleet.core.vocabulary import FleetScope, OperationAction, ResultFreshness
 from uv_fleet.core.models.target import UvRecipeTarget
 from uv_fleet.core.recipes import recipe_spec
 from uv_fleet.core.models.run import fleet_run_outcome

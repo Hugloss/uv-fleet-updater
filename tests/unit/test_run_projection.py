@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import make_operation_report
-from uv_fleet.core.models.enums import FleetRunEventType, FleetRunStatus, OperationAction
+from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, OperationAction
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.run import FleetRunDetail, FleetRunEvent
 from uv_fleet.core.run_projection import project_fleet_run

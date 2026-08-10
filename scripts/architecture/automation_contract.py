@@ -86,8 +86,12 @@ def check_automation_campaign_contract() -> list[Violation]:
 
     workflow_ui = UX_ROOT / "features" / "workflows" / "components" / "WorkflowCenter.tsx"
     workflow_ui_text = workflow_ui.read_text(encoding="utf-8")
-    for token in ("CommandSafety.READ_ONLY", "Notification.requestPermission", "WorkflowHealthChange.NEW_ISSUES", "WorkflowHealthChange.RESOLVED"):
+    for token in ("CommandSafety.READ_ONLY", "WorkflowHealthChange.NEW_ISSUES", "WorkflowHealthChange.RESOLVED"):
         if token not in workflow_ui_text:
             violations.append(Violation(workflow_ui, f"watch-mode UX contract missing {token!r}"))
+
+    settings_ui = UX_ROOT / "pages" / "SettingsPage.tsx"
+    if "Notification.requestPermission" not in settings_ui.read_text(encoding="utf-8"):
+        violations.append(Violation(settings_ui, "browser notification permission must be owned by Settings"))
 
     return violations

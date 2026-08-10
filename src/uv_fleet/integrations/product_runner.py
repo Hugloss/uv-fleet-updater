@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from uv_fleet.core.capabilities import CapabilityRunnerKind, capability_for
-from uv_fleet.core.models.enums import OperationAction
+from uv_fleet.core.vocabulary import OperationAction
 from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.target import DependencyTarget, MigrationTarget, OperationTarget, UvRecipeTarget
 from uv_fleet.integrations.campaigns import CampaignRunner

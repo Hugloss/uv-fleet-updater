@@ -9,7 +9,7 @@ from uv_fleet.core.capabilities import (
     recipe_capability,
 )
 from uv_fleet.core.models.capability import CapabilityTargetKind
-from uv_fleet.core.models.enums import OperationAction, UvRecipeId
+from uv_fleet.core.vocabulary import OperationAction, UvRecipeId
 from uv_fleet.core.models.target import DependencyTarget, MigrationTarget, UvRecipeTarget
 
 

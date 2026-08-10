@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from uv_fleet.core.models.enums import FleetScope, OperationAction, ResultFreshness, UvRecipeId
+from uv_fleet.core.vocabulary import FleetScope, OperationAction, ResultFreshness, UvRecipeId
 from uv_fleet.core.models.security import FleetSbomBundle, FleetSbomDocument, FleetSecurityFinding, FleetSecuritySummary
 from uv_fleet.core.models.target import UvRecipeTarget
 from uv_fleet.runtime.state import LocalState

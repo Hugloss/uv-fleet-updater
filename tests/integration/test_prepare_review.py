@@ -3,7 +3,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from uv_fleet.core.models.enums import OperationAction, Verdict
+from uv_fleet.core.vocabulary import OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.target import DependencyTarget
 from uv_fleet.integrations.engine import EngineRunner

@@ -6,7 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from uv_fleet.core.identity import stable_id
 from uv_fleet.core.models.attention import FleetAttention
-from uv_fleet.core.models.enums import FleetScope, OperationAction, ReadinessState, ResultFreshness
+from uv_fleet.core.vocabulary import FleetScope, OperationAction, ReadinessState, ResultFreshness
 from uv_fleet.core.models.explanation import RepositoryExplanation
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.provenance import FleetSnapshotProvenance

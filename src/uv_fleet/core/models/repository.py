@@ -4,7 +4,7 @@ from typing import Any
 from pydantic import AwareDatetime, BaseModel, model_validator
 
 from uv_fleet.core.identity import canonical_repository_path, repository_id
-from uv_fleet.core.models.enums import FleetScope
+from uv_fleet.core.vocabulary import FleetScope
 
 
 class RepositoryIdentity(BaseModel):

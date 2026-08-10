@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from uv_fleet.core.models.enums import ExecutionStatus, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance

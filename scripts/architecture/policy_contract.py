@@ -14,6 +14,7 @@ def check_policy_provenance_contract() -> list[Violation]:
     policy_path = PYTHON_ROOT / "core" / "models" / "policy.py"
     provenance_path = PYTHON_ROOT / "core" / "models" / "provenance.py"
     shell_path = PYTHON_ROOT / "engine" / "uv-fleet-updater.sh"
+    shell_root = PYTHON_ROOT / "engine" / "shell"
 
     if OperationReport.model_fields["policy"].annotation != PolicySnapshot | None:
         violations.append(Violation(operation_path, "OperationReport.policy must be the canonical PolicySnapshot"))
@@ -54,7 +55,9 @@ def check_policy_provenance_contract() -> list[Violation]:
         if token not in policy_text:
             violations.append(Violation(policy_path, f"policy provenance is missing canonical token {token}"))
 
-    shell = shell_path.read_text(encoding="utf-8")
+    shell = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(shell_root.glob("*.sh"))
+    )
     required_shell = (
         "policy_snapshot_json",
         '"policy_id":%s',

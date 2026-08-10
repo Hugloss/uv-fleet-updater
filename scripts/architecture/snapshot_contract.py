@@ -22,12 +22,12 @@ def check_snapshot_projection_contract() -> list[Violation]:
         violations.append(Violation(PYTHON_ROOT / "core" / "models" / "provenance.py", "snapshot provenance must retain state/journal revisions plus generic latest-run lineage"))
     if {"latest_init_fleet_run_id", "latest_update_fleet_run_id"} & provenance_fields:
         violations.append(Violation(PYTHON_ROOT / "core" / "models" / "provenance.py", "snapshot provenance must not restore action-specific latest-run fields"))
-    projection_path = PYTHON_ROOT / "core" / "projections.py"
+    projection_root = PYTHON_ROOT / "core" / "projections"
     fleet_model_path = PYTHON_ROOT / "core" / "models" / "fleet.py"
     repository_model_path = PYTHON_ROOT / "core" / "models" / "repository.py"
     fleet_service_path = PYTHON_ROOT / "services" / "fleet.py"
 
-    projection_text = projection_path.read_text(encoding="utf-8")
+    projection_text = "\n".join(path.read_text(encoding="utf-8") for path in projection_root.glob("*.py"))
     for token in (
         "def readiness_from_init(",
         "def build_operation_state(",
@@ -41,7 +41,7 @@ def check_snapshot_projection_contract() -> list[Violation]:
         "latest_fleet_runs",
     ):
         if token not in projection_text:
-            violations.append(Violation(projection_path, f"canonical read-model projection missing {token!r}"))
+            violations.append(Violation(projection_root, f"canonical read-model projection missing {token!r}"))
 
     model_text = fleet_model_path.read_text(encoding="utf-8")
     for token in (

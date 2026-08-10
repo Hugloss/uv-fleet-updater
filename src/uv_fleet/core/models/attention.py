@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
-from uv_fleet.core.models.enums import RiskLevel
+from uv_fleet.core.vocabulary import RiskLevel
 from uv_fleet.core.models.explanation import AutoFixAction, OperationPhase, ReasonCode
 from uv_fleet.core.models.repository import RepositoryIdentity
 

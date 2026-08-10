@@ -318,7 +318,7 @@ CHANGED="$TEST_ROOT/changed"; make_fake_repo "$CHANGED"; (
   report="$(PATH="$FAKE_UV:$PATH" "$RUNNER" report)"; assert_file "$report"
   python3 - "$report" <<'PY'
 import json,sys
-p=json.load(open(sys.argv[1])); assert p['repository_verdict']=='UPDATED'; assert p['tools']['uv_fleet_updater']=='31.0.0'; assert p['dependencies']['uv_lock']=='CHANGED'; assert p['dependencies']['packages_changed']==1; assert p['dependencies']['direct_changed']==1; assert p['dependencies']['lock_drift']=='NONE'; assert p['git']['worktree_invariant']=='PASSED'; assert p['policy']['policy_id']==p['provenance']['policy_id']; assert p['policy']['values']['min_uv_version']=='0.12.3'; assert p['policy']['sources']['workspace_scope']=='DERIVED'
+p=json.load(open(sys.argv[1])); assert p['repository_verdict']=='UPDATED'; assert p['tools']['uv_fleet_updater']=='41.0.0'; assert p['dependencies']['uv_lock']=='CHANGED'; assert p['dependencies']['packages_changed']==1; assert p['dependencies']['direct_changed']==1; assert p['dependencies']['lock_drift']=='NONE'; assert p['git']['worktree_invariant']=='PASSED'; assert p['policy']['policy_id']==p['provenance']['policy_id']; assert p['policy']['values']['min_uv_version']=='0.12.3'; assert p['policy']['sources']['workspace_scope']=='DERIVED'
 PY
 )
 pass "standardized pylock diff and JSON report"

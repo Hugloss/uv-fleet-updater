@@ -33,7 +33,11 @@
     "notChecked": "Not checked",
     "notCheckedHint": "Included repositories that have not run Initialize in this session",
     "stale": "Readiness stale",
-    "staleHint": "Repositories changed since their latest Initialize check"
+    "staleHint": "Repositories changed since their latest Initialize check",
+    "selected": "Selected",
+    "selectedHint": "Repositories included in your next action",
+    "readySimpleHint": "Passed the latest repository check",
+    "attentionSimpleHint": "Repositories that need a decision or fix"
   },
   "locations": {
     "eyebrow": "Repository locations",
@@ -98,6 +102,21 @@
     "branch": {
       "DETACHED": "Detached HEAD",
       "UNAVAILABLE": "Unavailable"
+    },
+    "search": "Search repositories…",
+    "filters": {
+      "all": "All",
+      "attention": "Needs attention",
+      "ready": "Ready"
+    },
+    "selection": {
+      "selected": "{{count}} selected",
+      "all": "Select all",
+      "ready": "Ready only",
+      "attention": "Issues only",
+      "clear": "Clear",
+      "column": "Select",
+      "repository": "Select {{name}}"
     }
   },
   "systemHealth": {
@@ -408,7 +427,9 @@
     "migrationResult": "Migration result",
     "migrationSource": "Source format",
     "commit": "Commit",
-    "changedFiles": "Changed files"
+    "changedFiles": "Changed files",
+    "pageTitle": "Run history",
+    "pageDescription": "Open past runs when you need to inspect what happened. The Fleet page always shows the current workflow."
   },
   "attention": {
     "eyebrow": "Attention",
@@ -419,7 +440,11 @@
     "clearTitle": "Fleet is clear",
     "clearMessage": "No included repository currently needs attention or rechecking.",
     "repositoryCount": "{{count}} repositories",
-    "recheck": "Recheck affected"
+    "recheck": "Recheck affected",
+    "whatHappened": "What happened",
+    "whatItMeans": "What this means",
+    "whatToDo": "What to do",
+    "help": "How do I fix this?"
   },
   "campaign": {
     "eyebrow": "Campaign",
@@ -526,5 +551,236 @@
     "notificationTitle": "UV Fleet health changed",
     "notificationBody": "{{name}}: {{change}}",
     "runOnStart": "Run when app starts"
+  },
+  "shell": {
+    "localApp": "Local app",
+    "navigation": "Main navigation",
+    "pages": {
+      "fleet": "Fleet",
+      "history": "History",
+      "tools": "Tools",
+      "settings": "Settings",
+      "help": "Help"
+    }
+  },
+  "fleetHome": {
+    "eyebrow": "Fleet maintenance",
+    "title": "Keep your repositories healthy",
+    "subtitle": "Select repositories, check them, preview updates, and apply only safe changes.",
+    "repositoryHint": "Select the repositories you want to work on. Technical columns stay hidden in Standard mode."
+  },
+  "onboarding": {
+    "eyebrow": "First run",
+    "title": "Get started with UV Fleet",
+    "description": "Choose the folder that contains your Git repositories. UV Fleet stays local and will guide you from checks to safe updates.",
+    "help": "Read the getting-started guide",
+    "steps": {
+      "folder": {
+        "title": "Choose repository folder",
+        "message": "Point UV Fleet at a parent folder containing your repositories."
+      },
+      "check": {
+        "title": "Check repositories",
+        "message": "UV Fleet checks Git, uv, and update readiness before changing anything."
+      },
+      "apply": {
+        "title": "Preview and update",
+        "message": "Preview dependency changes first, then update only when the fleet is ready."
+      }
+    }
+  },
+  "maintenance": {
+    "eyebrow": "Guided maintenance",
+    "title": "Your next step",
+    "description": "Working with {{count}} selected repositories.",
+    "nextAction": "Recommended next action",
+    "steps": {
+      "check": {
+        "title": "Check fleet",
+        "description": "Confirm Git and uv readiness."
+      },
+      "preview": {
+        "title": "Preview updates",
+        "description": "See what dependency resolution would change."
+      },
+      "review": {
+        "title": "Prepare review",
+        "description": "Create local review commits for verified updates."
+      },
+      "apply": {
+        "title": "Update repositories",
+        "description": "Apply the planned dependency changes safely."
+      }
+    },
+    "stage": {
+      "add-repositories": {
+        "title": "Add your repositories",
+        "message": "Choose a parent folder before running maintenance."
+      },
+      "running": {
+        "title": "A run is in progress",
+        "message": "Follow the live results below. You can cancel the run safely."
+      },
+      "resolve": {
+        "title": "Fix {{issues}} issues first",
+        "message": "Resolve the repositories that need attention, then recheck only those repositories."
+      },
+      "check": {
+        "title": "Check the selected repositories",
+        "message": "Run the fast readiness check before previewing or updating dependencies."
+      },
+      "preview": {
+        "title": "Preview dependency updates",
+        "message": "UV Fleet will calculate changes without applying them."
+      },
+      "review": {
+        "title": "Prepare verified changes for review",
+        "message": "Create local branches and commits for the selected verified updates. Nothing is pushed."
+      },
+      "apply": {
+        "title": "Apply the previewed updates",
+        "message": "The selected repositories are ready and have a current preview."
+      }
+    },
+    "actions": {
+      "addRepositories": "Choose repository folder",
+      "viewIssues": "View {{count}} issues",
+      "check": "Check {{count}} repositories",
+      "preview": "Preview updates for {{count}}",
+      "update": "Update {{count}} repositories",
+      "review": "Prepare {{count}} for review"
+    }
+  },
+  "currentRun": {
+    "eyebrow": "Run output",
+    "title": "Current run",
+    "latestTitle": "Latest run result",
+    "progress": "Run progress",
+    "waiting": "Waiting",
+    "inspect": "Inspect results"
+  },
+  "tools": {
+    "eyebrow": "Tools",
+    "title": "Specialized tools",
+    "description": "Open one tool when you need it. The normal maintenance workflow stays on the Fleet page.",
+    "open": "Open tool",
+    "back": "All tools",
+    "advancedTitle": "More advanced tools",
+    "advancedMessage": "Python campaigns, dependency groups, raw UV commands, and migration tools are hidden in Standard mode.",
+    "enableAdvanced": "Open Settings to enable Advanced mode",
+    "items": {
+      "dependency": {
+        "title": "Target one dependency",
+        "description": "Preview and update one package across the repositories that use it."
+      },
+      "security": {
+        "title": "Security",
+        "description": "Audit the fleet, inspect vulnerabilities, and plan targeted remediation."
+      },
+      "workflows": {
+        "title": "Automation",
+        "description": "Create saved read-only health workflows and watch mode."
+      },
+      "python": {
+        "title": "Python version campaign",
+        "description": "Move development pins or minimum supported Python across the fleet."
+      },
+      "groups": {
+        "title": "Dependency group campaign",
+        "description": "Plan and update a PEP 735 dependency group across affected repositories."
+      },
+      "commands": {
+        "title": "UV Command Center",
+        "description": "Run registered UV capabilities or safe uv run tasks across selected repositories."
+      },
+      "migration": {
+        "title": "Adopt UV",
+        "description": "Preview and migrate eligible non-UV Python repositories."
+      }
+    }
+  },
+  "settings": {
+    "eyebrow": "Settings",
+    "title": "Settings",
+    "description": "Keep the everyday experience simple and reveal technical controls only when you need them.",
+    "general": {
+      "title": "General",
+      "description": "Presentation and local browser preferences."
+    },
+    "language": {
+      "title": "Language",
+      "description": "Choose the language used by this browser."
+    },
+    "experience": {
+      "title": "Experience level",
+      "description": "Standard keeps the main workflow focused. Advanced reveals technical columns and specialist tools.",
+      "standard": "Standard",
+      "advanced": "Advanced"
+    },
+    "notifications": {
+      "title": "Browser notifications",
+      "description": "Allow saved health workflows to notify you when issues appear or are resolved.",
+      "enable": "Enable notifications",
+      "status": {
+        "default": "Not enabled",
+        "granted": "Enabled",
+        "denied": "Blocked by browser",
+        "unsupported": "Not supported"
+      }
+    },
+    "advanced": {
+      "eyebrow": "Advanced",
+      "title": "Technical settings and diagnostics",
+      "description": "System health, privacy contract, snapshot provenance, and persistence details.",
+      "databaseTitle": "Local SQLite state",
+      "databaseMessage": "Repository locations, exclusions, immutable run history, and workflows are stored locally by the backend. Snapshot and journal revisions are diagnostic details, not steps in the normal workflow."
+    }
+  },
+  "help": {
+    "eyebrow": "Help",
+    "title": "Using UV Fleet",
+    "description": "Task-oriented help for the normal repository maintenance workflow.",
+    "backToFleet": "Back to Fleet",
+    "steps": {
+      "add": "Add the parent folder that contains your repositories.",
+      "select": "Select the repositories you want to maintain.",
+      "check": "Run Check fleet before changing anything.",
+      "fix": "Resolve repositories that need attention and recheck them.",
+      "preview": "Preview dependency updates.",
+      "update": "Apply updates only after a successful preview.",
+      "review": "Inspect results and prepare local review commits when you are ready."
+    },
+    "issueRule": "Fix the cause, then recheck.",
+    "issueRuleMessage": "UV Fleet will not reset, stash, or hide repository problems just to make the fleet appear healthy.",
+    "sections": {
+      "gettingStarted": {
+        "title": "Getting started",
+        "body": "For normal use you only need the Fleet page. Add repository folders in Settings or during first-run onboarding, select repositories, and follow the recommended next action."
+      },
+      "firstUpdate": {
+        "title": "Your first update",
+        "body": "Check fleet first. When the selected repositories are ready, Preview updates. Apply Update only after the preview is current and healthy."
+      },
+      "issues": {
+        "title": "Fixing a repository that needs attention",
+        "body": "Read What happened, What this means, and What to do. Fix the repository outside UV Fleet when needed, then use Recheck affected or select the repository and Check fleet again."
+      },
+      "results": {
+        "title": "Understanding results",
+        "body": "The current run shows progress and repository outcomes. History keeps exact durable reports. Technical reason codes, policy IDs, and diagnostics are available when you expand technical details."
+      },
+      "review": {
+        "title": "Preparing review changes",
+        "body": "Verified updates can be prepared as local branches and commits. UV Fleet never pushes those commits or opens a remote pull request for you."
+      },
+      "advanced": {
+        "title": "Advanced tools",
+        "body": "Enable Advanced mode in Settings only when you need Python campaigns, dependency-group campaigns, the full UV Command Center, migration tools, provenance, or deeper repository columns."
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "body": "If the app cannot run a check, open Settings → Advanced to inspect tool health. Keep repository problems visible; do not use destructive Git commands just to clear an error."
+      }
+    }
   }
 }

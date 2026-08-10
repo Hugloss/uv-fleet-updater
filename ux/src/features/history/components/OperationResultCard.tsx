@@ -36,10 +36,10 @@ export function OperationResultCard({ report }: OperationResultCardProps) {
         />
       </div>
 
-      <div className="operation-result-explanation">
-        <p><strong>{t("history.reason")}</strong> {explanation.reason}</p>
-        <p><strong>{t("history.impact")}</strong> {explanation.impact}</p>
-        <p><strong>{t("history.nextAction")}</strong> {explanation.nextAction}</p>
+      <div className="operation-result-explanation issue-guidance">
+        <div><span>{t("attention.whatHappened")}</span><p>{explanation.what}</p></div>
+        <div><span>{t("attention.whatItMeans")}</span><p>{explanation.impact}</p></div>
+        <div><span>{t("attention.whatToDo")}</span><p>{explanation.nextAction}</p></div>
       </div>
 
       {report.diagnostic ? (

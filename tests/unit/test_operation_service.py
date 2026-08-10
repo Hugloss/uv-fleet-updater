@@ -1,11 +1,12 @@
 from pathlib import Path
 
-from uv_fleet.core.models.enums import ExecutionStatus, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.services.operations import OperationService
@@ -36,7 +37,7 @@ def test_operation_service_commits_direct_operation_to_session_journal(tmp_path:
     database = LocalDatabase(tmp_path / "state.db")
     journal = Journal(database)
     repository = tmp_path / "repo"
-    result = OperationService(FakeRunner(), journal, ExecutionLeaseManager(database)).run(
+    result = OperationService(FakeRunner(), journal, ExecutionCoordinator(ExecutionLeaseManager(database))).run(
         repository,
         OperationAction.PLAN,
     )
@@ -54,19 +55,20 @@ def test_operation_service_atomically_commits_fleet_result(tmp_path: Path) -> No
     leases = ExecutionLeaseManager(database)
     repository = tmp_path / "repo"
     identity = RepositoryIdentity(name=repository.name, path=repository)
-    lease = leases.acquire_fleet("fleet-123")
+    execution = ExecutionCoordinator(leases)
+    ticket = execution.reserve_fleet("fleet-123")
     journal.create_run("fleet-123", OperationAction.PLAN)
     journal.capture_targets("fleet-123", [identity])
     journal.start_run("fleet-123")
     journal.start_repository("fleet-123", identity.repository_id)
 
-    result = OperationService(FakeRunner(), journal, leases).run(
-        repository,
-        OperationAction.PLAN,
-        fleet_run_id="fleet-123",
-        fleet_lease=lease,
-    )
-    leases.release(lease)
+    with execution.activate(ticket) as session:
+        result = OperationService(FakeRunner(), journal, execution).run(
+            repository,
+            OperationAction.PLAN,
+            fleet_run_id="fleet-123",
+            fleet_execution=session,
+        )
 
     detail = journal.read_view().run_detail("fleet-123")
     assert detail is not None

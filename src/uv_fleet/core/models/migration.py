@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from uv_fleet.core.models.enums import MigrationReadiness, MigrationSource
+from uv_fleet.core.vocabulary import MigrationReadiness, MigrationSource
 from uv_fleet.core.models.repository import RepositoryIdentity
 
 

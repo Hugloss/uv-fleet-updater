@@ -12,11 +12,13 @@ from pathlib import Path
 from architecture.common import PYTHON_ROOT, ROOT, UX_ROOT, Violation
 from architecture.automation_contract import check_automation_campaign_contract
 from architecture.capability_contract import check_capability_registry_contract
+from architecture.contributor_contract import check_contributor_contract
 from architecture.execution_contract import check_execution_contract
 from architecture.explanation_contract import check_explanation_ssot_contract
 from architecture.lineage_contract import check_run_lineage_contract
 from architecture.history_contract import check_history_contract
 from architecture.journal_contract import check_journal_contract
+from architecture.junior_ux_contract import check_junior_ux_contract
 from architecture.persistence_contract import check_sqlite_persistence_contract
 from architecture.policy_contract import check_policy_provenance_contract
 from architecture.provenance_contract import check_provenance_contract
@@ -50,6 +52,9 @@ def check_file_sizes() -> list[Violation]:
     for path in (ROOT / "tests").rglob("*.py"):
         if physical_lines(path) > PYTHON_TEST_MAX:
             violations.append(Violation(path, f"Python test exceeds {PYTHON_TEST_MAX} lines"))
+    for path in (PYTHON_ROOT / "engine" / "shell").glob("*.sh"):
+        if physical_lines(path) > SHELL_SOURCE_MAX:
+            violations.append(Violation(path, f"Engine shell module exceeds {SHELL_SOURCE_MAX} lines"))
     for path in ROOT.glob("*.sh"):
         if physical_lines(path) > SHELL_SOURCE_MAX:
             violations.append(Violation(path, f"Shell source exceeds {SHELL_SOURCE_MAX} lines"))
@@ -256,7 +261,7 @@ def check_ssot_contract() -> list[Violation]:
     if "export interface " in api_text:
         violations.append(Violation(api_models, "frontend API contracts must not be handwritten interfaces"))
 
-    fleet_summary = UX_ROOT / "features" / "overview" / "components" / "FleetSummary.tsx"
+    fleet_summary = UX_ROOT / "features" / "overview" / "components" / "FleetHealthSummary.tsx"
     summary_text = fleet_summary.read_text(encoding="utf-8")
     if ".filter(" in summary_text or ".reduce(" in summary_text:
         violations.append(
@@ -270,7 +275,7 @@ def check_ssot_contract() -> list[Violation]:
 
     fleet_service = PYTHON_ROOT / "services" / "fleet.py"
     fleet_text = fleet_service.read_text(encoding="utf-8")
-    projection = PYTHON_ROOT / "core" / "projections.py"
+    projection = PYTHON_ROOT / "core" / "projections" / "fleet.py"
     snapshot_text = projection.read_text(encoding="utf-8")
     if "_latest_run(latest_fleet_runs, OperationAction.UPDATE)" not in snapshot_text:
         violations.append(Violation(projection, "update summary must derive from retained generic latest-run operations"))
@@ -338,7 +343,7 @@ def check_api_contract_ssot() -> list[Violation]:
 
 
 def check_frontend_state_vocabulary() -> list[Violation]:
-    from uv_fleet.core.models.enums import (
+    from uv_fleet.core.vocabulary import (
         ExecutionStatus,
         FleetRunEventType,
         FleetRunOutcome,
@@ -406,7 +411,9 @@ def _check_engine_policy_defaults(
 ) -> list[Violation]:
     violations: list[Violation] = []
     mani_text = mani_path.read_text(encoding="utf-8")
-    shell_text = shell_path.read_text(encoding="utf-8")
+    shell_text = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted((shell_path.parent / "shell").glob("*.sh"))
+    )
     for key, expected in defaults.items():
         if _config_value(mani_text, key) != expected:
             violations.append(Violation(mani_path, f"{key} must match core policy {expected!r}"))
@@ -429,7 +436,9 @@ def _check_compatibility_policy_copies(
 ) -> list[Violation]:
     violations: list[Violation] = []
     mani_text = mani_path.read_text(encoding="utf-8")
-    shell_text = shell_path.read_text(encoding="utf-8")
+    shell_text = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted((shell_path.parent / "shell").glob("*.sh"))
+    )
     schema_versions = {int(v) for v in re.findall(r'"schema_version":\s*([0-9]+)', shell_text)}
     if schema_versions != {schema_version}:
         violations.append(Violation(shell_path, f"all report schemas must be {schema_version}"))
@@ -447,7 +456,7 @@ def _check_compatibility_policy_copies(
 
 
 def check_state_vocabulary_artifact() -> list[Violation]:
-    path = PYTHON_ROOT / "engine" / "state-vocabulary.json"
+    path = PYTHON_ROOT / "engine" / "generated" / "state-vocabulary.json"
     try:
         from export_state_vocabulary import render
 
@@ -524,8 +533,10 @@ def main() -> int:
         check_run_lineage_contract,
         check_journal_contract,
         check_history_contract,
+        check_junior_ux_contract,
         check_product_workflow_contract,
         check_capability_registry_contract,
+        check_contributor_contract,
         check_automation_campaign_contract,
         check_sqlite_persistence_contract,
         check_execution_contract,

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from uv_fleet.core.models.enums import MigrationMode, PythonCampaignMode, UvRecipeId
+from uv_fleet.core.vocabulary import MigrationMode, PythonCampaignMode, UvRecipeId
 
 _PACKAGE_NORMALIZE = re.compile(r"[-_.]+")
 _PACKAGE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")

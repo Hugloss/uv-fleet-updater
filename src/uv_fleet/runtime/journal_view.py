@@ -6,7 +6,7 @@ from pathlib import Path
 
 from uv_fleet.core.capabilities import fleet_supported_actions
 from uv_fleet.core.identity import repository_id
-from uv_fleet.core.models.enums import FleetRunEventType, OperationAction, ResultFreshness
+from uv_fleet.core.vocabulary import FleetRunEventType, OperationAction, ResultFreshness
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.models.run import (

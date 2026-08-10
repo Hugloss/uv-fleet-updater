@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from uv_fleet.core.capabilities import CapabilityPrerequisite, CapabilityRunnerKind, CapabilityTargetSelector, capability_for
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     OperationAction,
     PythonCampaignMode,
@@ -22,6 +22,7 @@ from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyGroupTarget, OperationTarget, PythonTarget, UvRecipeTarget
 from uv_fleet.core.models.workflow import WorkflowCreate, WorkflowStep
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.runtime.workflows import WorkflowStore
@@ -142,11 +143,11 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
     leases = ExecutionLeaseManager(database)
     fleet = FleetService(
         repositories,
-        OperationService(_RecipeRunner(), state.journal, leases),
+        OperationService(_RecipeRunner(), state.journal, ExecutionCoordinator(leases)),
         state,
         MigrationService(state),
     )
-    manager = FleetRunManager(fleet, state.journal, leases)
+    manager = FleetRunManager(fleet, state.journal, ExecutionCoordinator(leases))
     store = WorkflowStore(database)
     service = WorkflowService(store, manager)
     definition = service.create(

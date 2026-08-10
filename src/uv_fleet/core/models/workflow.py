@@ -3,7 +3,7 @@ from __future__ import annotations
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from uv_fleet.core.capabilities import capability_for
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     CommandSafety,
     OperationAction,
     WorkflowExecutionStatus,

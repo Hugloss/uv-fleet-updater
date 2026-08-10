@@ -4,7 +4,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetScope
+from uv_fleet.core.vocabulary import FleetScope
 from uv_fleet.core.models.repository import RepositoryCatalogEntry, RepositoryIdentity
 from uv_fleet.integrations.exclusions import canonical_path
 

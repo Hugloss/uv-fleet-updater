@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetScope
+from uv_fleet.core.vocabulary import FleetScope
 from uv_fleet.integrations.exclusions import StandaloneSQLiteExclusionStore
 from uv_fleet.services.discovery import DiscoveryService
 

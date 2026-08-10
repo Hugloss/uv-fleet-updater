@@ -1,6 +1,6 @@
 import re
 
-from uv_fleet.core.models.enums import SystemHealthStatus, ToolHealthReason, ToolStatus
+from uv_fleet.core.vocabulary import SystemHealthStatus, ToolHealthReason, ToolStatus
 from uv_fleet.core.models.tool_health import SystemHealth, ToolHealth
 from uv_fleet.core.policy import MIN_UV_VERSION
 from uv_fleet.integrations.commands import executable, run_command

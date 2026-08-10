@@ -8,7 +8,7 @@ from typing import Any
 
 from uv_fleet.core.identity import new_operation_id
 from uv_fleet.core.capabilities import CapabilityPolicy, recipe_capability
-from uv_fleet.core.models.enums import ExecutionStatus, FleetScope, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, FleetScope, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import OperationProvenance

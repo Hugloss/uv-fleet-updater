@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.core.models.enums import OperationAction, PolicySource, ResolutionStrategy
+from uv_fleet.core.vocabulary import OperationAction, PolicySource, ResolutionStrategy
 from uv_fleet.integrations.engine import EngineRunner
 
 

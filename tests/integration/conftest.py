@@ -18,7 +18,7 @@ def clear_dependency_caches() -> None:
     dependencies.discovery_service.cache_clear()
     dependencies.location_service.cache_clear()
     dependencies.filesystem_service.cache_clear()
-    dependencies.execution_leases.cache_clear()
+    dependencies.execution_coordinator.cache_clear()
     dependencies.journal.cache_clear()
     dependencies.local_state.cache_clear()
     dependencies.local_database.cache_clear()

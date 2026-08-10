@@ -1,5 +1,5 @@
 from uv_fleet.core.capabilities import capability_for
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     FleetRunStatus,
     FleetVerdict,
     OperationAction,

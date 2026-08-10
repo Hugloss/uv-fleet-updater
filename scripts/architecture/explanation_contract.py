@@ -9,7 +9,7 @@ def check_explanation_ssot_contract() -> list[Violation]:
 
     violations: list[Violation] = []
     explanation_path = PYTHON_ROOT / "core" / "models" / "explanation.py"
-    projection_path = PYTHON_ROOT / "core" / "projections.py"
+    projection_path = PYTHON_ROOT / "core" / "projections" / "explanation.py"
     run_model_path = PYTHON_ROOT / "core" / "models" / "run.py"
     vocabulary_exporter = ROOT / "scripts" / "export_state_vocabulary.py"
 

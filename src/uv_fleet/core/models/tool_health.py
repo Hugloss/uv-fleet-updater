@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from uv_fleet.core.models.enums import SystemHealthStatus, ToolHealthReason, ToolStatus
+from uv_fleet.core.vocabulary import SystemHealthStatus, ToolHealthReason, ToolStatus
 
 
 class ToolHealth(BaseModel):

@@ -5,12 +5,14 @@ import json
 from pathlib import Path
 
 from uv_fleet import __version__
-from uv_fleet.core.models.enums import OperationAction, SystemHealthStatus
-from uv_fleet.core.projections import explain_operation
+from uv_fleet.core.vocabulary import OperationAction, SystemHealthStatus
+from uv_fleet.core.capabilities import capability_for
+from uv_fleet.core.projections.explanation import explain_operation
 from uv_fleet.integrations.engine import EngineRunner
 from uv_fleet.integrations.exclusions import DEFAULT_REASON
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution import ExecutionBusyError, ExecutionLeaseManager
+from uv_fleet.runtime.coordinator import ExecutionBusyError, ExecutionCoordinator
+from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.operations import OperationService
@@ -53,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     include.add_argument("repository", type=Path)
 
     subparsers.add_parser("excluded", help="List persistently excluded repositories")
+
+    dev = subparsers.add_parser("dev", help="Contributor debugging helpers")
+    dev_subparsers = dev.add_subparsers(dest="dev_command")
+    explain_run = dev_subparsers.add_parser("explain-run", help="Trace one durable fleet run")
+    explain_run.add_argument("fleet_run_id")
     return parser
 
 
@@ -68,7 +75,7 @@ def _run_operation(args: argparse.Namespace) -> int:
     repository = args.repository.expanduser().resolve()
     database = LocalDatabase()
     journal = Journal(database)
-    service = OperationService(EngineRunner(), journal, ExecutionLeaseManager(database))
+    service = OperationService(EngineRunner(), journal, ExecutionCoordinator(ExecutionLeaseManager(database)))
     try:
         result = service.run(repository, OperationAction(args.action))
     except ExecutionBusyError as exc:
@@ -126,6 +133,37 @@ def _manage_exclusions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _explain_run(args: argparse.Namespace) -> int:
+    journal = Journal(LocalDatabase())
+    detail = journal.read_view().run_detail(args.fleet_run_id)
+    if detail is None:
+        print(f"Unknown fleet run: {args.fleet_run_id}")
+        return 2
+    capability = capability_for(detail.run.action, detail.run.target)
+    print(f"Run: {detail.run.fleet_run_id}")
+    print(f"Capability: {capability.capability_id}")
+    print(f"Action: {detail.run.action.value}")
+    print(f"Target: {detail.run.target.model_dump_json() if detail.run.target is not None else 'None'}")
+    print(f"Status: {detail.run.status.value}")
+    print(f"Progress: {detail.run.progress.completed}/{detail.run.progress.total}")
+    print("Lifecycle:")
+    batch = journal.run_events(detail.run.fleet_run_id, 0)
+    for event in batch.events:
+        suffix = f" repository={event.repository_id}" if event.repository_id else ""
+        if event.operation_id:
+            suffix += f" operation={event.operation_id}"
+        print(f"  {event.sequence:>3}  {event.event_type.value}{suffix}")
+    print("Operations:")
+    if not detail.operations:
+        print("  none committed")
+    for report in detail.operations:
+        print(
+            f"  {report.repository.name}: {report.repository_verdict.value} "
+            f"({report.reason_code.value}) operation={report.provenance.operation_id}"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "serve":
@@ -139,5 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         return _run_operation(args)
     if args.command in {"exclude", "include", "excluded"}:
         return _manage_exclusions(args)
+    if args.command == "dev" and args.dev_command == "explain-run":
+        return _explain_run(args)
     build_parser().print_help()
     return 0

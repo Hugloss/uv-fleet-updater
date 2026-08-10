@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, computed_field, model_validator
 
-from uv_fleet.core.models.enums import ReadinessState, ResultFreshness, Verdict
+from uv_fleet.core.vocabulary import ReadinessState, ResultFreshness, Verdict
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import DependencyGroupTarget
 

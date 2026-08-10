@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from uv_fleet.core.models.campaign import DependencyCampaignPreview, DependencyCampaignRepository
-from uv_fleet.core.models.enums import DependencyKind, FleetScope, OperationAction
+from uv_fleet.core.vocabulary import DependencyKind, FleetScope, OperationAction
 from uv_fleet.core.models.target import DependencyTarget
 from uv_fleet.core.projections import readiness_from_init
 from uv_fleet.runtime.state import LocalState

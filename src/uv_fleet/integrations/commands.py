@@ -18,6 +18,7 @@ class CommandResult:
     returncode: int
     stdout: str
     stderr: str
+    duration_ms: int = 0
 
 
 class CommandCancelledError(RuntimeError):
@@ -68,7 +69,8 @@ def run_command(
                 stdout, stderr = process.communicate(timeout=wait)
             except subprocess.TimeoutExpired:
                 continue
-            return CommandResult(process.returncode, stdout.strip(), stderr.strip())
+            duration_ms = int((time.monotonic() - started) * 1000)
+            return CommandResult(process.returncode, stdout.strip(), stderr.strip(), duration_ms)
     except BaseException:
         _terminate_process_group(process)
         raise

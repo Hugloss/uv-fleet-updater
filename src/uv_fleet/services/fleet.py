@@ -9,7 +9,7 @@ from uv_fleet.core.capabilities import (
     CapabilityTargetSelector,
     capability_for,
 )
-from uv_fleet.core.models.enums import FleetScope, OperationAction, PythonCampaignMode, ResultFreshness
+from uv_fleet.core.vocabulary import FleetScope, OperationAction, PythonCampaignMode, ResultFreshness
 from uv_fleet.core.models.fleet import FleetRepository, FleetSnapshot, OperationState
 from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.repository import RepositoryCatalogEntry, RepositoryIdentity
@@ -21,7 +21,7 @@ from uv_fleet.core.projections import (
     build_review_preparation,
     readiness_from_init,
 )
-from uv_fleet.runtime.execution import ExecutionLease
+from uv_fleet.runtime.coordinator import ExecutionSession
 from uv_fleet.runtime.journal_view import JournalReadView
 from uv_fleet.runtime.state import LocalState, LocalStateReadView
 from uv_fleet.services.campaigns import dependency_group_packages, is_simple_requires_python, python_configuration
@@ -86,7 +86,7 @@ class FleetService:
         targets: list[RepositoryCatalogEntry],
         target: OperationTarget | None,
         on_start: StartCallback,
-        fleet_lease: ExecutionLease,
+        fleet_execution: ExecutionSession,
         cancel_requested: CancelCallback,
     ) -> list[OperationExecution]:
         capability = capability_for(action, target)
@@ -97,7 +97,7 @@ class FleetService:
             fleet_run_id,
             target,
             on_start,
-            fleet_lease,
+            fleet_execution,
             cancel_requested,
             parallel_safe=capability.descriptor.parallel_safe,
         )

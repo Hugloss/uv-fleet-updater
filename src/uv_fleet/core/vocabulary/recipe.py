@@ -1,0 +1,19 @@
+from enum import StrEnum
+
+
+class UvRecipeId(StrEnum):
+    LOCK_CHECK = "LOCK_CHECK"
+    OUTDATED = "OUTDATED"
+    FORMAT_CHECK = "FORMAT_CHECK"
+    TYPE_CHECK = "TYPE_CHECK"
+    AUDIT = "AUDIT"
+    SYNC_LOCKED = "SYNC_LOCKED"
+    BUILD = "BUILD"
+    SBOM = "SBOM"
+    RUN_TASK = "RUN_TASK"
+
+
+class CommandSafety(StrEnum):
+    READ_ONLY = "READ_ONLY"
+    ENVIRONMENT_MUTATION = "ENVIRONMENT_MUTATION"
+    WORKTREE_MUTATION = "WORKTREE_MUTATION"

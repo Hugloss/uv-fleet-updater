@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from uv_fleet.core.models.capability import CapabilityDescriptor, CapabilityTargetKind
-from uv_fleet.core.models.enums import CommandSafety, OperationAction, UvRecipeId, Verdict
+from uv_fleet.core.vocabulary import CommandSafety, OperationAction, UvRecipeId, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.target import (
     DependencyGroupTarget,

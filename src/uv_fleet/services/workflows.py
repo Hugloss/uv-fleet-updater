@@ -3,7 +3,7 @@ from __future__ import annotations
 import threading
 from datetime import timedelta
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     FleetRunOutcome,
     OperationAction,
     UvRecipeId,

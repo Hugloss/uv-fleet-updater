@@ -67,7 +67,7 @@ SQLite BEGIN read transaction
 | Current result/freshness | `JournalReadView` projection | database column/cache |
 | Fleet run state/progress/outcome | canonical event replay + accepted reports | independently mutated counters |
 | Paged run history | `JournalReadView` over immutable queued revisions | second history table, frontend cache as truth |
-| Snapshot/readiness/guidance/summary | `core.projections` from one pinned state view | React/service-local semantic tables |
+| Snapshot/readiness/guidance/summary | `core/projections/` from one pinned state view | React/service-local semantic tables |
 | Active execution admission | SQLite `execution_lease` with token + heartbeat | pre-check-then-run race, process-local lock |
 | Cancellation lifecycle | `RUN_CANCEL_REQUESTED` / `RUN_CANCELLED` events | UI boolean, lease row |
 | Saved workflow definition/execution | SQLite workflow tables via `WorkflowStore` | React, shell task file |
@@ -84,7 +84,7 @@ Configured locations, exclusions, and immutable history survive restart. The exe
 ```text
 FleetRunManager
     │
-    ├── acquire SQLite FLEET execution lease
+    ├── ExecutionCoordinator reserves/activates FLEET execution
     ├── validate targets/gating
     ├── RUN_QUEUED(action)
     ├── TARGETS_CAPTURED(identities)

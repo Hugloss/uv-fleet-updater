@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
-from uv_fleet.core.models.enums import WorkflowExecutionStatus
+from uv_fleet.core.vocabulary import WorkflowExecutionStatus
 from uv_fleet.core.models.workflow import WorkflowCreate, WorkflowDefinition, WorkflowExecution, WorkflowStep
 from uv_fleet.core.time import utc_now
 from uv_fleet.runtime.database import LocalDatabase

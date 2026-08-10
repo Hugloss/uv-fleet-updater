@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     CommandSafety,
     ExecutionStatus,
     FleetScope,
@@ -18,6 +18,7 @@ from uv_fleet.core.models.recipe import SecurityFinding, UvRecipeResult
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget, UvRecipeTarget
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.command_center import CommandCenterService
@@ -121,11 +122,11 @@ def test_command_center_and_security_are_target_aware_journal_projections(tmp_pa
     leases = ExecutionLeaseManager(database)
     fleet = FleetService(
         repositories,
-        OperationService(ControlPlaneRunner(), state.journal, leases),
+        OperationService(ControlPlaneRunner(), state.journal, ExecutionCoordinator(leases)),
         state,
         MigrationService(state),
     )
-    manager = FleetRunManager(fleet, state.journal, leases)
+    manager = FleetRunManager(fleet, state.journal, ExecutionCoordinator(leases))
 
     _finish(manager, UvRecipeTarget(recipe=UvRecipeId.LOCK_CHECK))
     _finish(manager, UvRecipeTarget(recipe=UvRecipeId.AUDIT))

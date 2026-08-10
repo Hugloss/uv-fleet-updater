@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetScope, ReadinessState, RiskLevel, Verdict
+from uv_fleet.core.vocabulary import FleetScope, ReadinessState, RiskLevel, Verdict
 from uv_fleet.core.models.explanation import AutoFixAction, OperationPhase, ReasonCode, reason_semantics
 from uv_fleet.core.models.operation import (
     DependencyResult,

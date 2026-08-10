@@ -8,13 +8,14 @@ from fastapi.testclient import TestClient
 
 from uv_fleet.api import dependencies
 from uv_fleet.api.app import create_app
-from uv_fleet.core.models.enums import ExecutionStatus, OperationAction, Verdict
+from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.ports.operation_runner import OperationCancelledError
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.discovery import DiscoveryService
@@ -75,8 +76,8 @@ def test_async_run_api_returns_run_detail_from_session_journal(tmp_path: Path) -
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(ApiReadyRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(ApiReadyRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
     app = create_app()
     app.dependency_overrides[dependencies.fleet_service] = lambda: fleet
     app.dependency_overrides[dependencies.run_manager] = lambda: manager
@@ -128,8 +129,8 @@ def test_cancel_api_moves_run_to_cancelled_terminal_state(tmp_path: Path) -> Non
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(ApiCancellableRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(ApiCancellableRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
     app = create_app()
     app.dependency_overrides[dependencies.fleet_service] = lambda: fleet
     app.dependency_overrides[dependencies.run_manager] = lambda: manager
@@ -176,8 +177,8 @@ def test_run_history_api_lists_compact_durable_runs_and_supports_paging(tmp_path
     journal = state.journal
     leases = ExecutionLeaseManager(database)
     repositories = RepositoryService(state, DiscoveryService())
-    fleet = FleetService(repositories, OperationService(ApiReadyRunner(), journal, leases), state, MigrationService(state))
-    manager = FleetRunManager(fleet, journal, leases)
+    fleet = FleetService(repositories, OperationService(ApiReadyRunner(), journal, ExecutionCoordinator(leases)), state, MigrationService(state))
+    manager = FleetRunManager(fleet, journal, ExecutionCoordinator(leases))
     app = create_app()
     app.dependency_overrides[dependencies.fleet_service] = lambda: fleet
     app.dependency_overrides[dependencies.run_manager] = lambda: manager

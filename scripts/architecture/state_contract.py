@@ -8,7 +8,7 @@ from architecture.common import PYTHON_ROOT, Violation
 
 
 def typed_state_expectations() -> tuple[tuple[type[object], str, object], ...]:
-    from uv_fleet.core.models.enums import (
+    from uv_fleet.core.vocabulary import (
         AuditState,
         CheckState,
         DependencyChangeKind,
@@ -68,19 +68,19 @@ def typed_state_expectations() -> tuple[tuple[type[object], str, object], ...]:
 
 
 def check_local_state_semantics() -> list[Violation]:
-    enums_path = PYTHON_ROOT / "core" / "models" / "enums.py"
+    vocabulary_root = PYTHON_ROOT / "core" / "vocabulary"
     capabilities_path = PYTHON_ROOT / "core" / "capabilities.py"
     semantic_enums = ("Verdict", "ReadinessState", "FleetVerdict", "FleetRunStatus", "OperationAction")
     violations: list[Violation] = []
     for path in PYTHON_ROOT.rglob("*.py"):
-        if path == enums_path or "engine" in path.parts:
+        if vocabulary_root in path.parents or "engine" in path.parts:
             continue
         text = path.read_text(encoding="utf-8")
         for enum_name in semantic_enums:
             if enum_name == "OperationAction" and path == capabilities_path:
                 continue
             if re.search(rf"\{{\s*{enum_name}\.", text):
-                owner = "core/capabilities.py" if enum_name == "OperationAction" else "core/models/enums.py properties"
+                owner = "core/capabilities.py" if enum_name == "OperationAction" else "core/vocabulary domain properties"
                 violations.append(Violation(path, f"{enum_name} semantic sets belong in {owner}"))
     return violations
 

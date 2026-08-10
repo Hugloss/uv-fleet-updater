@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from uv_fleet.core.models.enums import (
+from uv_fleet.core.vocabulary import (
     AuditState,
     CheckState,
     DeferredCheck,

@@ -3,6 +3,7 @@ from functools import lru_cache
 from uv_fleet.integrations.product_runner import ProductOperationRunner
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.journal import Journal
+from uv_fleet.runtime.coordinator import ExecutionCoordinator
 from uv_fleet.runtime.execution import ExecutionLeaseManager
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.dependencies import DependencyCampaignService
@@ -40,8 +41,8 @@ def journal() -> Journal:
 
 
 @lru_cache
-def execution_leases() -> ExecutionLeaseManager:
-    return ExecutionLeaseManager(local_database())
+def execution_coordinator() -> ExecutionCoordinator:
+    return ExecutionCoordinator(ExecutionLeaseManager(local_database()))
 
 
 @lru_cache
@@ -91,7 +92,7 @@ def security_service() -> SecurityService:
 
 @lru_cache
 def operation_service() -> OperationService:
-    return OperationService(ProductOperationRunner(), journal(), execution_leases())
+    return OperationService(ProductOperationRunner(), journal(), execution_coordinator())
 
 
 @lru_cache
@@ -101,7 +102,7 @@ def fleet_service() -> FleetService:
 
 @lru_cache
 def run_manager() -> FleetRunManager:
-    return FleetRunManager(fleet_service(), journal(), execution_leases())
+    return FleetRunManager(fleet_service(), journal(), execution_coordinator())
 
 
 @lru_cache

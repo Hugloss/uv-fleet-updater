@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from uv_fleet.core.models.enums import CommandSafety, OperationAction, UvRecipeId
+from uv_fleet.core.vocabulary import CommandSafety, OperationAction, UvRecipeId
 
 
 class CapabilityTargetKind(StrEnum):

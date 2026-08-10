@@ -33,7 +33,11 @@
     "notChecked": "Inte kontrollerade",
     "notCheckedHint": "Inkluderade repon som inte har kört Initiera i den här sessionen",
     "stale": "Beredskap inaktuell",
-    "staleHint": "Repon som har ändrats sedan senaste Initiera-kontrollen"
+    "staleHint": "Repon som har ändrats sedan senaste Initiera-kontrollen",
+    "selected": "Valda",
+    "selectedHint": "Repositories som ingår i nästa åtgärd",
+    "readySimpleHint": "Klarade senaste repository-kontrollen",
+    "attentionSimpleHint": "Repositories som kräver beslut eller åtgärd"
   },
   "locations": {
     "eyebrow": "Repo-platser",
@@ -98,6 +102,21 @@
     "branch": {
       "DETACHED": "Frånkopplad HEAD",
       "UNAVAILABLE": "Inte tillgänglig"
+    },
+    "search": "Sök repositories…",
+    "filters": {
+      "all": "Alla",
+      "attention": "Behöver åtgärd",
+      "ready": "Redo"
+    },
+    "selection": {
+      "selected": "{{count}} valda",
+      "all": "Välj alla",
+      "ready": "Bara redo",
+      "attention": "Bara problem",
+      "clear": "Rensa",
+      "column": "Välj",
+      "repository": "Välj {{name}}"
     }
   },
   "systemHealth": {
@@ -408,7 +427,9 @@
     "migrationResult": "Migreringsresultat",
     "migrationSource": "Källformat",
     "commit": "Commit",
-    "changedFiles": "Ändrade filer"
+    "changedFiles": "Ändrade filer",
+    "pageTitle": "Körningshistorik",
+    "pageDescription": "Öppna tidigare körningar när du behöver se vad som hände. Fleet-sidan visar alltid det aktuella arbetsflödet."
   },
   "attention": {
     "eyebrow": "Åtgärder",
@@ -419,7 +440,11 @@
     "clearTitle": "Allt ser bra ut",
     "clearMessage": "Inget inkluderat repo behöver åtgärdas eller kontrolleras om just nu.",
     "repositoryCount": "{{count}} repositories",
-    "recheck": "Kontrollera berörda igen"
+    "recheck": "Kontrollera berörda igen",
+    "whatHappened": "Vad hände",
+    "whatItMeans": "Vad det betyder",
+    "whatToDo": "Vad du ska göra",
+    "help": "Hur löser jag detta?"
   },
   "campaign": {
     "eyebrow": "Kampanj",
@@ -526,5 +551,236 @@
     "notificationTitle": "UV Fleet-hälsan ändrades",
     "notificationBody": "{{name}}: {{change}}",
     "runOnStart": "Kör när appen startar"
+  },
+  "shell": {
+    "localApp": "Lokal app",
+    "navigation": "Huvudnavigering",
+    "pages": {
+      "fleet": "Fleet",
+      "history": "Historik",
+      "tools": "Verktyg",
+      "settings": "Inställningar",
+      "help": "Hjälp"
+    }
+  },
+  "fleetHome": {
+    "eyebrow": "Fleet-underhåll",
+    "title": "Håll dina repositories friska",
+    "subtitle": "Välj repositories, kontrollera dem, förhandsgranska uppdateringar och tillämpa bara säkra ändringar.",
+    "repositoryHint": "Välj de repositories du vill arbeta med. Tekniska kolumner är dolda i Standard-läge."
+  },
+  "onboarding": {
+    "eyebrow": "Första körningen",
+    "title": "Kom igång med UV Fleet",
+    "description": "Välj mappen som innehåller dina Git-repositories. UV Fleet är lokal och guidar dig från kontroll till säker uppdatering.",
+    "help": "Läs kom igång-guiden",
+    "steps": {
+      "folder": {
+        "title": "Välj repository-mapp",
+        "message": "Peka UV Fleet på en överordnad mapp som innehåller dina repositories."
+      },
+      "check": {
+        "title": "Kontrollera repositories",
+        "message": "UV Fleet kontrollerar Git, uv och uppdateringsberedskap innan något ändras."
+      },
+      "apply": {
+        "title": "Förhandsgranska och uppdatera",
+        "message": "Förhandsgranska beroendeändringar först och uppdatera sedan när fleet är redo."
+      }
+    }
+  },
+  "maintenance": {
+    "eyebrow": "Guidat underhåll",
+    "title": "Ditt nästa steg",
+    "description": "Arbetar med {{count}} valda repositories.",
+    "nextAction": "Rekommenderad nästa åtgärd",
+    "steps": {
+      "check": {
+        "title": "Kontrollera fleet",
+        "description": "Bekräfta Git- och uv-beredskap."
+      },
+      "preview": {
+        "title": "Förhandsgranska uppdateringar",
+        "description": "Se vad beroendelösningen skulle ändra."
+      },
+      "review": {
+        "title": "Förbered granskning",
+        "description": "Skapa lokala review-commits för verifierade uppdateringar."
+      },
+      "apply": {
+        "title": "Uppdatera repositories",
+        "description": "Tillämpa planerade beroendeändringar säkert."
+      }
+    },
+    "stage": {
+      "add-repositories": {
+        "title": "Lägg till dina repositories",
+        "message": "Välj en överordnad mapp innan underhåll körs."
+      },
+      "running": {
+        "title": "En körning pågår",
+        "message": "Följ resultaten nedan. Körningen kan avbrytas säkert."
+      },
+      "resolve": {
+        "title": "Åtgärda {{issues}} problem först",
+        "message": "Åtgärda repositories som behöver uppmärksamhet och kontrollera sedan bara dem igen."
+      },
+      "check": {
+        "title": "Kontrollera valda repositories",
+        "message": "Kör den snabba beredskapskontrollen innan du förhandsgranskar eller uppdaterar beroenden."
+      },
+      "preview": {
+        "title": "Förhandsgranska beroendeuppdateringar",
+        "message": "UV Fleet beräknar ändringarna utan att tillämpa dem."
+      },
+      "review": {
+        "title": "Förbered verifierade ändringar för granskning",
+        "message": "Skapa lokala branches och commits för valda verifierade uppdateringar. Inget pushas."
+      },
+      "apply": {
+        "title": "Tillämpa förhandsgranskade uppdateringar",
+        "message": "Valda repositories är redo och har en aktuell förhandsgranskning."
+      }
+    },
+    "actions": {
+      "addRepositories": "Välj repository-mapp",
+      "viewIssues": "Visa {{count}} problem",
+      "check": "Kontrollera {{count}} repositories",
+      "preview": "Förhandsgranska {{count}}",
+      "update": "Uppdatera {{count}} repositories",
+      "review": "Förbered {{count}} för granskning"
+    }
+  },
+  "currentRun": {
+    "eyebrow": "Körningsresultat",
+    "title": "Aktuell körning",
+    "latestTitle": "Senaste körningsresultat",
+    "progress": "Körningsförlopp",
+    "waiting": "Väntar",
+    "inspect": "Inspektera resultat"
+  },
+  "tools": {
+    "eyebrow": "Verktyg",
+    "title": "Specialverktyg",
+    "description": "Öppna ett verktyg när du behöver det. Det normala underhållet finns på Fleet-sidan.",
+    "open": "Öppna verktyg",
+    "back": "Alla verktyg",
+    "advancedTitle": "Fler avancerade verktyg",
+    "advancedMessage": "Python-kampanjer, beroendegrupper, råa UV-kommandon och migrering är dolda i Standard-läge.",
+    "enableAdvanced": "Öppna Inställningar och aktivera Avancerat",
+    "items": {
+      "dependency": {
+        "title": "Rikta in ett beroende",
+        "description": "Förhandsgranska och uppdatera ett paket i alla repositories som använder det."
+      },
+      "security": {
+        "title": "Säkerhet",
+        "description": "Granska fleet, inspektera sårbarheter och planera riktad åtgärd."
+      },
+      "workflows": {
+        "title": "Automation",
+        "description": "Skapa sparade skrivskyddade hälsokontroller och watch mode."
+      },
+      "python": {
+        "title": "Python-versionskampanj",
+        "description": "Flytta utvecklings-pin eller minsta Python-version i fleet."
+      },
+      "groups": {
+        "title": "Kampanj för beroendegrupp",
+        "description": "Planera och uppdatera en PEP 735-grupp i berörda repositories."
+      },
+      "commands": {
+        "title": "UV Command Center",
+        "description": "Kör registrerade UV-funktioner eller säkra uv run-uppgifter på valda repositories."
+      },
+      "migration": {
+        "title": "Adoptera UV",
+        "description": "Förhandsgranska och migrera lämpliga Python-repositories som ännu inte använder UV."
+      }
+    }
+  },
+  "settings": {
+    "eyebrow": "Inställningar",
+    "title": "Inställningar",
+    "description": "Håll vardagsflödet enkelt och visa tekniska kontroller bara när de behövs.",
+    "general": {
+      "title": "Allmänt",
+      "description": "Presentation och lokala webbläsarinställningar."
+    },
+    "language": {
+      "title": "Språk",
+      "description": "Välj språket som används i denna webbläsare."
+    },
+    "experience": {
+      "title": "Erfarenhetsnivå",
+      "description": "Standard fokuserar på huvudflödet. Avancerat visar tekniska kolumner och specialverktyg.",
+      "standard": "Standard",
+      "advanced": "Avancerat"
+    },
+    "notifications": {
+      "title": "Webbläsaraviseringar",
+      "description": "Låt sparade hälsokontroller meddela när problem uppstår eller löses.",
+      "enable": "Aktivera aviseringar",
+      "status": {
+        "default": "Inte aktiverat",
+        "granted": "Aktiverat",
+        "denied": "Blockerat av webbläsaren",
+        "unsupported": "Stöds inte"
+      }
+    },
+    "advanced": {
+      "eyebrow": "Avancerat",
+      "title": "Tekniska inställningar och diagnostik",
+      "description": "Systemhälsa, integritetskontrakt, snapshot-proveniens och persistensdetaljer.",
+      "databaseTitle": "Lokal SQLite-state",
+      "databaseMessage": "Repository-platser, exkluderingar, oföränderlig körningshistorik och workflows lagras lokalt av backend. Snapshot- och journalrevisioner är diagnostik, inte steg i normalflödet."
+    }
+  },
+  "help": {
+    "eyebrow": "Hjälp",
+    "title": "Använd UV Fleet",
+    "description": "Uppgiftsorienterad hjälp för det normala repository-underhållet.",
+    "backToFleet": "Tillbaka till Fleet",
+    "steps": {
+      "add": "Lägg till överordnad mapp som innehåller dina repositories.",
+      "select": "Välj repositories du vill underhålla.",
+      "check": "Kör Kontrollera fleet innan något ändras.",
+      "fix": "Åtgärda repositories som behöver uppmärksamhet och kontrollera dem igen.",
+      "preview": "Förhandsgranska beroendeuppdateringar.",
+      "update": "Tillämpa uppdateringar först efter lyckad förhandsgranskning.",
+      "review": "Inspektera resultat och förbered lokala review-commits när du är redo."
+    },
+    "issueRule": "Åtgärda orsaken och kontrollera sedan igen.",
+    "issueRuleMessage": "UV Fleet återställer, stashar eller döljer inte repository-problem bara för att fleet ska se frisk ut.",
+    "sections": {
+      "gettingStarted": {
+        "title": "Kom igång",
+        "body": "För normal användning behöver du bara Fleet-sidan. Lägg till repository-mappar i Inställningar eller vid första start, välj repositories och följ rekommenderad nästa åtgärd."
+      },
+      "firstUpdate": {
+        "title": "Din första uppdatering",
+        "body": "Kontrollera fleet först. När valda repositories är redo, förhandsgranska uppdateringar. Kör Uppdatera först när förhandsgranskningen är aktuell och frisk."
+      },
+      "issues": {
+        "title": "Åtgärda ett repository som behöver uppmärksamhet",
+        "body": "Läs Vad hände, Vad det betyder och Vad du ska göra. Åtgärda repositoryt utanför UV Fleet vid behov och använd sedan Kontrollera berörda igen."
+      },
+      "results": {
+        "title": "Förstå resultat",
+        "body": "Aktuell körning visar förlopp och repository-resultat. Historik behåller exakta varaktiga rapporter. Tekniska reason codes, policy-ID och diagnostik finns under tekniska detaljer."
+      },
+      "review": {
+        "title": "Förbered ändringar för granskning",
+        "body": "Verifierade uppdateringar kan förberedas som lokala branches och commits. UV Fleet pushar dem aldrig och öppnar ingen remote pull request åt dig."
+      },
+      "advanced": {
+        "title": "Avancerade verktyg",
+        "body": "Aktivera Avancerat i Inställningar bara när du behöver Python-kampanjer, beroendegrupper, hela UV Command Center, migrering, proveniens eller djupare repository-kolumner."
+      },
+      "troubleshooting": {
+        "title": "Felsökning",
+        "body": "Om appen inte kan köra en kontroll, öppna Inställningar → Avancerat och inspektera verktygshälsa. Låt repository-problem vara synliga; använd inte destruktiva Git-kommandon bara för att rensa ett fel."
+      }
+    }
   }
 }

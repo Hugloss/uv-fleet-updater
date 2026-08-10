@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from uv_fleet.core.models.enums import FleetRunEventType, FleetRunStatus, OperationAction, Verdict
+from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, OperationAction, Verdict
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget

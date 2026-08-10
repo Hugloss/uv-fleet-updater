@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from uv_fleet.core.identity import repository_id, stable_id
-from uv_fleet.core.models.enums import GitBranchState, WorktreeState
+from uv_fleet.core.vocabulary import GitBranchState, WorktreeState
 from uv_fleet.core.models.provenance import OperationProvenance, RepositoryStateFingerprint
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.time import utc_now

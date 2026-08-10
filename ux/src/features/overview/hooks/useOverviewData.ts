@@ -37,6 +37,7 @@ export function useOverviewData() {
   const [historyCursor, setHistoryCursor] = useState<number | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [selectedRun, setSelectedRun] = useState<FleetRunDetail | null>(null);
+  const [recentRunDetail, setRecentRunDetail] = useState<FleetRunDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [campaign, setCampaign] = useState<DependencyCampaignPreview | null>(null);
   const [campaignLoading, setCampaignLoading] = useState(false);
@@ -103,28 +104,18 @@ export function useOverviewData() {
     setLoading(true);
     setError(null);
     try {
-      const [healthResult, privacyResult, locationResult, fleetResult, historyResult, commandsResult, securityResult, adoptResult, workflowResult] = await Promise.all([
+      const [healthResult, privacyResult, locationResult, fleetResult] = await Promise.all([
         api.health(),
         api.privacy(),
         api.locations(),
         api.fleet(),
-        api.fleetRunHistory(),
-        api.fleetCommands(),
-        api.fleetSecurity(),
-        api.adoptUvPreview(),
-        api.workflows(),
       ]);
       setHealth(healthResult);
       setPrivacy(privacyResult);
       setLocations(locationResult.locations);
       setFleet(fleetResult);
       setActiveRun(fleetResult.active_fleet_run?.run ?? null);
-      setRunHistory(historyResult.items);
-      setHistoryCursor(historyResult.next_before_revision ?? null);
-      setCommandCenter(commandsResult);
-      setSecurity(securityResult);
-      setAdoptUv(adoptResult);
-      setWorkflows(workflowResult);
+      if (fleetResult.active_fleet_run) setRecentRunDetail(fleetResult.active_fleet_run);
     } catch {
       setError(t("errors.refresh"));
     } finally {
@@ -149,13 +140,13 @@ export function useOverviewData() {
     async (next: string[]) => {
       setLocations(next);
       try {
-        await Promise.all([refreshFleet(), refreshProductViews()]);
+        await refreshFleet();
         setError(null);
       } catch {
         setError(t("errors.discovery"));
       }
     },
-    [refreshFleet, refreshProductViews, t],
+    [refreshFleet, t],
   );
 
   const setExcluded = useCallback(
@@ -164,12 +155,12 @@ export function useOverviewData() {
       try {
         if (excluded) await api.excludeRepository(repository);
         else await api.includeRepository(repository);
-        await Promise.all([refreshFleet(), refreshProductViews()]);
+        await refreshFleet();
       } catch {
         setError(t(excluded ? "errors.exclude" : "errors.include"));
       }
     },
-    [refreshFleet, refreshProductViews, t],
+    [refreshFleet, t],
   );
 
   const previewCampaign = useCallback(async (packageName: string) => {
@@ -211,7 +202,7 @@ export function useOverviewData() {
   }, [t]);
 
   const deleteWorkflow = useCallback(async (workflowId: string) => {
-    try { const response = await api.deleteWorkflow(workflowId); if (!response.ok) throw new Error(); setWorkflows(await api.workflows()); }
+    try { await api.deleteWorkflow(workflowId); setWorkflows(await api.workflows()); }
     catch { setError(t("errors.workflow")); }
   }, [t]);
 
@@ -240,7 +231,9 @@ export function useOverviewData() {
       try {
         const run = await api.startFleetRun(action, options);
         setActiveRun(run);
+        setRecentRunDetail(null);
         await refreshHistory();
+        void api.fleetRunDetail(run.fleet_run_id).then(setRecentRunDetail).catch(() => undefined);
       } catch {
         setError(t("errors.operation"));
       }
@@ -259,14 +252,15 @@ export function useOverviewData() {
         batch.run.status === FleetRunStatus.CANCELLED ||
         batch.run.status === FleetRunStatus.FAILED;
       if (repositoryCompleted || terminal) {
+        void api.fleetRunDetail(batch.run.fleet_run_id).then(setRecentRunDetail).catch(() => undefined);
         await Promise.all([
           refreshFleet(),
           refreshHistory(),
           campaign ? previewCampaign(campaign.target.package) : Promise.resolve(),
           pythonCampaign ? previewPythonCampaign(pythonCampaign.target.version, pythonCampaign.target.mode === PythonCampaignMode.MINIMUM_SUPPORTED) : Promise.resolve(),
           groupCampaign ? previewGroupCampaign(groupCampaign.target.group) : Promise.resolve(),
-          terminal ? refreshProductViews() : Promise.resolve(),
         ]);
+        if (terminal) void refreshProductViews().catch(() => undefined);
         if (selectedRun?.run.fleet_run_id === batch.run.fleet_run_id) {
           await selectRun(batch.run.fleet_run_id);
         }
@@ -282,12 +276,15 @@ export function useOverviewData() {
     watchedRun.current = runId;
     let cancelled = false;
     let sequence = 0;
+    let failures = 0;
     let timer: number | undefined;
 
     const poll = async () => {
       try {
         const batch = await api.fleetRunEvents(runId, sequence);
         sequence = batch.next_sequence;
+        failures = 0;
+        setError(null);
         if (cancelled) return;
         await applyRunBatch(batch);
         if (
@@ -301,9 +298,10 @@ export function useOverviewData() {
         }
       } catch {
         if (!cancelled) {
+          failures += 1;
           setError(t("errors.operationProgress"));
-          watchedRun.current = null;
-          setActiveRun(null);
+          const delay = Math.min(5_000, RUN_POLL_MS * 2 ** Math.min(failures, 4));
+          timer = window.setTimeout(() => void poll(), delay);
         }
       }
     };
@@ -342,6 +340,7 @@ export function useOverviewData() {
     historyLoading,
     hasMoreHistory: historyCursor !== null,
     selectedRun,
+    recentRunDetail,
     detailLoading,
     campaign,
     campaignLoading,
@@ -355,6 +354,8 @@ export function useOverviewData() {
     adoptUv,
     error,
     refresh,
+    refreshHistory,
+    refreshProductViews,
     locationsChanged,
     setExcluded,
     previewCampaign,
@@ -370,3 +371,5 @@ export function useOverviewData() {
     selectRun,
   };
 }
+
+export type OverviewData = ReturnType<typeof useOverviewData>;

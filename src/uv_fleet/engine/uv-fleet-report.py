@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-VOCABULARY_PATH = Path(__file__).with_name("state-vocabulary.json")
+VOCABULARY_PATH = Path(__file__).with_name("generated") / "state-vocabulary.json"
 
 
 def load_vocabulary() -> dict[str, object]:

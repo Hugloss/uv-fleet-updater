@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
-from uv_fleet.core.models.enums import FleetRunOutcome
+from uv_fleet.core.vocabulary import FleetRunOutcome
 from uv_fleet.core.models.recipe import UvRecipeSpec
 
 

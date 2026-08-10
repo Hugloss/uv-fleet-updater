@@ -18,6 +18,7 @@ def check_provenance_contract() -> list[Violation]:
     run_path = PYTHON_ROOT / "core" / "models" / "run.py"
     fleet_path = PYTHON_ROOT / "core" / "models" / "fleet.py"
     shell_path = PYTHON_ROOT / "engine" / "uv-fleet-updater.sh"
+    shell_root = PYTHON_ROOT / "engine" / "shell"
 
     if OperationReport.model_fields["provenance"].annotation is not OperationProvenance:
         violations.append(Violation(operation_path, "OperationReport.provenance must be the operation provenance SSOT"))
@@ -53,7 +54,9 @@ def check_provenance_contract() -> list[Violation]:
     _check_aware_datetime(FleetRunState, "finished_at", run_path, violations)
     _check_aware_datetime(FleetRunEvent, "generated_at", run_path, violations)
 
-    shell = shell_path.read_text(encoding="utf-8")
+    shell = shell_path.read_text(encoding="utf-8") + "\n" + "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(shell_root.glob("*.sh"))
+    )
     required_shell = (
         '"provenance": %s',
         '"repository_id": "%s"',

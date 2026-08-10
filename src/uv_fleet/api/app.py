@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from uv_fleet import __version__
 from uv_fleet.api.routes import capabilities, filesystem, fleet, health, locations, privacy, repositories, workflows
 from uv_fleet.api.dependencies import workflow_scheduler
+from uv_fleet.api.errors import common_error_responses, http_exception_handler, validation_exception_handler
 from uv_fleet.api.security import LocalOnlySecurityHeadersMiddleware
 from uv_fleet.api.ui import mount_built_ui
 
@@ -23,6 +25,8 @@ async def _lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="UV Fleet API", version=__version__, lifespan=_lifespan)
+    app.add_exception_handler(HTTPException, http_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=["127.0.0.1", "localhost", "::1", "testserver"],
@@ -35,14 +39,14 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type"],
     )
-    app.include_router(health.router, prefix="/api")
-    app.include_router(capabilities.router, prefix="/api")
-    app.include_router(privacy.router, prefix="/api")
-    app.include_router(filesystem.router, prefix="/api")
-    app.include_router(locations.router, prefix="/api")
-    app.include_router(repositories.router, prefix="/api")
-    app.include_router(fleet.router, prefix="/api")
-    app.include_router(workflows.router, prefix="/api")
+    app.include_router(health.router, prefix="/api", responses=common_error_responses())
+    app.include_router(capabilities.router, prefix="/api", responses=common_error_responses())
+    app.include_router(privacy.router, prefix="/api", responses=common_error_responses())
+    app.include_router(filesystem.router, prefix="/api", responses=common_error_responses())
+    app.include_router(locations.router, prefix="/api", responses=common_error_responses())
+    app.include_router(repositories.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet.router, prefix="/api", responses=common_error_responses())
+    app.include_router(workflows.router, prefix="/api", responses=common_error_responses())
     mount_built_ui(app)
     return app
 

@@ -6,53 +6,72 @@ UV Fleet combines a React control panel, a loopback-only FastAPI service, determ
 
 ## Why use it?
 
-Instead of opening every repository and manually checking Git, running uv, reading test failures, and remembering what changed, UV Fleet gives you one workflow:
+Instead of opening every repository and remembering which command comes next, UV Fleet gives you one guided local workflow:
 
 ```text
-Add repository folders
+Select repositories
         ↓
-Fast Initialize: prepare Git + check update readiness
+Check fleet
         ↓
-Attention Center: see unresolved issues and recheck safe fixes
+Fix anything that needs attention
         ↓
-Plan all dependencies or target one package across affected repositories
+Preview dependency updates
         ↓
-Update only the safe campaign targets
+Update repositories
         ↓
-Audit + pytest
+Inspect results
         ↓
-Prepare a local review branch + commit for verified changes
-        ↓
-Run typed UV recipes / audit / SBOM across the fleet
-        ↓
-Adopt UV safely in eligible non-UV repositories
+Prepare local review changes when wanted
 ```
+
+The default UI is deliberately junior-friendly. Advanced fleet capabilities such as security remediation, saved automation, Python-version campaigns, dependency-group campaigns, raw registered UV commands, and Adopt UV are available through **Tools** instead of crowding the main screen.
 
 ## Start the app
 
-Requirements: Python 3.12+, `uv` 0.12.3+, Git, Node 22.13+ and npm. `mani` is optional for the web UI.
+Requirements: Python 3.12+, `uv` 0.12.3+, Git, Node 22.13+ and npm. `mani` is optional and is not needed for normal GUI use.
 
 ```bash
 make setup
 make dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open **http://127.0.0.1:5173**.
 
-The UI browses local folders through FastAPI, discovers Git repositories with `pyproject.toml`, and shows the reason and next action for repositories that need attention.
+For a first-time user, the normal workflow is intentionally small:
 
-Current product workflows are resolution-oriented rather than history-oriented:
+```text
+Choose repository folder
+        ↓
+Select repositories
+        ↓
+Check fleet
+        ↓
+Resolve anything that needs attention
+        ↓
+Preview updates
+        ↓
+Update repositories
+        ↓
+Inspect results / Prepare review
+```
 
-- **Fleet Attention** groups unresolved current problems by canonical reason/risk and lets safe rechecks target only affected repositories. Resolved problems disappear automatically from the current attention projection.
-- **Dependency Campaigns** answer where one package is used (directly or transitively), require a current successful targeted Plan before offering Update, and execute only the selected safe repositories through the normal fleet-run admission path.
-- **Prepare Review** is available only for verified `UPDATED` results from the latest Update run. It creates a local branch and commit for `uv.lock`; it never pushes or opens a remote pull request.
-- **Fleet Command Center** runs a typed, safety-classified UV recipe registry across all or selected repositories: lock/outdated/format/type/audit/sync/build/SBOM plus argv-safe named `uv run` tasks. It is not a shell parser; preview-gated UV commands enable only their required named preview feature.
-- **Fleet Security** groups current audit findings by advisory/package, shows affected repositories/fixed versions, and feeds remediation directly into the existing targeted Plan → Update → Verify workflow. CycloneDX SBOM bundles are projected from exact immutable SBOM run reports.
-- **Adopt UV** scans a wider Python/Git scope, classifies migration safety, and automatically migrates only deterministic PEP 621/pip-tools shapes. A successful migration ends on a local review branch/commit and never pushes.
-- **Capability Registry** is the internal extension seam for execution. `OperationAction` is vocabulary only; the registry owns target type, runner, fleet eligibility, target selection, prerequisites, parallelism, invalidation, command metadata, and recipe execution semantics. `GET /api/capabilities` exposes the supported fleet catalog, so ordinary UV recipes can appear without a new React-specific implementation.
-- **Saved Fleet Workflows / Watch Mode** compose registered capabilities into repeatable runs. Manual workflows reuse the normal fleet-run path; enabled watch workflows are restricted to read-only capabilities, can run on app start or an interval, and surface new/resolved fleet health with optional browser notifications.
-- **Python Runtime Campaigns** keep a local development interpreter pin (`.python-version`) distinct from raising `project.requires-python`. Complex minimum-version constraints are shown as manual-review candidates rather than rewritten automatically.
-- **Dependency Group Campaigns** discover PEP 735 `[dependency-groups]`, Plan/Update one group across affected repositories, and require a current successful Plan for that exact group before Update.
+The default **Standard** experience keeps the Fleet page focused on that workflow. History, specialized tools, settings, and help have separate pages. Python campaigns, dependency-group campaigns, the raw UV Command Center, migration tooling, provenance, and other technical controls are revealed only in **Settings → Experience level → Advanced**.
+
+Read [GUI Quickstart](docs/QUICKSTART.md) or [Getting started](docs/GETTING_STARTED.md).
+
+UV Fleet can create a **local review branch and commit** for verified changes when you explicitly choose Prepare review. It never pushes that branch, opens a remote pull request, or merges it for you.
+
+### Powerful features are still available
+
+The simplified home screen does not remove the v31 capabilities:
+
+- current issues remain grouped in the Attention Center and safe rechecks target only affected repositories;
+- dependency, Python-runtime, and dependency-group campaigns remain available through Tools;
+- Fleet Security and CycloneDX SBOM workflows remain available through Tools;
+- saved Fleet Workflows / Watch Mode remain available through Tools;
+- Adopt UV and the full Fleet Command Center are available in Advanced mode;
+- durable run history remains available on the History page;
+- exact technical evidence remains available under expandable Technical details.
 
 ## Local by design
 
@@ -90,11 +109,11 @@ All user-facing React copy uses `react-i18next` with bundled translation resourc
 uv-fleet-updater/
 ├── src/uv_fleet/           # Python application
 │   ├── api/                # FastAPI transport only
-│   ├── core/               # domain models + infrastructure ports
+│   ├── core/               # domain models, vocabulary, pure projections + ports
 │   ├── services/           # use cases / orchestration
 │   ├── integrations/       # git, uv, subprocess, engine adapters
-│   ├── runtime/            # SQLite state/read views + cross-process execution lease
-│   └── engine/             # isolated deterministic compatibility engine
+│   ├── runtime/            # SQLite state/read views + execution coordination
+│   └── engine/             # typed invocation + modular standalone deterministic engine
 ├── ux/                     # React + TypeScript + Vite
 │   └── src/
 │       ├── app/            # app shell
@@ -111,6 +130,16 @@ uv-fleet-updater/
 ```
 
 Read [Architecture](docs/ARCHITECTURE.md) before adding a subsystem.
+
+### Contributor start
+
+New contributors should start with [Code tour](docs/development/CODE_TOUR.md), then follow the focused [write path](docs/development/WRITE_PATH.md) or [read path](docs/development/READ_PATH.md). Generated artifacts are documented in [Generated files](docs/development/GENERATED_FILES.md); use `make generate` and `make check-generated` instead of editing them. To trace one durable run without manually walking every layer, use:
+
+```bash
+uv run uv-fleet dev explain-run <fleet-run-id>
+```
+
+The top-level [AGENTS.md](AGENTS.md) is intentionally a short contribution contract; detailed SSOT, engine, API, capability, and debugging guidance lives under `docs/development/`.
 
 ### Capability-driven execution kernel
 
@@ -175,13 +204,13 @@ filesystem → repository catalog → exclusion scope
 
 ### One canonical machine-state vocabulary
 
-Machine states are not free-form strings. Python `StrEnum` definitions under `src/uv_fleet/core/models/enums.py` and `explanation.py` are the source of truth. Pydantic rejects unknown engine states, OpenAPI generates the React runtime constants, and the standalone `mani` reporter consumes a generated `state-vocabulary.json`. Human labels remain localized presentation data.
+Machine states are not free-form strings. Domain-specific Python `StrEnum` definitions under `src/uv_fleet/core/vocabulary/` plus `core/models/explanation.py` are the source of truth. Pydantic rejects unknown engine states, OpenAPI generates React runtime constants, and the standalone `mani` reporter consumes `src/uv_fleet/engine/generated/state-vocabulary.json`. Human labels remain localized presentation data.
 
 ```text
 canonical Python enums
       ├── OperationReport validation
       ├── OpenAPI → generated React enums
-      └── generated state-vocabulary.json → mani reporter
+      └── engine/generated/state-vocabulary.json → mani reporter
 ```
 
 A new state must be added to the canonical enum first. Do not introduce raw state literals or local sets that redefine what `READY`, `FAILED`, `STALE`, or similar states mean.

@@ -4,12 +4,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from uv_fleet.core.models.enums import FleetVerdict, ReadinessState, Verdict
+from uv_fleet.core.vocabulary import FleetVerdict, ReadinessState, Verdict
 from uv_fleet.core.models.explanation import AutoFixAction, OperationPhase, ReasonCode
 from uv_fleet.core.policy import OPERATION_SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
-VOCABULARY_PATH = ROOT / "src" / "uv_fleet" / "engine" / "state-vocabulary.json"
+VOCABULARY_PATH = ROOT / "src" / "uv_fleet" / "engine" / "generated" / "state-vocabulary.json"
 REPORTER_PATH = ROOT / "src" / "uv_fleet" / "engine" / "uv-fleet-report.py"
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 from datetime import timedelta
 
+from uv_fleet.core.errors import ExecutionBusy, FleetDomainError, WorkflowExecutionActive
 from uv_fleet.core.vocabulary import (
     FleetRunOutcome,
     OperationAction,
@@ -62,7 +63,7 @@ class WorkflowService:
     def start(self, workflow_id: str) -> WorkflowExecution:
         self._store.get(workflow_id)
         if any(item.workflow_id == workflow_id for item in self._store.active()):
-            raise ValueError(f"Workflow {workflow_id} already has an active execution")
+            raise WorkflowExecutionActive(f"Workflow {workflow_id} already has an active execution")
         execution = self._store.begin(workflow_id)
         return self.advance(execution)
 
@@ -93,9 +94,9 @@ class WorkflowService:
                 target=step.target,
                 repository_ids=set(step.repository_ids) if step.repository_ids else None,
             )
-        except ValueError as exc:
-            if "already" in str(exc).lower() or "lease" in str(exc).lower():
-                return execution
+        except ExecutionBusy:
+            return execution
+        except FleetDomainError as exc:
             return self._finish(execution, WorkflowExecutionStatus.FAILED, execution.attention_count, str(exc))
         execution = execution.model_copy(
             update={
@@ -109,7 +110,7 @@ class WorkflowService:
         for execution in self._store.active():
             try:
                 self.advance(execution)
-            except (KeyError, ValueError):
+            except FleetDomainError:
                 continue
 
     def start_due(self, startup_seen: set[str]) -> None:
@@ -129,7 +130,7 @@ class WorkflowService:
             startup_seen.add(definition.workflow_id)
             try:
                 self.start(definition.workflow_id)
-            except ValueError:
+            except (WorkflowExecutionActive, ExecutionBusy):
                 continue
 
     def _status(self, definition: WorkflowDefinition) -> WorkflowStatus:

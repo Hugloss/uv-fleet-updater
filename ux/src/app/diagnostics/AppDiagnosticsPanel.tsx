@@ -20,6 +20,9 @@ export function AppDiagnosticsPanel() {
             <article className="diagnostic-row" key={diagnostic.id}>
               <div><strong>{diagnostic.code}</strong><small>{diagnostic.source}</small></div>
               <p>{diagnostic.message}</p>
+              {diagnostic.scope !== null ? <small>{t("diagnostics.scope", { scope: diagnostic.scope })}</small> : null}
+              {diagnostic.requestId !== null ? <small>{t("diagnostics.requestId", { requestId: diagnostic.requestId })}</small> : null}
+              {diagnostic.causalityRevision !== null ? <small>{t("diagnostics.causalityRevision", { revision: diagnostic.causalityRevision })}</small> : null}
               <small>{t("diagnostics.occurrences", { count: diagnostic.occurrences })}</small>
             </article>
           ))}

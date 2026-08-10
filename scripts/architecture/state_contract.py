@@ -69,18 +69,22 @@ def typed_state_expectations() -> tuple[tuple[type[object], str, object], ...]:
 
 def check_local_state_semantics() -> list[Violation]:
     vocabulary_root = PYTHON_ROOT / "core" / "vocabulary"
-    capabilities_path = PYTHON_ROOT / "core" / "capabilities.py"
+    capability_policy_paths = {
+        PYTHON_ROOT / "core" / "capability_model.py",
+        PYTHON_ROOT / "core" / "capability_registry.py",
+        *PYTHON_ROOT.glob("core/capability_*_definitions.py"),
+    }
     semantic_enums = ("Verdict", "ReadinessState", "FleetVerdict", "FleetRunStatus", "OperationAction")
     violations: list[Violation] = []
     for path in PYTHON_ROOT.rglob("*.py"):
-        if vocabulary_root in path.parents:
+        if vocabulary_root in path.parents or path == PYTHON_ROOT / "core" / "run_transitions.py":
             continue
         text = path.read_text(encoding="utf-8")
         for enum_name in semantic_enums:
-            if enum_name == "OperationAction" and path == capabilities_path:
+            if enum_name == "OperationAction" and path in capability_policy_paths:
                 continue
             if re.search(rf"\{{\s*{enum_name}\.", text):
-                owner = "core/capabilities.py" if enum_name == "OperationAction" else "core/vocabulary domain properties"
+                owner = "core capability-definition owners" if enum_name == "OperationAction" else "core/vocabulary domain properties"
                 violations.append(Violation(path, f"{enum_name} semantic sets belong in {owner}"))
     return violations
 

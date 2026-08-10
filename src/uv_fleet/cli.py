@@ -6,11 +6,12 @@ from pathlib import Path
 
 from uv_fleet import __version__
 from uv_fleet.core.vocabulary import OperationAction, SystemHealthStatus
-from uv_fleet.core.capabilities import capability_for
+from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.projections.explanation import explain_operation
 from uv_fleet.runtime.exclusions import DEFAULT_REASON
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution import ExecutionBusyError, ExecutionCoordinator
+from uv_fleet.core.errors import ExecutionBusy
+from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.capability_executor import CapabilityExecutor
@@ -78,7 +79,7 @@ def _run_operation(args: argparse.Namespace) -> int:
     service = CapabilityExecutor(journal, ExecutionCoordinator.for_database(database))
     try:
         result = service.run_direct(repository, OperationAction(args.action))
-    except ExecutionBusyError as exc:
+    except ExecutionBusy as exc:
         print(str(exc))
         return 2
     if args.as_json:

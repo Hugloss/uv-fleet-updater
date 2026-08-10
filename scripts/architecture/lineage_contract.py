@@ -15,6 +15,7 @@ def check_run_lineage_contract() -> list[Violation]:
     model_path = PYTHON_ROOT / "core" / "models" / "run.py"
     journal_text = journal_path.read_text(encoding="utf-8")
     projection_text = projection_path.read_text(encoding="utf-8")
+    transition_text = (PYTHON_ROOT / "core" / "run_transitions.py").read_text(encoding="utf-8")
     model_text = model_path.read_text(encoding="utf-8")
 
     capture_parameters = inspect.signature(Journal.capture_targets).parameters
@@ -34,6 +35,10 @@ def check_run_lineage_contract() -> list[Violation]:
         if forbidden in journal_text:
             violations.append(Violation(journal_path, f"journal SSOT forbids parallel mutable run state: {forbidden}"))
 
+    for required in ("class RunTransition", "RUN_TRANSITIONS", "def transition_for("):
+        if required not in transition_text:
+            violations.append(Violation(PYTHON_ROOT / "core" / "run_transitions.py", f"explicit run transition policy missing {required!r}"))
+
     for required in (
         "def project_fleet_run(",
         "Fleet run event sequences must be contiguous and start at 1",
@@ -46,7 +51,7 @@ def check_run_lineage_contract() -> list[Violation]:
         "Operation report action does not match the owning fleet run",
         "Operation report repository identity must match the captured target exactly",
     ):
-        if required not in projection_text:
+        if required not in projection_text and required not in transition_text:
             violations.append(Violation(projection_path, f"run event projection is missing {required!r}"))
 
     for required in (

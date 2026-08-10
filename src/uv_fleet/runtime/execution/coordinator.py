@@ -4,16 +4,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import Event
-from typing import Any
 
+from uv_fleet.core.errors import OwnershipLost
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution.sqlite_lease import (
-    ExecutionBusyError,
-    ExecutionLease,
-    ExecutionLeaseLostError,
-    SQLiteExecutionLeaseStore,
-    require_execution_idle,
-)
+from uv_fleet.runtime.execution.lease_contract import ExecutionLease, ExecutionLeaseStore, ExecutionTransaction
+from uv_fleet.runtime.execution.sqlite_lease import SQLiteExecutionLeaseStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,7 +22,7 @@ class ExecutionTicket:
 class ExecutionSession:
     """One live execution. Lease/heartbeat details stay private to runtime."""
 
-    _leases: SQLiteExecutionLeaseStore
+    _leases: ExecutionLeaseStore
     _lease: ExecutionLease
     _lost: Event
 
@@ -40,7 +35,7 @@ class ExecutionSession:
             return True
         try:
             return self._leases.cancellation_requested(self._lease)
-        except ExecutionLeaseLostError:
+        except OwnershipLost:
             return True
 
     def assert_owner(self) -> None:
@@ -53,7 +48,7 @@ class ExecutionSession:
 class ExecutionCoordinator:
     """Public runtime boundary for admission, heartbeat, cancellation and cleanup."""
 
-    def __init__(self, leases: SQLiteExecutionLeaseStore) -> None:
+    def __init__(self, leases: ExecutionLeaseStore) -> None:
         self._leases = leases
 
     @classmethod
@@ -84,6 +79,5 @@ class ExecutionCoordinator:
     def has_active_fleet(self, fleet_run_id: str) -> bool:
         return self._leases.has_active_fleet(fleet_run_id)
 
-    @staticmethod
-    def require_idle(connection: Any) -> None:
-        require_execution_idle(connection)
+    def assert_idle(self, connection: ExecutionTransaction) -> None:
+        self._leases.assert_idle(connection)

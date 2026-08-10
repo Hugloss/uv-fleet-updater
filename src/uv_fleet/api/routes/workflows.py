@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from uv_fleet.api.dependencies import workflow_service
 from uv_fleet.core.models.workflow import WorkflowCatalog, WorkflowCreate, WorkflowDefinition, WorkflowExecution
@@ -24,25 +24,14 @@ def create(request: WorkflowCreate, service: WorkflowService = Depends(workflow_
 
 @router.put("/{workflow_id}", response_model=WorkflowDefinition)
 def replace(workflow_id: str, request: WorkflowCreate, service: WorkflowService = Depends(workflow_service)) -> WorkflowDefinition:
-    try:
-        return service.replace(workflow_id, request)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return service.replace(workflow_id, request)
 
 
 @router.delete("/{workflow_id}", status_code=204)
 def delete(workflow_id: str, service: WorkflowService = Depends(workflow_service)) -> None:
-    try:
-        service.delete(workflow_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    service.delete(workflow_id)
 
 
 @router.post("/{workflow_id}/runs", response_model=WorkflowExecution, status_code=202)
 def start(workflow_id: str, service: WorkflowService = Depends(workflow_service)) -> WorkflowExecution:
-    try:
-        return service.start(workflow_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return service.start(workflow_id)

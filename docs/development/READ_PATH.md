@@ -6,7 +6,7 @@ Always capture one durable read cut first:
 view = local_state.read_view()
 ```
 
-Use the contained `JournalReadView` and pure `core/projections/` functions to derive current state. Do not query the mutable journal repeatedly while assembling one response.
+Use the contained `JournalReadView`, which owns one request-local `JournalProjectionContext`, and pure `core/projections/` functions to derive current state. The projection context indexes the pinned event cut and folds each run once; it is derived memory, never durable truth. Do not query the mutable journal repeatedly or refold the same run while assembling one response.
 
 Projection ownership:
 

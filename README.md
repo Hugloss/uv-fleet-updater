@@ -36,9 +36,11 @@ UV Fleet has one execution architecture. There is no standalone shell/mani engin
 WRITE PATH
 React
   -> FastAPI
-  -> FleetRunManager
-  -> FleetService              admission + target selection
-  -> CapabilityExecutor        execute one capability + commit result
+  -> FleetRunManager           fleet lifecycle + immutable target capture
+  -> FleetService              one pinned state cut + admission delegation
+  -> FleetTargetSelector / FleetCapabilityAdmission
+  -> RunExecutionSupervisor    owned background task lifecycle
+  -> CapabilityExecutor        typed adapter + ownership re-check + commit
   -> typed Python engine/adapters
   -> Journal
 
@@ -46,15 +48,16 @@ READ PATH
 SQLite transaction
   -> LocalStateReadView
   -> JournalReadView
+  -> JournalProjectionContext  one indexed/folded request-local cut
   -> core/projections/*
   -> FleetSnapshot
   -> FastAPI
   -> page-owned React hooks
 ```
 
-Execution admission/cancellation goes through `ExecutionCoordinator`; its SQLite lease store is private runtime infrastructure.
+Execution admission/cancellation goes through `ExecutionCoordinator`; its SQLite lease store is private runtime infrastructure. `RunExecutionSupervisor` owns process-local background task lifetime but never replaces lease or journal authority.
 
-`core/capabilities.py` is the execution-policy extension seam. `OperationAction` is vocabulary only. New normal features should be described by a capability/target and executed through `CapabilityExecutor`, not by adding feature-specific orchestration branches.
+`core/capability_model.py` defines the capability contract, narrow `core/capability_*_definitions.py` modules own each capability family, and `core/capability_registry.py` composes/resolves them. `OperationAction` is vocabulary only. New normal features should be described in the owning capability-definition module and executed through `CapabilityExecutor`, not by adding feature-specific orchestration branches.
 
 ## Repository layout
 

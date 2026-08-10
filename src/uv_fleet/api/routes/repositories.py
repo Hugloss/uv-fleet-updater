@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from uv_fleet.api.dependencies import repository_service
 from uv_fleet.api.schemas.repositories import (
@@ -27,10 +27,7 @@ def exclude_repository(
     request: ExcludeRepositoryRequest,
     service: RepositoryService = Depends(repository_service),
 ) -> RepositoryCatalogEntry:
-    try:
-        return service.exclude(request.repository, request.reason)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.exclude(request.repository, request.reason)
 
 
 @router.post("/include", response_model=RepositoryCatalogEntry)
@@ -38,7 +35,4 @@ def include_repository(
     request: IncludeRepositoryRequest,
     service: RepositoryService = Depends(repository_service),
 ) -> RepositoryCatalogEntry:
-    try:
-        return service.include(request.repository)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.include(request.repository)

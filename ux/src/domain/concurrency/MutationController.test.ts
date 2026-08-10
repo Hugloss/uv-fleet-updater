@@ -10,7 +10,7 @@ describe("MutationController", () => {
 
     await expect(controller.execute("repositories", async () => undefined)).rejects.toBeInstanceOf(MutationBusyError);
     release();
-    await pending;
+    await expect(pending).resolves.toEqual({ value: undefined, causalityRevision: 1 });
     expect(controller.getSnapshot()).toBe(false);
   });
 
@@ -32,6 +32,20 @@ describe("MutationController", () => {
     controller.setIdentity("repositories", "repo-a");
     const pending = controller.execute("repositories", async () => "saved");
     controller.setIdentity("repositories", "repo-a");
-    await expect(pending).resolves.toBe("saved");
+    await expect(pending).resolves.toEqual({ value: "saved", causalityRevision: 1 });
+  });
+
+  it("advances causality only for an accepted write", async () => {
+    const controller = new MutationController();
+    await controller.execute("locations", async () => "first");
+    expect(controller.causality.current()).toBe(1);
+
+    controller.setIdentity("workflows", "a");
+    let finish!: () => void;
+    const superseded = controller.execute("workflows", () => new Promise<void>((resolve) => { finish = resolve; }));
+    controller.setIdentity("workflows", "b");
+    finish();
+    await expect(superseded).rejects.toBeInstanceOf(MutationSupersededError);
+    expect(controller.causality.current()).toBe(1);
   });
 });

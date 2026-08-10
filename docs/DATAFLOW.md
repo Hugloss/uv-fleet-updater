@@ -4,13 +4,15 @@
 
 ```text
 React POST /api/fleet/runs
-  -> FleetRunManager reserves execution
+  -> FleetRunManager admits the run and reserves execution
+  -> FleetRunExecution owns lease activation/terminalization
+  -> FleetTargetExecution owns repository-level serial/parallel work
   -> FleetService resolves capability + validates targets/prerequisites
   -> Journal captures immutable run intent/targets
   -> CapabilityExecutor executes each repository
   -> native engine / recipe / campaign / migration adapter
   -> CapabilityExecutor atomically commits OperationReport
-  -> FleetRunManager terminalizes lifecycle
+  -> FleetRunExecution terminalizes lifecycle
 ```
 
 ## Read current state

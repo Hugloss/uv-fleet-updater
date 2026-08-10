@@ -1,7 +1,7 @@
 import type {
   AdoptUvPreview,
   BrowseResult,
-  CapabilityDescriptor,
+  CapabilityInfo,
   DependencyCampaignPreview,
   DependencyGroupCampaignPreview,
   FleetCommandCenter,
@@ -39,7 +39,7 @@ export interface ApiClient {
   health(options?: ReadRequestOptions): Promise<SystemHealth>;
   privacy(options?: ReadRequestOptions): Promise<PrivacyStatus>;
   fleet(options?: ReadRequestOptions): Promise<FleetSnapshot>;
-  capabilities(options?: ReadRequestOptions): Promise<CapabilityDescriptor[]>;
+  capabilities(options?: ReadRequestOptions): Promise<CapabilityInfo[]>;
   fleetRunHistory(beforeRevision?: number, limit?: number, options?: ReadRequestOptions): Promise<FleetRunHistoryPage>;
   fleetRunDetail(runId: string, options?: ReadRequestOptions): Promise<FleetRunDetail>;
   dependencyCampaign(packageName: string, options?: ReadRequestOptions): Promise<DependencyCampaignPreview>;

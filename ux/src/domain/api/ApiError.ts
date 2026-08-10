@@ -5,6 +5,7 @@ export class ApiError extends Error {
     readonly code = "REQUEST_FAILED",
     readonly retryable = false,
     readonly details: Record<string, unknown> = {},
+    readonly requestId: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";

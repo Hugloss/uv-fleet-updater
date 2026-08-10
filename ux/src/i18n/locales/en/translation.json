@@ -795,7 +795,10 @@
     "emptyTitle": "No handled errors",
     "emptyMessage": "This session has no recorded application diagnostics.",
     "occurrences": "Occurred {{count}} time",
-    "occurrences_other": "Occurred {{count}} times"
+    "occurrences_other": "Occurred {{count}} times",
+    "scope": "Scope: {{scope}}",
+    "requestId": "Request: {{requestId}}",
+    "causalityRevision": "Causality revision: {{revision}}"
   },
   "mutationFeedback": {
     "savedRefreshTitle": "Saved — refresh needed",

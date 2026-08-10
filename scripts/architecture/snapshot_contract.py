@@ -33,7 +33,7 @@ def check_snapshot_projection_contract() -> list[Violation]:
         "def build_operation_state(",
         "def build_fleet_repository(",
         "def build_fleet_summary(",
-        "def snapshot_operation_sources(",
+        "class FleetProjectionContext",
         "def build_fleet_snapshot(",
         "def explain_repository_guidance(",
         "state_revision",
@@ -68,9 +68,9 @@ def check_snapshot_projection_contract() -> list[Violation]:
         violations.append(Violation(fleet_service_path, "FleetService must publish snapshots through the canonical builder"))
     if "return FleetSnapshot(" in fleet_text:
         violations.append(Violation(fleet_service_path, "FleetService must not independently assemble FleetSnapshot"))
-    if "state = self._state.read_view()" not in fleet_text or "journal = state.journal" not in fleet_text or "state_revision=state.state_revision" not in fleet_text:
+    if "state = self._state.read_view()" not in fleet_text or "state_revision=state.state_revision" not in fleet_text:
         violations.append(Violation(fleet_service_path, "FleetService snapshot must capture exactly one durable local-state read view"))
-    if "journal.current(" not in fleet_text:
+    if "repository_view(entry, state.journal)" not in fleet_text:
         violations.append(Violation(fleet_service_path, "repository operation state must derive from the pinned journal read view"))
     if "self._journal.current(" in fleet_text or "self._journal.read_view(" in fleet_text:
         violations.append(Violation(fleet_service_path, "snapshot projections must not bypass the pinned journal read view"))

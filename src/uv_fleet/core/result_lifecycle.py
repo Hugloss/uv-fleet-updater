@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uv_fleet.core.capabilities import action_invalidates
+from uv_fleet.core.capability_registry import action_invalidates
 from uv_fleet.core.vocabulary import OperationAction, ResultFreshness
 
 

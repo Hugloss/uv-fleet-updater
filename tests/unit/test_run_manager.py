@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from uv_fleet.core.errors import ExecutionBusy
 from uv_fleet.core.vocabulary import ExecutionStatus, FleetRunEventType, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
@@ -103,7 +104,7 @@ def test_manager_owns_one_async_fleet_run_and_returns_journal_detail(tmp_path: P
     fleet, manager, _, _ = fleet_stack(state, SlowReadyRunner())
 
     started = manager.start(OperationAction.INIT)
-    with pytest.raises(ValueError, match="already"):
+    with pytest.raises(ExecutionBusy, match="already"):
         manager.start(OperationAction.INIT)
 
     deadline = time.monotonic() + 3

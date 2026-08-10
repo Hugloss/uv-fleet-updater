@@ -9,13 +9,19 @@ React
   ↓ POST /api/fleet/runs
 api/routes/fleet.py
   ↓
-services/run_manager.py          fleet lifecycle + parallel orchestration
+services/run_manager.py          fleet domain lifecycle + target capture
   ↓
-services/fleet.py                target selection + prerequisites
+services/fleet.py                capture one state cut + request admission
   ↓
-core/capabilities.py             capability policy
+services/capability_admission.py + target_selection.py
   ↓
-services/capability_executor.py  execute + commit one repository result
+core/capability_model.py         capability contract
+core/capability_*_definitions.py narrow capability-family definitions
+core/capability_registry.py      registry composition/resolution
+  ↓
+runtime/execution/run_supervisor.py  owned background task lifecycle
+  ↓
+services/capability_executor.py  typed adapter + owner re-check + commit
   ↓
 engine / recipe / campaign / migration adapter
   ↓
@@ -25,10 +31,12 @@ runtime/journal.py               immutable fact commit
 Ownership:
 
 - route: HTTP translation only;
-- FleetRunManager: lifecycle of one fleet run;
-- FleetService: which repositories may run and why;
-- Capability Registry: extension/admission policy;
-- CapabilityExecutor: perform one resolved capability and commit its report;
+- FleetRunManager: domain lifecycle of one fleet run;
+- RunExecutionSupervisor: owned process-local background task lifetime;
+- FleetService: capture the durable state cut and delegate admission;
+- FleetTargetSelector/FleetCapabilityAdmission: which repositories may run and why;
+- Capability Registry: one immutable definition for metadata, runner, selector, prerequisites and invalidation policy;
+- CapabilityExecutor: invoke one typed adapter, re-prove execution ownership, then commit its report;
 - engine/adapters: external Git/uv effects;
 - Journal: immutable durable operation/run facts.
 
@@ -40,6 +48,8 @@ SQLite
 LocalStateReadView
   ↓
 JournalReadView
+  ↓ request-local indexed/folded cut
+JournalProjectionContext
   ↓
 core/projections/*
   ↓
@@ -58,7 +68,7 @@ A projection is not another store. It is a pure answer derived from one pinned d
 
 ## Where should my change go?
 
-- New uv command/capability → `core/capabilities.py` + owning typed engine/adapter.
+- New uv command/capability → owning `core/capability_*_definitions.py` module + typed engine/adapter.
 - New historical fact → core model + Journal write contract.
 - New current-state view → `core/projections/`.
 - New HTTP shape → API model/route + generated contracts.

@@ -20,6 +20,7 @@ from uv_fleet.core.time import utc_now
 from uv_fleet.core.projections import (
     build_fleet_repository,
     build_fleet_snapshot,
+    FleetProjectionContext,
     build_fleet_summary,
     build_operation_state,
     explain_guidance,
@@ -145,7 +146,7 @@ def test_summary_attention_is_repository_union_not_max_of_independent_counts(
         build_fleet_repository(second_entry, init=second_init, update=second_update),
     ]
 
-    summary = build_fleet_summary(repositories, [run_detail(second_update.report, "fleet-update")])
+    summary = build_fleet_summary(FleetProjectionContext.build(repositories, None, [run_detail(second_update.report, "fleet-update")]))
 
     assert summary.needs_attention == 2
     assert summary.failed == 1
@@ -170,7 +171,7 @@ def test_summary_does_not_treat_direct_update_as_fleet_run_result(tmp_path: Path
     )
     repository = build_fleet_repository(catalog, init=init, update=direct_update)
 
-    summary = build_fleet_summary([repository], [])
+    summary = build_fleet_summary(FleetProjectionContext.build([repository], None, []))
 
     assert summary.updated == 0
     assert summary.unchanged == 0

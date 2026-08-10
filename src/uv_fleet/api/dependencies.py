@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.execution import ExecutionCoordinator
+from uv_fleet.runtime.execution import ExecutionCoordinator, RunExecutionSupervisor
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.runtime.workflows import WorkflowStore
@@ -41,6 +41,11 @@ def journal() -> Journal:
 @lru_cache
 def execution_coordinator() -> ExecutionCoordinator:
     return ExecutionCoordinator.for_database(local_database())
+
+
+@lru_cache
+def run_execution_supervisor() -> RunExecutionSupervisor:
+    return RunExecutionSupervisor()
 
 
 @lru_cache
@@ -101,7 +106,11 @@ def fleet_service() -> FleetService:
 @lru_cache
 def run_manager() -> FleetRunManager:
     return FleetRunManager(
-        fleet_service(), capability_executor(), journal(), execution_coordinator()
+        fleet_service(),
+        capability_executor(),
+        journal(),
+        execution_coordinator(),
+        run_execution_supervisor(),
     )
 
 

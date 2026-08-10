@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from uv_fleet.core.errors import TargetSelectionError
 from uv_fleet.core.migration_detection import detect_migration_candidate
 from uv_fleet.core.vocabulary import FleetScope, MigrationReadiness
 from uv_fleet.core.models.migration import AdoptUvPreview
@@ -49,9 +50,9 @@ class MigrationService:
             found = {item.repository.repository_id for item in selected}
             missing = repository_ids - found
             if missing:
-                raise ValueError("Requested repositories are not safe automatic Adopt UV targets: " + ", ".join(sorted(missing)))
+                raise TargetSelectionError("Requested repositories are not safe automatic Adopt UV targets: " + ", ".join(sorted(missing)))
         if not selected:
-            raise ValueError("No repositories are currently safe for automatic Adopt UV migration")
+            raise TargetSelectionError("No repositories are currently safe for automatic Adopt UV migration")
         return [RepositoryCatalogEntry(repository=item.repository, scope=FleetScope.INCLUDED) for item in selected]
 
     @staticmethod

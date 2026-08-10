@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import make_operation_report
+from uv_fleet.core.errors import InvalidRunTransition
 from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, OperationAction
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.run import FleetRunDetail, FleetRunEvent
@@ -43,11 +44,11 @@ def test_projection_rejects_non_contiguous_or_time_reversed_history(tmp_path: Pa
     now = utc_now()
     queued = FleetRunEvent(sequence=1, fleet_run_id="fleet-bad", event_type=FleetRunEventType.RUN_QUEUED, action=OperationAction.INIT, generated_at=now)
     bad_sequence = FleetRunEvent(sequence=3, fleet_run_id="fleet-bad", event_type=FleetRunEventType.TARGETS_CAPTURED, targets=[identity], generated_at=now)
-    with pytest.raises(ValueError, match="contiguous"):
+    with pytest.raises(InvalidRunTransition, match="contiguous"):
         project_fleet_run([queued, bad_sequence], lambda _: None)
 
     reversed_time = FleetRunEvent(sequence=2, fleet_run_id="fleet-bad", event_type=FleetRunEventType.TARGETS_CAPTURED, targets=[identity], generated_at=now - timedelta(seconds=1))
-    with pytest.raises(ValueError, match="nondecreasing"):
+    with pytest.raises(InvalidRunTransition, match="nondecreasing"):
         project_fleet_run([queued, reversed_time], lambda _: None)
 
 
@@ -58,7 +59,7 @@ def test_projection_rejects_event_after_terminal_state() -> None:
         FleetRunEvent(sequence=2, fleet_run_id="fleet-terminal", event_type=FleetRunEventType.RUN_FAILED, error="boom", generated_at=now),
         FleetRunEvent(sequence=3, fleet_run_id="fleet-terminal", event_type=FleetRunEventType.RUN_FAILED, error="again", generated_at=now),
     ]
-    with pytest.raises(ValueError, match="terminal"):
+    with pytest.raises(InvalidRunTransition, match="terminal"):
         project_fleet_run(events, lambda _: None)
 
 

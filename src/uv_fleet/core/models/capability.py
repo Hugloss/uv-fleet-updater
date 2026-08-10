@@ -16,8 +16,8 @@ class CapabilityTargetKind(StrEnum):
     DEPENDENCY_GROUP = "DEPENDENCY_GROUP"
 
 
-class CapabilityDescriptor(BaseModel):
-    """Public, immutable description of one supported execution capability."""
+class CapabilityInfo(BaseModel):
+    """Public projection of the canonical capability definition."""
 
     capability_id: str
     action: OperationAction

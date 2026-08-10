@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from uv_fleet.core.errors import SecurityRunNotFound
 from uv_fleet.core.vocabulary import FleetScope, OperationAction, ResultFreshness, UvRecipeId
 from uv_fleet.core.models.security import FleetSbomBundle, FleetSbomDocument, FleetSecurityFinding, FleetSecuritySummary
 from uv_fleet.core.models.target import UvRecipeTarget
@@ -76,7 +77,7 @@ class SecurityService:
         detail = state.journal.run_detail(fleet_run_id)
         target = UvRecipeTarget(recipe=UvRecipeId.SBOM)
         if detail is None or detail.run.action is not OperationAction.RECIPE or detail.run.target != target:
-            raise KeyError(f"Unknown SBOM fleet run: {fleet_run_id}")
+            raise SecurityRunNotFound(f"Unknown SBOM fleet run: {fleet_run_id}")
         documents: list[FleetSbomDocument] = []
         for report in detail.operations:
             recipe = report.recipe

@@ -4,8 +4,8 @@ import { withRefreshOutcome, type WriteCommandResult } from "@/domain/mutations/
 
 describe("withRefreshOutcome", () => {
   it("promotes a saved write when the canonical refresh fails", () => {
-    const result: WriteCommandResult<number> = { outcome: "saved", value: 7 };
-    expect(withRefreshOutcome(result, false)).toEqual({ outcome: "saved-refresh-required", value: 7 });
+    const result: WriteCommandResult<number> = { outcome: "saved", value: 7, causalityRevision: 2 };
+    expect(withRefreshOutcome(result, false)).toEqual({ outcome: "saved-refresh-required", value: 7, causalityRevision: 2 });
   });
 
   it("preserves failed write outcomes", () => {

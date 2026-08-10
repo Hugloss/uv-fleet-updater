@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from uv_fleet.core.capabilities import capability_for
+from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.vocabulary import (
     CommandSafety,
     OperationAction,
@@ -20,7 +20,7 @@ class WorkflowStep(BaseModel):
     @model_validator(mode="after")
     def validate_capability(self) -> "WorkflowStep":
         capability = capability_for(self.action, self.target)
-        if not capability.descriptor.fleet_supported:
+        if not capability.fleet_supported:
             raise ValueError(f"Workflow capability is not fleet-supported: {capability.capability_id}")
         if self.repository_ids is not None and len(self.repository_ids) != len(set(self.repository_ids)):
             raise ValueError("Workflow repository_ids must be unique")
@@ -93,7 +93,7 @@ def _validate_schedule(
     unsafe = [
         capability_for(step.action, step.target).capability_id
         for step in steps
-        if capability_for(step.action, step.target).descriptor.safety is not CommandSafety.READ_ONLY
+        if capability_for(step.action, step.target).safety is not CommandSafety.READ_ONLY
     ]
     if unsafe:
         raise ValueError(

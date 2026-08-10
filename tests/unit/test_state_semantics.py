@@ -1,4 +1,4 @@
-from uv_fleet.core.capabilities import capability_for
+from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.vocabulary import (
     FleetRunStatus,
     FleetVerdict,
@@ -33,12 +33,12 @@ def test_operation_capabilities_are_registry_owned() -> None:
     plan = capability_for(OperationAction.PLAN)
     update = capability_for(OperationAction.UPDATE)
     git_ready = capability_for(OperationAction.GIT_READY)
-    assert init.descriptor.fleet_supported is True
-    assert init.descriptor.parallel_safe is True
-    assert init.descriptor.requires_ready_init is False
-    assert plan.descriptor.requires_ready_init is True
-    assert update.descriptor.parallel_safe is False
-    assert git_ready.descriptor.fleet_supported is False
+    assert init.fleet_supported is True
+    assert init.parallel_safe is True
+    assert init.requires_ready_init is False
+    assert plan.requires_ready_init is True
+    assert update.parallel_safe is False
+    assert git_ready.fleet_supported is False
 
 
 def test_run_terminality_is_canonical() -> None:

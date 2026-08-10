@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from uv_fleet.api.dependencies import filesystem_service
 from uv_fleet.services.filesystem import FilesystemService
@@ -18,9 +18,6 @@ def browse(
     path: str | None = None,
     service: FilesystemService = Depends(filesystem_service),
 ) -> BrowseResponse:
-    try:
-        current, directories = service.browse(path)
-    except (OSError, NotADirectoryError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    current, directories = service.browse(path)
     parent = None if current.parent == current else str(current.parent)
     return BrowseResponse(path=str(current), parent=parent, directories=[str(item) for item in directories])

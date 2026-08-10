@@ -28,17 +28,24 @@ def check_journal_contract() -> list[Violation]:
     for required in (
         "class Journal", "self._database.transaction(write=True)", "def read_view(", "def commit_operation(",
         "project_fleet_run([*run_events, candidate], resolver)",
-        'self._append(connection, "FLEET_OPERATION", report=canonical, event=candidate)', "INSERT INTO journal_entries",
+        "JournalFactCodec.encode(report=report, event=event)", "previous_hash", "fact_hash", "INSERT INTO journal_entries",
     ):
         if required not in journal_text:
             violations.append(Violation(journal_path, f"durable journal SSOT is missing {required!r}"))
 
-    for required in (
-        "class JournalReadView", "revision: int", "session_id: str", "entry.session_id != self.session_id",
-        "result_freshness(action, later_actions)", "def latest_run_details(", "completed_operation_ids(run_events)",
-    ):
+    for required in ("class JournalReadView", "revision: int", "session_id: str", "JournalProjectionContext"):
         if required not in view_text:
             violations.append(Violation(view_path, f"immutable journal read view is missing {required!r}"))
+    projection_path = PYTHON_ROOT / "runtime" / "journal_projection_context.py"
+    projection_text = projection_path.read_text(encoding="utf-8")
+    for required in ("class JournalProjectionContext", "entry.session_id != self.session_id", "result_freshness(action, later_actions)", "completed_operation_ids(list(run_events))"):
+        if required not in projection_text:
+            violations.append(Violation(projection_path, f"request-local journal projection context is missing {required!r}"))
+    for forbidden in ("sqlite3", "INSERT ", "UPDATE ", "DELETE ", "transaction(write=True"):
+        if forbidden in projection_text:
+            violations.append(Violation(projection_path, "JournalProjectionContext must remain request-local derived state, never durable authority"))
+    if "JournalProjectionContext.build(entries, session_id)" not in journal_text:
+        violations.append(Violation(journal_path, "each JournalReadView must be created from exactly one request-local projection context"))
     for forbidden in ("append(", "commit_operation", "sqlite3", "_lock"):
         if forbidden in view_text:
             violations.append(Violation(view_path, f"journal read view must remain projection-only; forbids {forbidden!r}"))

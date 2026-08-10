@@ -1,31 +1,31 @@
 from __future__ import annotations
 
-from uv_fleet.core.capabilities import recipe_capability, recipe_capability_policies
+from uv_fleet.core.capability_registry import recipe_capability, recipe_capability_definitions
 from uv_fleet.core.vocabulary import UvRecipeId
 from uv_fleet.core.models.recipe import UvRecipeSpec
 
 
 def _model(recipe: UvRecipeId) -> UvRecipeSpec:
-    descriptor = recipe_capability(recipe).descriptor
-    assert descriptor.safety is not None
+    definition = recipe_capability(recipe)
+    assert definition.safety is not None
     return UvRecipeSpec(
-        capability_id=descriptor.capability_id,
+        capability_id=definition.capability_id,
         recipe=recipe,
-        label=descriptor.label,
-        description=descriptor.description,
-        safety=descriptor.safety,
-        parallel_safe=descriptor.parallel_safe,
-        requires_uv_project=descriptor.requires_uv_project,
-        produces_security_findings=descriptor.produces_security_findings,
-        produces_sbom=descriptor.produces_sbom,
+        label=definition.label,
+        description=definition.description,
+        safety=definition.safety,
+        parallel_safe=definition.parallel_safe,
+        requires_uv_project=definition.requires_uv_project,
+        produces_security_findings=definition.produces_security_findings,
+        produces_sbom=definition.produces_sbom,
     )
 
 
 def recipe_specs() -> list[UvRecipeSpec]:
     return [
-        _model(policy.descriptor.recipe)
-        for policy in recipe_capability_policies()
-        if policy.descriptor.recipe is not None
+        _model(policy.recipe)
+        for policy in recipe_capability_definitions()
+        if policy.recipe is not None
     ]
 
 

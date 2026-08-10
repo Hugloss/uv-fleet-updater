@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from uv_fleet.api.dependencies import (
     campaign_service,
@@ -9,12 +9,11 @@ from uv_fleet.api.dependencies import (
     run_manager,
     security_service,
 )
-from uv_fleet.api.errors import problem
 from uv_fleet.api.schemas.fleet import FleetRunRequest
 from uv_fleet.core.models.campaign import DependencyCampaignPreview
 from uv_fleet.core.models.group_campaign import DependencyGroupCampaignPreview
 from uv_fleet.core.models.python_campaign import PythonCampaignPreview
-from uv_fleet.core.models.target import DependencyGroupTarget, PythonTarget
+from uv_fleet.core.target_factory import dependency_group_target_from_input, python_target_from_input
 from uv_fleet.core.models.command_center import FleetCommandCenter
 from uv_fleet.core.models.migration import AdoptUvPreview
 from uv_fleet.core.models.security import FleetSbomBundle, FleetSecuritySummary
@@ -46,10 +45,7 @@ def dependency_campaign_preview(
     package: str,
     service: DependencyCampaignService = Depends(dependency_campaign_service),
 ) -> DependencyCampaignPreview:
-    try:
-        return service.preview(package)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.preview(package)
 
 
 @router.get("/campaigns/python/{version}", response_model=PythonCampaignPreview)
@@ -58,16 +54,9 @@ def python_campaign_preview(
     minimum_supported: bool = False,
     service: CampaignService = Depends(campaign_service),
 ) -> PythonCampaignPreview:
-    from uv_fleet.core.vocabulary import PythonCampaignMode
-    try:
-        return service.python_preview(
-            PythonTarget(
-                version=version,
-                mode=(PythonCampaignMode.MINIMUM_SUPPORTED if minimum_supported else PythonCampaignMode.DEVELOPMENT),
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.python_preview(
+        python_target_from_input(version, minimum_supported=minimum_supported)
+    )
 
 
 @router.get("/campaigns/group/{group}", response_model=DependencyGroupCampaignPreview)
@@ -75,10 +64,7 @@ def dependency_group_campaign_preview(
     group: str,
     service: CampaignService = Depends(campaign_service),
 ) -> DependencyGroupCampaignPreview:
-    try:
-        return service.group_preview(DependencyGroupTarget(group=group))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.group_preview(dependency_group_target_from_input(group))
 
 
 @router.get("/recipes", response_model=FleetCommandCenter)
@@ -100,10 +86,7 @@ def fleet_sbom(
     fleet_run_id: str,
     service: SecurityService = Depends(security_service),
 ) -> FleetSbomBundle:
-    try:
-        return service.sbom_bundle(fleet_run_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return service.sbom_bundle(fleet_run_id)
 
 
 @router.get("/adopt-uv", response_model=AdoptUvPreview)
@@ -127,20 +110,11 @@ def start_fleet_run(
     request: FleetRunRequest,
     manager: FleetRunManager = Depends(run_manager),
 ) -> FleetRunState:
-    try:
-        return manager.start(
-            request.action,
-            target=request.target,
-            repository_ids=set(request.repository_ids) if request.repository_ids is not None else None,
-        )
-    except ValueError as exc:
-        busy = "already" in str(exc).lower() or "active" in str(exc).lower()
-        raise problem(
-            "EXECUTION_BUSY" if busy else "RUN_ADMISSION_REJECTED",
-            str(exc),
-            status_code=409 if busy else 400,
-            retryable=busy,
-        ) from exc
+    return manager.start(
+        request.action,
+        target=request.target,
+        repository_ids=set(request.repository_ids) if request.repository_ids is not None else None,
+    )
 
 
 @router.post("/runs/{fleet_run_id}/cancel", response_model=FleetRunState, status_code=202)
@@ -148,22 +122,14 @@ def cancel_fleet_run(
     fleet_run_id: str,
     manager: FleetRunManager = Depends(run_manager),
 ) -> FleetRunState:
-    try:
-        return manager.cancel(fleet_run_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise problem("RUN_NOT_CANCELLABLE", str(exc), status_code=409) from exc
+    return manager.cancel(fleet_run_id)
 
 @router.get("/runs/{fleet_run_id}", response_model=FleetRunDetail)
 def get_fleet_run(
     fleet_run_id: str,
     manager: FleetRunManager = Depends(run_manager),
 ) -> FleetRunDetail:
-    try:
-        return manager.get(fleet_run_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return manager.get(fleet_run_id)
 
 
 @router.get("/runs/{fleet_run_id}/events", response_model=FleetRunEventBatch)
@@ -172,7 +138,4 @@ def fleet_run_events(
     after: int = Query(default=0, ge=0),
     manager: FleetRunManager = Depends(run_manager),
 ) -> FleetRunEventBatch:
-    try:
-        return manager.events(fleet_run_id, after)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return manager.events(fleet_run_id, after)

@@ -51,7 +51,7 @@ def check_product_workflow_contract() -> list[Violation]:
 
     fleet = PYTHON_ROOT / "services" / "fleet.py"
     fleet_text = fleet.read_text(encoding="utf-8")
-    for token in ("capability_for(action, target)", "CapabilityTargetSelector", "CapabilityPrerequisite"):
+    for token in ("capability_for(action, target)", "FleetCapabilityAdmission"):
         if token not in fleet_text:
             violations.append(Violation(fleet, "fleet admission must be driven by canonical capability policy"))
 
@@ -89,8 +89,8 @@ def check_product_workflow_contract() -> list[Violation]:
         (command_service, "journal.current(", "fleet recipes must project from target-aware journal facts"),
         (security_service, "journal.current(", "security aggregation must project from UV audit journal facts"),
         (migration_service, "preview_from(self, state: LocalStateReadView)", "migration preview must use a pinned durable state cut"),
-        (capability_executor, "capability_for(action, target)", "capability execution must resolve through the capability registry"),
-        (capability_executor, "self._adapters[capability.runner_kind]", "capability execution must dispatch from the canonical runner kind"),
+        (capability_executor, "capability_for(request.action, request.target)", "capability execution must resolve through the capability registry"),
+        (capability_executor, "self._adapters.resolve(capability)", "capability execution must dispatch through the typed adapter resolver"),
         (capability_executor, "self._journal.commit_operation(result.report)", "CapabilityExecutor must commit the canonical operation report"),
     ):
         if token not in path.read_text(encoding="utf-8"):

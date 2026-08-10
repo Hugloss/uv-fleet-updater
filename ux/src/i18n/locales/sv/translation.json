@@ -795,7 +795,10 @@
     "emptyTitle": "Inga hanterade fel",
     "emptyMessage": "Den här sessionen har ingen registrerad applikationsdiagnostik.",
     "occurrences": "Inträffade {{count}} gång",
-    "occurrences_other": "Inträffade {{count}} gånger"
+    "occurrences_other": "Inträffade {{count}} gånger",
+    "scope": "Omfattning: {{scope}}",
+    "requestId": "Begäran: {{requestId}}",
+    "causalityRevision": "Kausalitetsrevision: {{revision}}"
   },
   "mutationFeedback": {
     "savedRefreshTitle": "Sparat — uppdatering behövs",

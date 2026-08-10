@@ -7,12 +7,41 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from uv_fleet.api.correlation import request_id
+from uv_fleet.core.errors import (
+    CapabilityUnavailable,
+    DatabaseSchemaMismatch,
+    DurableStateBusy,
+    ExecutionBusy,
+    FilesystemBrowseError,
+    FleetDomainError,
+    InvalidRequest,
+    InvalidRunTransition,
+    JournalCorruption,
+    JournalConflict,
+    LeaseLost,
+    LocationNotDirectory,
+    OperationCancelled,
+    OperationNotFound,
+    OperationSuperseded,
+    RepositoryNotManaged,
+    ResourceNotFound,
+    RunNotFound,
+    SecurityRunNotFound,
+    StateConflict,
+    StateMetadataMissing,
+    TargetSelectionError,
+    WorkflowExecutionActive,
+    WorkflowNotFound,
+)
+
 
 class ApiErrorResponse(BaseModel):
     code: str
     message: str
     retryable: bool = False
     details: dict[str, Any] = Field(default_factory=dict)
+    request_id: str | None = None
 
 
 def common_error_responses() -> dict[int | str, dict[str, object]]:
@@ -24,7 +53,7 @@ def common_error_responses() -> dict[int | str, dict[str, object]]:
     }
 
 
-async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     detail = exc.detail
     if isinstance(detail, dict) and "code" in detail and "message" in detail:
         payload = ApiErrorResponse.model_validate(detail)
@@ -34,16 +63,66 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
             message=str(detail),
             retryable=exc.status_code in {408, 429, 503},
         )
+    payload.request_id = request_id(request)
     return JSONResponse(status_code=exc.status_code, content=payload.model_dump(mode="json"))
 
 
-async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     payload = ApiErrorResponse(
         code="VALIDATION_ERROR",
         message="Request validation failed",
         details={"errors": exc.errors()},
+        request_id=request_id(request),
     )
     return JSONResponse(status_code=422, content=payload.model_dump(mode="json"))
+
+
+async def domain_exception_handler(request: Request, exc: FleetDomainError) -> JSONResponse:
+    status_code = _domain_status(exc)
+    payload = ApiErrorResponse(
+        code=exc.code,
+        message=str(exc),
+        retryable=exc.retryable,
+        request_id=request_id(request),
+    )
+    return JSONResponse(status_code=status_code, content=payload.model_dump(mode="json"))
+
+
+def _domain_status(exc: FleetDomainError) -> int:
+    if isinstance(
+        exc,
+        (
+            ResourceNotFound,
+            RunNotFound,
+            OperationNotFound,
+            RepositoryNotManaged,
+            WorkflowNotFound,
+            SecurityRunNotFound,
+        ),
+    ):
+        return 404
+    if isinstance(exc, (CapabilityUnavailable, InvalidRequest, LocationNotDirectory, FilesystemBrowseError)):
+        return 400
+    if isinstance(
+        exc,
+        (
+            StateConflict,
+            DurableStateBusy,
+            WorkflowExecutionActive,
+            InvalidRunTransition,
+            JournalConflict,
+            ExecutionBusy,
+    FilesystemBrowseError,
+            LeaseLost,
+            OperationCancelled,
+            OperationSuperseded,
+            TargetSelectionError,
+        ),
+    ):
+        return 409
+    if isinstance(exc, (JournalCorruption, DatabaseSchemaMismatch, StateMetadataMissing)):
+        return 500
+    return 400
 
 
 def problem(code: str, message: str, *, status_code: int, retryable: bool = False) -> HTTPException:

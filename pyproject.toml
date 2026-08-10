@@ -1,6 +1,6 @@
 [project]
 name = "uv-fleet-updater"
-version = "51.0.0"
+version = "64.0.0"
 description = "Local fleet dependency maintenance for Python/uv repositories"
 readme = "README.md"
 requires-python = ">=3.12"

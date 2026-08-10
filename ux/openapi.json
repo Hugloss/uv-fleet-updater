@@ -54,6 +54,17 @@
             "title": "Message",
             "type": "string"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "retryable": {
             "default": false,
             "title": "Retryable",
@@ -201,8 +212,8 @@
         "title": "BrowseResponse",
         "type": "object"
       },
-      "CapabilityDescriptor": {
-        "description": "Public, immutable description of one supported execution capability.",
+      "CapabilityInfo": {
+        "description": "Public projection of the canonical capability definition.",
         "properties": {
           "action": {
             "$ref": "#/components/schemas/OperationAction"
@@ -285,7 +296,7 @@
           "requires_uv_project",
           "requires_ready_init"
         ],
-        "title": "CapabilityDescriptor",
+        "title": "CapabilityInfo",
         "type": "object"
       },
       "CapabilityTargetKind": {
@@ -4506,7 +4517,7 @@
   },
   "info": {
     "title": "UV Fleet API",
-    "version": "51.0.0"
+    "version": "64.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4520,7 +4531,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CapabilityDescriptor"
+                    "$ref": "#/components/schemas/CapabilityInfo"
                   },
                   "title": "Response Capabilities Api Capabilities Get",
                   "type": "array"

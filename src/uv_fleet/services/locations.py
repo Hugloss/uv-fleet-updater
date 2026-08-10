@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from uv_fleet.core.errors import LocationNotDirectory
 from uv_fleet.runtime.state import LocalState
 
 
@@ -17,7 +18,7 @@ class LocationService:
     def add(self, path: Path) -> list[Path]:
         resolved = path.expanduser().resolve()
         if not resolved.is_dir():
-            raise NotADirectoryError(str(resolved))
+            raise LocationNotDirectory("Location must be an existing directory")
         return self._state.add_location(resolved)
 
     def remove(self, path: Path) -> list[Path]:

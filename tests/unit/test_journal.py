@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from uv_fleet.core.errors import InvalidRunTransition, RunNotFound
 from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetRunEventType,
@@ -77,7 +78,7 @@ def test_failed_fleet_commit_persists_neither_report_nor_completion_event(tmp_pa
     wrong = operation(identity, OperationAction.UPDATE, "run-1", "op-wrong")
     before = journal.run_events("run-1")
 
-    with pytest.raises(ValueError, match="action"):
+    with pytest.raises(InvalidRunTransition, match="action"):
         journal.commit_operation(wrong)
 
     assert journal.operation("op-wrong") is None
@@ -91,7 +92,7 @@ def test_fleet_report_cannot_be_committed_without_owning_run(tmp_path: Path) -> 
     identity = RepositoryIdentity(name="api", path=tmp_path / "api")
     report = operation(identity, OperationAction.INIT, "missing-run", "op-orphan")
 
-    with pytest.raises(KeyError, match="Unknown fleet run"):
+    with pytest.raises(RunNotFound, match="Unknown fleet run"):
         journal.commit_operation(report)
 
     assert journal.operation("op-orphan") is None
@@ -117,7 +118,7 @@ def test_run_targets_are_immutable_and_own_progress_total(tmp_path: Path) -> Non
     state = journal.capture_targets("run-targets", [first, second])
 
     assert state.progress.total == 2
-    with pytest.raises(ValueError, match="exactly once"):
+    with pytest.raises(InvalidRunTransition, match="exactly once"):
         journal.capture_targets("run-targets", [first])
 
 
@@ -131,7 +132,7 @@ def test_run_cannot_complete_before_every_target_has_committed_result(tmp_path: 
     journal.start_repository("run-incomplete", first.repository_id)
     journal.commit_operation(operation(first, OperationAction.INIT, "run-incomplete", "op-first"))
 
-    with pytest.raises(ValueError, match="every captured target"):
+    with pytest.raises(InvalidRunTransition, match="every captured target"):
         journal.complete_run("run-incomplete")
 
 
@@ -268,8 +269,34 @@ def test_targeted_fleet_commit_rejects_operation_for_different_dependency(tmp_pa
     )
     before = journal.run_events("run-targeted")
 
-    with pytest.raises(ValueError, match="target"):
+    with pytest.raises(InvalidRunTransition, match="target"):
         journal.commit_operation(report)
 
     assert journal.operation("op-target-mismatch") is None
     assert journal.run_events("run-targeted").events == before.events
+
+
+def test_pinned_read_view_folds_each_run_once_then_reuses_projection_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    journal = Journal(LocalDatabase(tmp_path / "projection-context.db"))
+    identity = RepositoryIdentity(name="api", path=tmp_path / "api")
+    _complete_run(journal, identity, run_id="run-1", action=OperationAction.INIT, operation_id="op-1")
+    _complete_run(journal, identity, run_id="run-2", action=OperationAction.PLAN, operation_id="op-2")
+
+    import uv_fleet.runtime.journal_projection_context as projection_context
+
+    original = projection_context.project_fleet_run
+    calls = 0
+
+    def counting_projection(events, resolver):
+        nonlocal calls
+        calls += 1
+        return original(events, resolver)
+
+    monkeypatch.setattr(projection_context, "project_fleet_run", counting_projection)
+    view = journal.read_view()
+    assert calls == 2
+
+    assert view.run_detail("run-1") is not None
+    assert view.latest_run_detail(OperationAction.PLAN) is not None
+    assert len(view.run_history().items) == 2
+    assert calls == 2

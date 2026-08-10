@@ -30,14 +30,14 @@ def check_execution_contract() -> list[Violation]:
 
     for required in (
         "class SQLiteExecutionLeaseStore", "def acquire_direct(", "def acquire_fleet(", "def heartbeat(",
-        "def request_cancel(", "def cancellation_requested(", "def release(", "revisioned=False", "LEASE_TIMEOUT",
+        "def request_cancel(", "def cancellation_requested(", "def release(", "revisioned=False", "LeasePolicy",
     ):
         if required not in lease_text:
             violations.append(Violation(lease_path, f"private SQLite lease contract missing {required!r}"))
 
     for required in (
         "class ExecutionCoordinator", "class ExecutionSession", "def reserve_direct(", "def reserve_fleet(",
-        "def activate(", "def request_cancel(", "SQLiteExecutionLeaseStore",
+        "def activate(", "def request_cancel(", "ExecutionLeaseStore", "SQLiteExecutionLeaseStore",
     ):
         if required not in coordinator_text:
             violations.append(Violation(coordinator_path, f"execution coordinator contract missing {required!r}"))
@@ -48,18 +48,66 @@ def check_execution_contract() -> list[Violation]:
 
     for required in (
         "class CapabilityExecutor", "self._execution.reserve_direct()", "session.assert_fleet_owner(fleet_run_id)",
-        "session.assert_owner()", "self._journal.commit_operation(result.report)", "capability_for(action, target)",
+        "session.assert_owner()", "self._journal.commit_operation(result.report)", "capability_for(request.action, request.target)",
     ):
         if required not in executor_text:
             violations.append(Violation(executor_path, f"CapabilityExecutor contract missing {required!r}"))
 
+    adapter_path = PYTHON_ROOT / "core" / "ports" / "capability_adapter.py"
+    adapter_text = adapter_path.read_text(encoding="utf-8")
+    for required in ("class CapabilityExecutionRequest", "class CapabilityAdapter(Protocol)", "class CapabilityAdapterResolver(Protocol)", "def execute(", "def resolve("):
+        if required not in adapter_text:
+            violations.append(Violation(adapter_path, f"typed capability adapter port missing {required!r}"))
+    if "CapabilityAdapters" in executor_text or "Adapter = Callable" in executor_text:
+        violations.append(Violation(executor_path, "loose/test-only capability adapter seams must not return to production"))
+    adapter_index = executor_text.find("adapter.execute(request)")
+    owner_index = executor_text.find("session.assert_owner()", adapter_index)
+    commit_index = executor_text.find("self._journal.commit_operation(result.report)", owner_index)
+    if min(adapter_index, owner_index, commit_index) < 0 or not adapter_index < owner_index < commit_index:
+        violations.append(Violation(executor_path, "safety order must remain adapter execute -> ownership re-check -> journal commit"))
+
+    errors_path = PYTHON_ROOT / "core" / "errors.py"
+    errors_text = errors_path.read_text(encoding="utf-8")
+    for required in (
+        "class FleetDomainError", "class InvalidRunTransition", "class RunNotFound",
+        "class OperationNotFound", "class CapabilityUnavailable", "class TargetSelectionError",
+        "class JournalConflict", "class ExecutionBusy", "class LeaseLost", "class OwnershipLost",
+        "class OperationSuperseded", "class OperationCancelled",
+    ):
+        if required not in errors_text:
+            violations.append(Violation(errors_path, f"execution domain error hierarchy missing {required!r}"))
+
     for required in (
         "self._execution.reserve_fleet(fleet_run_id)", "self._journal.request_cancel(fleet_run_id)",
         "self._journal.cancel_run(fleet_run_id)", "self._execution.request_cancel(fleet_run_id)",
-        "self._executor.run_fleet(",
+        "self._run_execution.execute(",
     ):
         if required not in manager_text:
-            violations.append(Violation(manager_path, f"fleet lifecycle contract missing {required!r}"))
+            violations.append(Violation(manager_path, f"fleet admission/cancellation contract missing {required!r}"))
+
+    run_execution = PYTHON_ROOT / "services" / "fleet_run_execution.py"
+    target_execution = PYTHON_ROOT / "services" / "fleet_target_execution.py"
+    run_execution_text = run_execution.read_text(encoding="utf-8")
+    target_execution_text = target_execution.read_text(encoding="utf-8")
+    for token in ("class FleetRunExecution", "self._execution.activate(ticket)", "self._journal.start_run(", "self._targets.execute(", "self._terminalize("):
+        if token not in run_execution_text:
+            violations.append(Violation(run_execution, f"structured Fleet run execution owner missing {token!r}"))
+    for token in ("class FleetTargetExecution", "ThreadPoolExecutor", "self._executor.run_fleet(", "session.cancel_requested()"):
+        if token not in target_execution_text:
+            violations.append(Violation(target_execution, f"repository-target execution owner missing {token!r}"))
+    for forbidden in ("ThreadPoolExecutor", "_execute_targets", "_execute_one", "_terminalize"):
+        if forbidden in manager_text:
+            violations.append(Violation(manager_path, f"FleetRunManager must remain admission/query/cancel-only; forbids {forbidden!r}"))
+
+    supervisor_path = PYTHON_ROOT / "runtime" / "execution" / "run_supervisor.py"
+    supervisor_text = supervisor_path.read_text(encoding="utf-8")
+    for required in ("class RunExecutionSupervisor", "ThreadPoolExecutor", "def submit(", "def shutdown("):
+        if required not in supervisor_text:
+            violations.append(Violation(supervisor_path, f"structured run supervisor missing {required!r}"))
+    if "Thread(" in manager_text or "daemon=True" in manager_text:
+        violations.append(Violation(manager_path, "FleetRunManager must not own unmanaged daemon threads"))
+    if "self._supervisor.submit(" not in manager_text:
+        violations.append(Violation(manager_path, "FleetRunManager must submit lifecycle work through RunExecutionSupervisor"))
 
     for required in ("subprocess.Popen(", "start_new_session=", "_terminate_process_group(process)"):
         if required not in command_text:

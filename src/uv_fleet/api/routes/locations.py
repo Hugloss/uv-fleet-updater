@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from uv_fleet.api.dependencies import location_service
@@ -27,12 +27,7 @@ def add_location(
     request: LocationRequest,
     service: LocationService = Depends(location_service),
 ) -> LocationsResponse:
-    try:
-        locations = service.add(Path(request.path))
-    except NotADirectoryError as exc:
-        raise HTTPException(status_code=400, detail="Location must be an existing directory") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    locations = service.add(Path(request.path))
     return LocationsResponse(locations=[str(item) for item in locations])
 
 
@@ -41,8 +36,5 @@ def remove_location(
     request: LocationRequest,
     service: LocationService = Depends(location_service),
 ) -> LocationsResponse:
-    try:
-        locations = service.remove(Path(request.path))
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    locations = service.remove(Path(request.path))
     return LocationsResponse(locations=[str(item) for item in locations])

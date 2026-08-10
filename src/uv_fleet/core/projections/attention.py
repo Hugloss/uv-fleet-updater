@@ -1,18 +1,22 @@
 from __future__ import annotations
 
-from uv_fleet.core.vocabulary import FleetScope, RiskLevel
 from uv_fleet.core.models.attention import AttentionGroup, AttentionRepository, FleetAttention
 from uv_fleet.core.models.explanation import ReasonCode, reason_semantics
-from uv_fleet.core.models.fleet import FleetRepository
+from uv_fleet.core.projections.fleet_context import FleetProjectionContext
+from uv_fleet.core.vocabulary import RiskLevel
 
 
-def build_fleet_attention(repositories: list[FleetRepository]) -> FleetAttention:
-    """Group current unresolved repository guidance; resolved issues disappear automatically."""
+def build_fleet_attention(context: FleetProjectionContext) -> FleetAttention:
+    """Group current unresolved repository guidance from one indexed fleet cut."""
     groups: dict[ReasonCode, list[AttentionRepository]] = {}
-    included = [repo for repo in repositories if repo.scope is FleetScope.INCLUDED]
     healthy = 0
-    healthy_codes = {ReasonCode.READY, ReasonCode.DEPENDENCIES_UPDATED, ReasonCode.NO_UPDATES, ReasonCode.REVIEW_PREPARED}
-    for repo in included:
+    healthy_codes = {
+        ReasonCode.READY,
+        ReasonCode.DEPENDENCIES_UPDATED,
+        ReasonCode.NO_UPDATES,
+        ReasonCode.REVIEW_PREPARED,
+    }
+    for repo in context.included:
         explanation = repo.guidance
         if explanation.reason_code in healthy_codes:
             healthy += 1
@@ -42,4 +46,8 @@ def build_fleet_attention(repositories: list[FleetRepository]) -> FleetAttention
             )
         )
     projected.sort(key=lambda group: (risk_order[group.risk], group.reason_code.value))
-    return FleetAttention(healthy=healthy, action_required=sum(len(g.repositories) for g in projected), groups=projected)
+    return FleetAttention(
+        healthy=healthy,
+        action_required=sum(len(group.repositories) for group in projected),
+        groups=projected,
+    )

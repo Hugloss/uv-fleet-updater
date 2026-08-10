@@ -6,6 +6,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from uv_fleet.core.errors import StateMetadataMissing
+
 DEFAULT_REASON = "Excluded by user"
 DEFAULT_DATABASE_NAME = "uv-fleet.db"
 
@@ -49,7 +51,7 @@ def ensure_exclusion_schema(connection: sqlite3.Connection) -> None:
 def read_state_revision(connection: sqlite3.Connection) -> int:
     row = connection.execute("SELECT revision FROM state_metadata WHERE singleton = 1").fetchone()
     if row is None:
-        raise RuntimeError("UV Fleet state metadata is missing")
+        raise StateMetadataMissing("UV Fleet state metadata is missing")
     return int(row[0])
 
 

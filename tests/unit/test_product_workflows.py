@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from uv_fleet.core.errors import TargetSelectionError
 from uv_fleet.core.vocabulary import (
     DependencyKind,
     ExecutionStatus,
@@ -247,7 +248,7 @@ def test_review_preparation_disappears_when_exact_update_is_invalidated(tmp_path
     invalidated = fleet.snapshot()
 
     assert invalidated.review_preparation is None
-    with pytest.raises(ValueError, match="verified dependency changes ready for review"):
+    with pytest.raises(TargetSelectionError, match="verified dependency changes ready for review"):
         manager.start(
             OperationAction.PREPARE_REVIEW,
             target=target,

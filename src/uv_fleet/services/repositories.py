@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from uv_fleet.core.errors import RepositoryNotManaged
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
 from uv_fleet.runtime.state import LocalState, LocalStateReadView
 from uv_fleet.services.discovery import DiscoveryService
@@ -20,7 +21,7 @@ class RepositoryService:
         requested = Path(raw_path).expanduser().resolve()
         managed = {entry.repository.path.resolve() for entry in self.list()}
         if requested not in managed:
-            raise ValueError("Repository is not inside a configured UV Fleet location")
+            raise RepositoryNotManaged("Repository is not inside a configured UV Fleet location")
         return requested
 
     def exclude(self, raw_path: str, reason: str) -> RepositoryCatalogEntry:
@@ -42,5 +43,5 @@ class RepositoryService:
             None,
         )
         if match is None:
-            raise ValueError("Repository is no longer inside a configured UV Fleet location")
+            raise RepositoryNotManaged("Repository is no longer inside a configured UV Fleet location")
         return match

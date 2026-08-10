@@ -36,7 +36,7 @@ from uv_fleet.core.models.provenance import OperationProvenance
 from uv_fleet.core.models.migration import MigrationResult
 from uv_fleet.core.models.recipe import UvRecipeResult
 from uv_fleet.core.models.repository import RepositoryIdentity
-from uv_fleet.core.capabilities import validate_operation_intent
+from uv_fleet.core.capability_registry import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.policy import OPERATION_SCHEMA_VERSION
 

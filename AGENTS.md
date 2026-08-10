@@ -20,8 +20,8 @@ React -> HTTP API only
 ## Three SSOT rules
 
 1. **Durable facts:** SQLite locations/exclusions + append-only Journal own persisted application facts.
-2. **Read truth:** acquire one `LocalStateReadView`; derive UI state with pure projections. Do not persist summaries/attention/readiness as parallel truth.
-3. **Execution truth:** capability policy lives in `core/capabilities.py`; one-repository execution/commit lives in `CapabilityExecutor`; fleet lifecycle lives in `FleetRunManager`.
+2. **Read truth:** acquire one `LocalStateReadView`; its `JournalReadView` owns one request-local `JournalProjectionContext`. Derive UI state with pure projections and never persist summaries/attention/readiness as parallel truth.
+3. **Execution truth:** one `CapabilityDefinition` owns capability semantics; `FleetTargetSelector`/`FleetCapabilityAdmission` own target/admission rules; `CapabilityExecutor` owns one-repository execution/commit; `FleetRunManager` owns domain lifecycle and delegates background task ownership to `RunExecutionSupervisor`.
 
 ## Add a capability
 
@@ -33,7 +33,7 @@ There is one native Python engine under `src/uv_fleet/engine/`. GUI and CLI use 
 
 ## Runtime execution
 
-Application layers use `ExecutionCoordinator` / `ExecutionSession`. The SQLite execution lease store is private runtime infrastructure and must not be imported by services, API, or integrations.
+Application layers use `ExecutionCoordinator` / `ExecutionSession`. The SQLite execution lease store is private runtime infrastructure and must not be imported by services, API, or integrations. Adapter completion is never sufficient authority to commit: `CapabilityExecutor` must re-check execution ownership after the adapter returns and immediately before the journal commit. Safety-critical failures use the typed `core/errors.py` hierarchy, not exception-string inspection.
 
 ## Frontend architecture
 
@@ -44,7 +44,7 @@ Use strict ownership:
 - `ux/src/domain/`: framework-agnostic API contracts, business rules, transforms, and reusable cross-feature logic.
 - `ux/src/components/common/`: business-free UI primitives.
 
-Do not create controller/manager/aggregator hooks. Pages compose focused hooks directly. Feature hooks may access the backend only through `ApiClientProvider`; raw `fetch` belongs only in `app/createApiClient.ts`. Every write goes through the token-based `MutationController` and returns `WriteCommandResult` (`saved`, `saved-refresh-required`, `stale`, or `write-error`). Handled API failures are recorded only by the bounded session `appDiagnosticStore`, which owns redaction and deduplication. Do not add aggregate `utils.ts`/`helpers.ts` junk drawers: helper-like modules must have one narrow owner responsibility. Do not add `index.ts` barrels, relative source imports, or `any`. ESLint, Dependency Cruiser, Knip, and `make architecture` are build-time architecture gates.
+Do not create controller/manager/aggregator hooks. Pages compose focused hooks directly. Feature hooks may access the backend only through `ApiClientProvider`; raw `fetch` belongs only in `app/createApiClient.ts`. Every write goes through the token-based `MutationController` and returns `WriteCommandResult` (`saved`, `saved-refresh-required`, `stale`, `write-error`, or `superseded`). `ReadController` stays a separate semantic boundary. Both controllers may share only the narrow generation/causality primitives; accepted writes advance a causality revision and dependent reads must be accepted at or after it. Handled API failures are recorded only by the bounded session `appDiagnosticStore`, which owns redaction and deduplication. Do not add aggregate `utils.ts`/`helpers.ts` junk drawers: helper-like modules must have one narrow owner responsibility. Do not add `index.ts` barrels, relative source imports, or `any`. ESLint, Dependency Cruiser, Knip, and `make architecture` are build-time architecture gates.
 
 ## Generated files
 

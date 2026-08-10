@@ -1,2 +1,5 @@
-class OperationCancelledError(RuntimeError):
-    """Raised when a repository capability is cancelled before a canonical result commits."""
+from uv_fleet.core.errors import OperationCancelled
+
+
+class OperationCancelledError(OperationCancelled):
+    """Engine-facing cancellation preserving the canonical domain failure semantics."""

@@ -4,7 +4,8 @@ from tests.support import fleet_stack
 import time
 from pathlib import Path
 
-from uv_fleet.core.capabilities import CapabilityPrerequisite, CapabilityRunnerKind, CapabilityTargetSelector, capability_for
+from uv_fleet.core.capability_model import CapabilityPrerequisite, CapabilityRunnerKind, CapabilityTargetSelector
+from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     OperationAction,
@@ -58,7 +59,7 @@ class _RecipeRunner:
             reason_code=ReasonCode.READY,
             recipe=UvRecipeResult(
                 recipe=target.recipe,
-                safety=capability_for(action, target).descriptor.safety,  # type: ignore[arg-type]
+                safety=capability_for(action, target).safety,  # type: ignore[arg-type]
                 argv=["uv", target.recipe.value.lower()],
                 exit_code=0,
             ),

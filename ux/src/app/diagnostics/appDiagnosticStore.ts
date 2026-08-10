@@ -1,5 +1,6 @@
 import { ApiError } from "@/domain/api/ApiError";
 import { redactDiagnosticText } from "@/app/diagnostics/diagnosticRedaction";
+import type { CausalityRevision } from "@/domain/concurrency/CausalityClock";
 
 const MAX_DIAGNOSTICS = 50;
 
@@ -14,11 +15,16 @@ export interface AppDiagnostic {
   readonly lastSeenAt: string;
   readonly occurrences: number;
   readonly recoverable: boolean;
+  readonly requestId: string | null;
+  readonly scope: string | null;
+  readonly causalityRevision: CausalityRevision | null;
 }
 
 interface DiagnosticInput {
   readonly source: string;
   readonly error: unknown;
+  readonly scope?: string;
+  readonly causalityRevision?: CausalityRevision;
 }
 
 class AppDiagnosticStore {
@@ -38,7 +44,14 @@ class AppDiagnosticStore {
     const existing = this.records.find((item) => sameDiagnostic(item, normalized));
     const now = new Date().toISOString();
     if (existing !== undefined) {
-      const updated = { ...existing, lastSeenAt: now, occurrences: existing.occurrences + 1 } satisfies AppDiagnostic;
+      const updated = {
+        ...existing,
+        lastSeenAt: now,
+        occurrences: existing.occurrences + 1,
+        requestId: normalized.requestId,
+        scope: normalized.scope,
+        causalityRevision: normalized.causalityRevision,
+      } satisfies AppDiagnostic;
       this.records = [updated, ...this.records.filter((item) => item.id !== existing.id)];
       this.emit();
       return updated;
@@ -53,6 +66,9 @@ class AppDiagnosticStore {
       lastSeenAt: now,
       occurrences: 1,
       recoverable: normalized.recoverable,
+      requestId: normalized.requestId,
+      scope: normalized.scope,
+      causalityRevision: normalized.causalityRevision,
     } satisfies AppDiagnostic;
     this.records = [created, ...this.records].slice(0, MAX_DIAGNOSTICS);
     this.emit();
@@ -75,31 +91,42 @@ interface NormalizedDiagnostic {
   readonly code: string;
   readonly message: string;
   readonly recoverable: boolean;
+  readonly requestId: string | null;
+  readonly scope: string | null;
+  readonly causalityRevision: CausalityRevision | null;
 }
 
 function normalizeDiagnostic(input: DiagnosticInput): NormalizedDiagnostic {
   const error = input.error;
+  const context = {
+    source: input.source,
+    scope: input.scope ?? null,
+    causalityRevision: input.causalityRevision ?? null,
+  } as const;
   if (error instanceof ApiError) {
     return {
-      source: input.source,
+      ...context,
       code: error.code,
       message: redactDiagnosticText(error.message),
       recoverable: error.retryable,
+      requestId: error.requestId,
     };
   }
   if (error instanceof Error) {
     return {
-      source: input.source,
+      ...context,
       code: error.name || "APPLICATION_ERROR",
       message: redactDiagnosticText(error.message),
       recoverable: false,
+      requestId: null,
     };
   }
   return {
-    source: input.source,
+    ...context,
     code: "UNKNOWN_ERROR",
     message: "An unknown application error was handled",
     recoverable: false,
+    requestId: null,
   };
 }
 

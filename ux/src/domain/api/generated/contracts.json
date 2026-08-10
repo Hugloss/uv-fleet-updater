@@ -52,6 +52,17 @@
         "title": "Message",
         "type": "string"
       },
+      "request_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Request Id"
+      },
       "retryable": {
         "default": false,
         "title": "Retryable",
@@ -199,8 +210,8 @@
     "title": "BrowseResponse",
     "type": "object"
   },
-  "CapabilityDescriptor": {
-    "description": "Public, immutable description of one supported execution capability.",
+  "CapabilityInfo": {
+    "description": "Public projection of the canonical capability definition.",
     "properties": {
       "action": {
         "$ref": "#/components/schemas/OperationAction"
@@ -283,7 +294,7 @@
       "requires_uv_project",
       "requires_ready_init"
     ],
-    "title": "CapabilityDescriptor",
+    "title": "CapabilityInfo",
     "type": "object"
   },
   "CapabilityTargetKind": {

@@ -7,8 +7,15 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from uv_fleet import __version__
 from uv_fleet.api.routes import capabilities, filesystem, fleet, health, locations, privacy, repositories, workflows
-from uv_fleet.api.dependencies import workflow_scheduler
-from uv_fleet.api.errors import common_error_responses, http_exception_handler, validation_exception_handler
+from uv_fleet.api.dependencies import run_execution_supervisor, workflow_scheduler
+from uv_fleet.api.errors import (
+    common_error_responses,
+    domain_exception_handler,
+    http_exception_handler,
+    validation_exception_handler,
+)
+from uv_fleet.api.correlation import RequestCorrelationMiddleware
+from uv_fleet.core.errors import FleetDomainError
 from uv_fleet.api.security import LocalOnlySecurityHeadersMiddleware
 from uv_fleet.api.ui import mount_built_ui
 
@@ -21,12 +28,15 @@ async def _lifespan(_app: FastAPI):
         yield
     finally:
         scheduler.stop()
+        run_execution_supervisor().shutdown(wait=False)
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="UV Fleet API", version=__version__, lifespan=_lifespan)
     app.add_exception_handler(HTTPException, http_exception_handler)
+    app.add_exception_handler(FleetDomainError, domain_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_middleware(RequestCorrelationMiddleware)
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=["127.0.0.1", "localhost", "::1", "testserver"],
@@ -38,6 +48,7 @@ def create_app() -> FastAPI:
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type"],
+        expose_headers=["X-Request-ID"],
     )
     app.include_router(health.router, prefix="/api", responses=common_error_responses())
     app.include_router(capabilities.router, prefix="/api", responses=common_error_responses())

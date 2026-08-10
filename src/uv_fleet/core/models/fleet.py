@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uv_fleet.core.capabilities import fleet_supported_actions
+from uv_fleet.core.capability_registry import fleet_supported_actions
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
@@ -171,27 +171,28 @@ class FleetSnapshot(BaseModel):
     @model_validator(mode="after")
     def validate_derived_read_model(self) -> "FleetSnapshot":
         from uv_fleet.core.projections import (
+            FleetProjectionContext,
             build_fleet_attention,
             build_fleet_summary,
             build_review_preparation,
-            snapshot_operation_sources,
             snapshot_payload,
         )
 
-        expected_summary = build_fleet_summary(self.repositories, self.latest_fleet_runs)
-        expected_review = build_review_preparation(self.repositories, self.latest_fleet_runs)
-        if self.review_preparation != expected_review:
-            raise ValueError("FleetSnapshot review_preparation must be derived from canonical run facts")
-        expected_attention = build_fleet_attention(self.repositories)
-        if self.attention != expected_attention:
-            raise ValueError("FleetSnapshot attention must be derived from canonical repository state")
-        if self.summary != expected_summary:
-            raise ValueError("FleetSnapshot summary must be derived from canonical repository/run state")
-        expected_sources = snapshot_operation_sources(
+        context = FleetProjectionContext.build(
             self.repositories,
             self.active_fleet_run,
             self.latest_fleet_runs,
         )
+        expected_summary = build_fleet_summary(context)
+        expected_review = build_review_preparation(context)
+        if self.review_preparation != expected_review:
+            raise ValueError("FleetSnapshot review_preparation must be derived from canonical run facts")
+        expected_attention = build_fleet_attention(context)
+        if self.attention != expected_attention:
+            raise ValueError("FleetSnapshot attention must be derived from canonical repository state")
+        if self.summary != expected_summary:
+            raise ValueError("FleetSnapshot summary must be derived from canonical repository/run state")
+        expected_sources = list(context.source_operations)
         if self.provenance.source_operations != expected_sources:
             raise ValueError("FleetSnapshot source_operations must match embedded operation facts")
         expected_policy_ids = sorted(
@@ -200,14 +201,12 @@ class FleetSnapshot(BaseModel):
         if self.provenance.policy_ids != expected_policy_ids:
             raise ValueError("FleetSnapshot policy_ids must match source operation policies")
         payload = snapshot_payload(
+            context,
             self.summary,
             self.attention,
             self.review_preparation,
-            self.repositories,
-            self.provenance.state_revision,
-            self.provenance.journal_revision,
-            self.active_fleet_run,
-            self.latest_fleet_runs,
+            state_revision=self.provenance.state_revision,
+            journal_revision=self.provenance.journal_revision,
         )
         if self.provenance.snapshot_id != stable_id("snapshot", payload):
             raise ValueError("Fleet snapshot_id does not match its canonical source content")

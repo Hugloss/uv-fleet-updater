@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter
 
+from uv_fleet.core.errors import WorkflowExecutionActive, WorkflowNotFound
 from uv_fleet.core.vocabulary import WorkflowExecutionStatus
 from uv_fleet.core.models.workflow import WorkflowCreate, WorkflowDefinition, WorkflowExecution, WorkflowStep
 from uv_fleet.core.time import utc_now
@@ -30,7 +31,7 @@ class WorkflowStore:
         with self._database.transaction() as connection:
             row = connection.execute("SELECT * FROM workflow_definitions WHERE workflow_id = ?", (workflow_id,)).fetchone()
         if row is None:
-            raise KeyError(f"Unknown workflow: {workflow_id}")
+            raise WorkflowNotFound(f"Unknown workflow: {workflow_id}")
         return _definition(row)
 
     def create(self, request: WorkflowCreate) -> WorkflowDefinition:
@@ -71,7 +72,7 @@ class WorkflowStore:
         with self._database.transaction(write=True) as connection:
             result = connection.execute("DELETE FROM workflow_definitions WHERE workflow_id = ?", (workflow_id,))
             if result.rowcount == 0:
-                raise KeyError(f"Unknown workflow: {workflow_id}")
+                raise WorkflowNotFound(f"Unknown workflow: {workflow_id}")
 
     def executions(self, workflow_id: str, *, limit: int = 20) -> list[WorkflowExecution]:
         with self._database.transaction() as connection:
@@ -107,7 +108,9 @@ class WorkflowStore:
         try:
             self._write_execution(execution, insert=True)
         except sqlite3.IntegrityError as exc:
-            raise ValueError(f"Workflow {workflow_id} already has an active execution") from exc
+            raise WorkflowExecutionActive(
+                f"Workflow {workflow_id} already has an active execution"
+            ) from exc
         return execution
 
     def save(self, execution: WorkflowExecution) -> WorkflowExecution:

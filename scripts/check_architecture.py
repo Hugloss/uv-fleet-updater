@@ -18,6 +18,7 @@ from architecture.frontend_governance_contract import check_frontend_governance_
 from architecture.explanation_contract import check_explanation_ssot_contract
 from architecture.lineage_contract import check_run_lineage_contract
 from architecture.history_contract import check_history_contract
+from architecture.hardening_contract import check_extended_hardening_contract
 from architecture.journal_contract import check_journal_contract
 from architecture.junior_ux_contract import check_junior_ux_contract
 from architecture.persistence_contract import check_sqlite_persistence_contract
@@ -301,14 +302,16 @@ def check_ssot_contract() -> list[Violation]:
     fleet_text = fleet_service.read_text(encoding="utf-8")
     projection = PYTHON_ROOT / "core" / "projections" / "fleet.py"
     snapshot_text = projection.read_text(encoding="utf-8")
-    if "_latest_run(latest_fleet_runs, OperationAction.UPDATE)" not in snapshot_text:
+    if "context.latest_run(OperationAction.UPDATE)" not in snapshot_text:
         violations.append(Violation(projection, "update summary must derive from retained generic latest-run operations"))
-    if "readiness_from_init(" not in fleet_text or "state = self._state.read_view()" not in fleet_text or "journal = state.journal" not in fleet_text:
-        violations.append(Violation(fleet_service, "Plan/Update gating must derive readiness from a pinned journal read view"))
+    admission = PYTHON_ROOT / "services" / "capability_admission.py"
+    admission_text = admission.read_text(encoding="utf-8")
+    if "readiness_from_init(" not in admission_text or "state.journal.current(" not in admission_text:
+        violations.append(Violation(admission, "Plan/Update gating must derive readiness from a pinned journal read view"))
 
     run_manager = PYTHON_ROOT / "services" / "run_manager.py"
     run_text = run_manager.read_text(encoding="utf-8")
-    if "args=(fleet_run_id, action, target, targets, ticket)" not in run_text:
+    if "lambda: self._run_execution.execute(fleet_run_id, action, target, targets, ticket)" not in run_text:
         violations.append(Violation(run_manager, "fleet runs must execute their immutable captured target set"))
 
     api_client = UX_ROOT / "app" / "createApiClient.ts"
@@ -480,6 +483,7 @@ def main() -> int:
         check_automation_campaign_contract,
         check_sqlite_persistence_contract,
         check_execution_contract,
+        check_extended_hardening_contract,
         check_snapshot_projection_contract,
         check_policy_default_consistency,
         check_release_version_consistency,

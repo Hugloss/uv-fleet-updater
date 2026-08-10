@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import json
 import sqlite3
 from pathlib import Path
 
+from uv_fleet.core.errors import JournalConflict
 from uv_fleet.core.vocabulary import FleetRunEventType, OperationAction
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
@@ -12,13 +12,14 @@ from uv_fleet.core.models.run import FleetRunEvent, FleetRunEventBatch, FleetRun
 from uv_fleet.core.run_projection import project_fleet_run
 from uv_fleet.core.time import utc_now
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.journal_facts import (
+    JournalEntry,
+)
+from uv_fleet.runtime.journal_codec import GENESIS_HASH, JournalFactCodec
+from uv_fleet.runtime.journal_projection_context import JournalProjectionContext
 from uv_fleet.runtime.journal_view import (
     CurrentOperation,
-    FleetOperationCommitted,
-    JournalEntry,
     JournalReadView,
-    OperationCommitted,
-    RunEventCommitted,
     active_run_state,
     events,
     operation,
@@ -42,10 +43,10 @@ class Journal:
         with self._database.transaction(write=True) as connection:
             entries = load_entries(connection)
             if operation(entries, operation_id) is not None:
-                raise ValueError(f"Operation already exists in journal: {operation_id}")
+                raise JournalConflict(f"Operation already exists in journal: {operation_id}")
             fleet_run_id = canonical.provenance.fleet_run_id
             if fleet_run_id is None:
-                self._append(connection, "OPERATION", report=canonical)
+                self._append(connection, report=canonical)
                 return
             run_events = events(entries, fleet_run_id)
             candidate = FleetRunEvent(
@@ -61,7 +62,7 @@ class Journal:
                 return operation(entries, candidate_id)
 
             project_fleet_run([*run_events, candidate], resolver)
-            self._append(connection, "FLEET_OPERATION", report=canonical, event=candidate)
+            self._append(connection, report=canonical, event=candidate)
 
     def operation(self, operation_id: str) -> OperationReport | None:
         return self.read_view().operation(operation_id)
@@ -89,12 +90,12 @@ class Journal:
             entries = load_entries(connection)
             active = active_run_state(entries)
             if active is not None:
-                raise ValueError(
+                raise JournalConflict(
                     f"Fleet run {active.fleet_run_id} ({active.action.value}) is already "
                     f"{active.status.value.lower()}"
                 )
             if events(entries, fleet_run_id, required=False):
-                raise ValueError(f"Fleet run already exists: {fleet_run_id}")
+                raise JournalConflict(f"Fleet run already exists: {fleet_run_id}")
             event = FleetRunEvent(
                 sequence=1,
                 fleet_run_id=fleet_run_id,
@@ -103,7 +104,7 @@ class Journal:
                 target=target,
             )
             state = project(entries, [event])
-            self._append(connection, "RUN_EVENT", event=event)
+            self._append(connection, event=event)
             return state
 
     def capture_targets(self, fleet_run_id: str, targets: list[RepositoryIdentity]) -> FleetRunState:
@@ -157,29 +158,42 @@ class Journal:
                 **payload,
             )
             state = project(entries, [*run_events, candidate])
-            self._append(connection, "RUN_EVENT", event=candidate)
+            self._append(connection, event=candidate)
             return state
 
     def _append(
         self,
         connection: sqlite3.Connection,
-        kind: str,
         *,
         report: OperationReport | None = None,
         event: FleetRunEvent | None = None,
     ) -> None:
+        encoded = JournalFactCodec.encode(report=report, event=event)
+        row = connection.execute(
+            "SELECT fact_hash FROM journal_entries ORDER BY revision DESC LIMIT 1"
+        ).fetchone()
+        previous_hash = str(row["fact_hash"]) if row is not None else GENESIS_HASH
+        committed_at = utc_now().isoformat()
+        fact_hash = JournalFactCodec.hash_fact(
+            previous_hash=previous_hash,
+            session_id=self._database.session_id,
+            encoded=encoded,
+            committed_at=committed_at,
+        )
         connection.execute(
             """
             INSERT INTO journal_entries(
-                session_id, kind, report_json, event_json, committed_at
-            ) VALUES (?, ?, ?, ?, ?)
+                session_id, kind, report_json, event_json, committed_at, previous_hash, fact_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 self._database.session_id,
-                kind,
-                report.model_dump_json() if report is not None else None,
-                event.model_dump_json() if event is not None else None,
-                utc_now().isoformat(),
+                encoded.kind.value,
+                encoded.report_json,
+                encoded.event_json,
+                committed_at,
+                previous_hash,
+                fact_hash,
             ),
         )
 
@@ -187,38 +201,36 @@ class Journal:
 def load_entries(connection: sqlite3.Connection) -> list[JournalEntry]:
     rows = connection.execute(
         """
-        SELECT revision, session_id, kind, report_json, event_json
+        SELECT revision, session_id, kind, report_json, event_json,
+               committed_at, previous_hash, fact_hash
         FROM journal_entries
         ORDER BY revision
         """
     ).fetchall()
     result: list[JournalEntry] = []
+    expected_previous_hash = GENESIS_HASH
     for row in rows:
         revision = int(row["revision"])
-        session_id = str(row["session_id"])
-        kind = str(row["kind"])
-        report = (
-            OperationReport.model_validate(json.loads(str(row["report_json"])))
-            if row["report_json"] is not None
-            else None
+        fact_hash = str(row["fact_hash"])
+        result.append(
+            JournalFactCodec.decode(
+                revision=revision,
+                session_id=str(row["session_id"]),
+                kind=str(row["kind"]),
+                report_json=str(row["report_json"]) if row["report_json"] is not None else None,
+                event_json=str(row["event_json"]) if row["event_json"] is not None else None,
+                committed_at=str(row["committed_at"]),
+                previous_hash=str(row["previous_hash"]),
+                fact_hash=fact_hash,
+                expected_previous_hash=expected_previous_hash,
+            )
         )
-        event = (
-            FleetRunEvent.model_validate(json.loads(str(row["event_json"])))
-            if row["event_json"] is not None
-            else None
-        )
-        if kind == "OPERATION" and report is not None:
-            result.append(OperationCommitted(revision, session_id, report))
-        elif kind == "RUN_EVENT" and event is not None:
-            result.append(RunEventCommitted(revision, session_id, event))
-        elif kind == "FLEET_OPERATION" and report is not None and event is not None:
-            result.append(FleetOperationCommitted(revision, session_id, report, event))
-        else:
-            raise RuntimeError(f"Invalid journal row at revision {revision}")
+        expected_previous_hash = fact_hash
     return result
 
 
 def read_journal_view(connection: sqlite3.Connection, session_id: str) -> JournalReadView:
     entries = tuple(load_entries(connection))
     revision = entries[-1].revision if entries else 0
-    return JournalReadView(revision=revision, session_id=session_id, _entries=entries)
+    projection = JournalProjectionContext.build(entries, session_id)
+    return JournalReadView(revision=revision, session_id=session_id, _projection=projection)

@@ -7,13 +7,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
+from uv_fleet.core.errors import DatabaseSchemaMismatch
 from uv_fleet.runtime.exclusions import (
     advance_state_revision,
     default_state_database,
     ensure_exclusion_schema,
 )
 
-DATABASE_SCHEMA_VERSION = 3
+DATABASE_SCHEMA_VERSION = 4
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS locations (
@@ -45,6 +46,8 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     report_json TEXT,
     event_json TEXT,
     committed_at TEXT NOT NULL,
+    previous_hash TEXT NOT NULL CHECK (length(previous_hash) = 64),
+    fact_hash TEXT NOT NULL UNIQUE CHECK (length(fact_hash) = 64),
     CHECK (
         (kind = 'OPERATION' AND report_json IS NOT NULL AND event_json IS NULL)
         OR (kind = 'RUN_EVENT' AND report_json IS NULL AND event_json IS NOT NULL)
@@ -126,10 +129,10 @@ class LocalDatabase:
         connection = self._connect()
         try:
             connection.execute("PRAGMA journal_mode = WAL")
-            connection.execute("PRAGMA synchronous = NORMAL")
+            connection.execute("PRAGMA synchronous = FULL")
             version = int(connection.execute("PRAGMA user_version").fetchone()[0])
             if version not in {0, DATABASE_SCHEMA_VERSION}:
-                raise RuntimeError(
+                raise DatabaseSchemaMismatch(
                     f"Unsupported UV Fleet database schema {version}; "
                     f"expected {DATABASE_SCHEMA_VERSION}"
                 )

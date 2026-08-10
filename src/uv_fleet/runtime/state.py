@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
+from uv_fleet.core.errors import DurableStateBusy
 from uv_fleet.core.vocabulary import FleetRunStatus
 from uv_fleet.runtime.exclusions import (
     DEFAULT_REASON,
@@ -110,9 +111,9 @@ class LocalState:
         return [Path(str(row[0])) for row in rows]
 
     def _require_idle(self, connection: sqlite3.Connection) -> None:
-        ExecutionCoordinator.require_idle(connection)
+        ExecutionCoordinator.for_database(self.database).assert_idle(connection)
         active = read_journal_view(connection, self.database.session_id).active_run()
         if active is not None:
-            raise ValueError(
+            raise DurableStateBusy(
                 f"Cannot change durable fleet state while run {active.fleet_run_id} is active"
             )

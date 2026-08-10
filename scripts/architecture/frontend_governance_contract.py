@@ -274,6 +274,34 @@ def _check_deterministic_read_systems() -> list[Violation]:
         if token not in controller_text:
             violations.append(Violation(controller, f"read admission controller must implement {token!r}"))
 
+    generation = UX_ROOT / "domain" / "concurrency" / "ConcurrencyGeneration.ts"
+    causality = UX_ROOT / "domain" / "concurrency" / "CausalityClock.ts"
+    mutation = UX_ROOT / "domain" / "concurrency" / "MutationController.ts"
+    for path in (generation, causality):
+        if not path.exists():
+            violations.append(Violation(path, "cross-boundary concurrency primitive is missing"))
+    mutation_text = mutation.read_text(encoding="utf-8") if mutation.exists() else ""
+    for path, text in ((controller, controller_text), (mutation, mutation_text)):
+        for token in ("ConcurrencyGeneration", "CausalityClock"):
+            if token not in text:
+                violations.append(Violation(path, f"read/write controllers must share only the narrow {token} primitive"))
+    if "MutationController" in controller_text or "ReadController" in mutation_text:
+        violations.append(Violation(controller, "read and mutation controllers must remain separate public concurrency semantics"))
+
+    write_result = UX_ROOT / "domain" / "mutations" / "WriteCommandResult.ts"
+    write_text = write_result.read_text(encoding="utf-8") if write_result.exists() else ""
+    if "causalityRevision" not in write_text:
+        violations.append(Violation(write_result, "accepted writes must publish a causal revision"))
+    resource = UX_ROOT / "domain" / "reads" / "ReadResource.ts"
+    resource_text = resource.read_text(encoding="utf-8") if resource.exists() else ""
+    if "causalityRevision" not in resource_text:
+        violations.append(Violation(resource, "read resources must retain the causal revision they were accepted under"))
+    provider = UX_ROOT / "app" / "ApiClientProvider.tsx"
+    provider_text = provider.read_text(encoding="utf-8") if provider.exists() else ""
+    for token in ("share one causality clock", "invalidateMany(readScopesInvalidatedByMutation(scope), result.causalityRevision)"):
+        if token not in provider_text:
+            violations.append(Violation(provider, f"write/read invalidation must enforce causal ordering via {token!r}"))
+
     api_client = UX_ROOT / "domain" / "api" / "ApiClient.ts"
     api_text = api_client.read_text(encoding="utf-8") if api_client.exists() else ""
     if "ReadRequestOptions" not in api_text or "signal?: AbortSignal" not in api_text:

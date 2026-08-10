@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
@@ -8,7 +10,8 @@ from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal
-from uv_fleet.services.capability_executor import CapabilityAdapters, CapabilityExecutor
+from uv_fleet.services.capability_executor import CapabilityExecutor
+from tests.support import FixedCapabilityAdapterResolver, RunnerAdapterStub
 
 
 class FakeRunner:
@@ -36,7 +39,8 @@ class FakeRunner:
 
 def _executor(database: LocalDatabase, journal: Journal) -> tuple[ExecutionCoordinator, CapabilityExecutor]:
     execution = ExecutionCoordinator.for_database(database)
-    executor = CapabilityExecutor(journal, execution, CapabilityAdapters.uniform(FakeRunner()))
+    adapter = RunnerAdapterStub(FakeRunner())
+    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter))
     return execution, executor
 
 
@@ -81,3 +85,38 @@ def test_capability_executor_atomically_commits_fleet_result(tmp_path: Path) -> 
     assert detail is not None
     assert detail.run.progress.completed == 1
     assert detail.operations == [result.report]
+
+
+def test_executor_rechecks_lease_after_adapter_before_journal_commit(tmp_path: Path) -> None:
+    from uv_fleet.core.ports.capability_adapter import CapabilityExecutionRequest
+    from uv_fleet.core.errors import OwnershipLost
+
+    database = LocalDatabase(tmp_path / "lost-owner.db")
+    journal = Journal(database)
+    execution = ExecutionCoordinator.for_database(database)
+    captured: list[OperationReport] = []
+
+    class LeaseDestroyingAdapter:
+        def execute(self, request: CapabilityExecutionRequest) -> OperationExecution:
+            identity = RepositoryIdentity(name=request.repository.name, path=request.repository)
+            report = OperationReport(
+                action=request.action,
+                provenance=create_operation_provenance(identity, fleet_run_id=request.fleet_run_id),
+                repository=identity,
+                execution_status=ExecutionStatus.COMPLETED,
+                repository_verdict=Verdict.READY,
+                reason_code=ReasonCode.READY,
+            )
+            captured.append(report)
+            with database.transaction(write=True, revisioned=False) as connection:
+                connection.execute("DELETE FROM execution_lease WHERE singleton = 1")
+            return OperationExecution(returncode=0, stdout="ok", stderr="", report=report)
+
+    adapter = LeaseDestroyingAdapter()
+    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter))
+
+    with pytest.raises(OwnershipLost):
+        executor.run_direct(tmp_path / "repo", OperationAction.PLAN)
+
+    assert len(captured) == 1
+    assert journal.operation(captured[0].provenance.operation_id) is None

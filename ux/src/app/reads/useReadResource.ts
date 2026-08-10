@@ -61,10 +61,16 @@ export function useReadResource<Value>(options: ReadResourceOptions<Value>): Rea
       if (execution.outcome === "superseded") return null;
       const value = execution.value;
       const revision = (options.revision ?? contentRevision)(value);
-      setResource(completeRead(value, revision, new Date().toISOString()));
+      setResource(completeRead(value, revision, execution.causalityRevision, new Date().toISOString()));
       return value;
     } catch (error) {
-      const failure = recordReadFailure(options.source, error, options.errorMessage);
+      const failure = recordReadFailure(
+        options.source,
+        error,
+        options.errorMessage,
+        options.scope,
+        reads.causality.current(),
+      );
       setResource((current) => failRead(current, failure));
       return null;
     }

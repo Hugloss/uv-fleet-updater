@@ -17,7 +17,7 @@ export function createApiClient(mutations: MutationController): ApiClient {
     health: (options) => read("/health", (value) => decodeContract("SystemHealth", value), options),
     privacy: (options) => read("/privacy", (value) => decodeContract("PrivacyResponse", value), options),
     fleet: (options) => read("/fleet", (value) => decodeContract("FleetSnapshot", value), options),
-    capabilities: (options) => read("/capabilities", (value) => decodeContractArray("CapabilityDescriptor", value), options),
+    capabilities: (options) => read("/capabilities", (value) => decodeContractArray("CapabilityInfo", value), options),
     fleetRunHistory: (beforeRevision, limit = 12, options) => {
       const params = new URLSearchParams({ limit: String(limit) });
       if (beforeRevision !== undefined) params.set("before_revision", String(beforeRevision));
@@ -156,10 +156,20 @@ async function write<Result>(
   command: () => Promise<Result>,
 ): Promise<WriteCommandResult<Result>> {
   try {
-    return { outcome: "saved", value: await mutations.execute(scope, command) };
+    const execution = await mutations.execute(scope, command);
+    return {
+      outcome: "saved",
+      value: execution.value,
+      causalityRevision: execution.causalityRevision,
+    };
   } catch (error) {
     if (error instanceof MutationSupersededError) return { outcome: "superseded", scope: error.scope };
-    const diagnostic = appDiagnosticStore.record({ source: `${method} ${url}`, error });
+    const diagnostic = appDiagnosticStore.record({
+      source: `${method} ${url}`,
+      error,
+      scope,
+      causalityRevision: mutations.causality.current(),
+    });
     if (isStaleWrite(error)) return { outcome: "stale", diagnosticId: diagnostic.id };
     return { outcome: "write-error", diagnosticId: diagnostic.id, recoverable: isRecoverableWrite(error) };
   }
@@ -225,7 +235,14 @@ async function requestRaw(url: string, init: RequestInit, allowNoContent: boolea
 async function responseError(response: Response): Promise<ApiError> {
   const raw = await response.text();
   const payload = decodeContract("ApiErrorResponse", parseJson(raw));
-  return new ApiError(payload.message, response.status, payload.code, payload.retryable ?? false, payload.details ?? {});
+  return new ApiError(
+    payload.message,
+    response.status,
+    payload.code,
+    payload.retryable ?? false,
+    payload.details ?? {},
+    payload.request_id ?? response.headers.get("x-request-id"),
+  );
 }
 
 function parseJson(raw: string): unknown {

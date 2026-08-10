@@ -17,7 +17,7 @@ def check_history_contract() -> list[Violation]:
 
     view = PYTHON_ROOT / "runtime" / "journal_view.py"
     view_text = view.read_text(encoding="utf-8")
-    if "def run_history(" not in view_text or "queued_run_revisions(self._entries)" not in view_text:
+    if "def run_history(" not in view_text or "self._projection.queued_revisions" not in view_text:
         violations.append(Violation(view, "fleet run history must derive from the pinned JournalReadView"))
 
     models = PYTHON_ROOT / "core" / "models" / "run.py"

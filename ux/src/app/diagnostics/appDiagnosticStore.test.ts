@@ -11,14 +11,19 @@ describe("appDiagnosticStore", () => {
       503,
       "SERVICE_UNAVAILABLE",
       true,
+      {},
+      "request-fixture",
     );
-    const first = appDiagnosticStore.record({ source: "GET /fleet", error });
-    const second = appDiagnosticStore.record({ source: "GET /fleet", error });
+    const first = appDiagnosticStore.record({ source: "GET /fleet", error, scope: "fleet", causalityRevision: 4 });
+    const second = appDiagnosticStore.record({ source: "GET /fleet", error, scope: "fleet", causalityRevision: 4 });
 
     expect(second.id).toBe(first.id);
     expect(second.occurrences).toBe(2);
     expect(second.message).not.toContain("alice");
     expect(second.message).not.toContain("secret-value");
+    expect(second.requestId).toBe("request-fixture");
+    expect(second.scope).toBe("fleet");
+    expect(second.causalityRevision).toBe(4);
     expect(appDiagnosticStore.getSnapshot()).toHaveLength(1);
   });
 });

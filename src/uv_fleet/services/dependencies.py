@@ -8,6 +8,7 @@ from typing import Any
 from uv_fleet.core.models.campaign import DependencyCampaignPreview, DependencyCampaignRepository
 from uv_fleet.core.vocabulary import DependencyKind, FleetScope, OperationAction
 from uv_fleet.core.models.target import DependencyTarget
+from uv_fleet.core.target_factory import dependency_target_from_input
 from uv_fleet.core.projections import readiness_from_init
 from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.repositories import RepositoryService
@@ -86,7 +87,7 @@ class DependencyCampaignService:
         self._state = state
 
     def preview(self, package: str) -> DependencyCampaignPreview:
-        target = DependencyTarget(package=package)
+        target = dependency_target_from_input(package)
         view = self._state.read_view()
         rows: list[DependencyCampaignRepository] = []
         for entry in self._repositories.list(view):

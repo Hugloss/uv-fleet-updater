@@ -52,6 +52,7 @@ export class InMemoryApiClient implements ApiClient {
   readonly state: InMemoryApiState;
   private fleetSnapshot: FleetSnapshot;
   private readonly fleetQueue: QueuedFleetRead[] = [];
+  private causalityRevision = 0;
 
   constructor(seed: InMemoryApiSeed = {}) {
     this.state = {
@@ -128,12 +129,17 @@ export class InMemoryApiClient implements ApiClient {
 
   async addLocation(path: string): Promise<WriteCommandResult<LocationsResponse>> {
     if (!this.state.locations.includes(path)) this.state.locations.push(path);
-    return { outcome: "saved", value: await this.locations() };
+    return this.saved(await this.locations());
   }
 
   async removeLocation(path: string): Promise<WriteCommandResult<LocationsResponse>> {
     this.state.locations = this.state.locations.filter((item) => item !== path);
-    return { outcome: "saved", value: await this.locations() };
+    return this.saved(await this.locations());
+  }
+
+  private saved<Value>(value: Value): WriteCommandResult<Value> {
+    this.causalityRevision += 1;
+    return { outcome: "saved", value, causalityRevision: this.causalityRevision };
   }
 }
 

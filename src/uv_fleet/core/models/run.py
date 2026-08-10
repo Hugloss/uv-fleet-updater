@@ -11,7 +11,7 @@ from uv_fleet.core.vocabulary import (
 )
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
-from uv_fleet.core.capabilities import validate_operation_intent
+from uv_fleet.core.capability_registry import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.time import utc_now
 

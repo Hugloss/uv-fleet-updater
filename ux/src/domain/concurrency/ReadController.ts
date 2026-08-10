@@ -1,3 +1,6 @@
+import { CausalityClock, type CausalityRevision } from "@/domain/concurrency/CausalityClock";
+import { ConcurrencyGeneration } from "@/domain/concurrency/ConcurrencyGeneration";
+
 export type ReadScope =
   | "health"
   | "privacy"
@@ -22,10 +25,15 @@ export interface ReadToken {
   readonly scope: ReadScope;
   readonly generation: number;
   readonly identity: string | null;
+  readonly causalityRevision: CausalityRevision;
 }
 
 export type ReadExecutionResult<Value> =
-  | { readonly outcome: "accepted"; readonly value: Value }
+  | {
+      readonly outcome: "accepted";
+      readonly value: Value;
+      readonly causalityRevision: CausalityRevision;
+    }
   | { readonly outcome: "superseded" };
 
 type Listener = () => void;
@@ -38,19 +46,24 @@ interface ActiveRead {
 export class ReadController {
   private nextId = 0;
   private readonly active = new Map<ReadScope, ActiveRead>();
-  private readonly generations = new Map<ReadScope, number>();
-  private readonly identities = new Map<ReadScope, string | null>();
+  private readonly generations = new ConcurrencyGeneration<ReadScope>();
+  private readonly minimumCausality = new Map<ReadScope, CausalityRevision>();
   private readonly listeners = new Map<ReadScope, Set<Listener>>();
 
+  constructor(readonly causality: CausalityClock = new CausalityClock()) {}
+
   setIdentity(scope: ReadScope, identity: string | null): void {
-    const previous = this.identities.get(scope);
-    if (previous === identity) return;
-    this.identities.set(scope, identity);
-    if (previous !== undefined) this.supersede(scope);
+    if (this.generations.setIdentity(scope, identity)) this.abortActive(scope);
   }
 
-  invalidate(scope: ReadScope): void {
+  invalidate(scope: ReadScope, minimumCausalityRevision?: CausalityRevision): void {
     this.supersede(scope);
+    if (minimumCausalityRevision !== undefined) {
+      this.minimumCausality.set(
+        scope,
+        Math.max(this.minimumCausality.get(scope) ?? 0, minimumCausalityRevision),
+      );
+    }
     this.emit(scope);
   }
 
@@ -58,12 +71,15 @@ export class ReadController {
     this.supersede(scope);
   }
 
-  invalidateMany(scopes: readonly ReadScope[]): void {
-    for (const scope of scopes) this.invalidate(scope);
+  invalidateMany(
+    scopes: readonly ReadScope[],
+    minimumCausalityRevision?: CausalityRevision,
+  ): void {
+    for (const scope of scopes) this.invalidate(scope, minimumCausalityRevision);
   }
 
   revision(scope: ReadScope): number {
-    return this.generation(scope);
+    return this.generations.current(scope);
   }
 
   subscribe(scope: ReadScope, listener: Listener): () => void {
@@ -75,7 +91,10 @@ export class ReadController {
 
   isCurrent(token: ReadToken): boolean {
     const active = this.active.get(token.scope);
-    return active?.token.id === token.id && this.generation(token.scope) === token.generation;
+    const minimum = this.minimumCausality.get(token.scope) ?? 0;
+    return active?.token.id === token.id
+      && this.generations.isCurrent(token)
+      && token.causalityRevision >= minimum;
   }
 
   async execute<Value>(
@@ -88,10 +107,16 @@ export class ReadController {
     try {
       const value = await read(active.controller.signal);
       return this.isCurrent(active.token) && !active.controller.signal.aborted
-        ? { outcome: "accepted", value }
+        ? {
+            outcome: "accepted",
+            value,
+            causalityRevision: active.token.causalityRevision,
+          }
         : { outcome: "superseded" };
     } catch (error) {
-      if (!this.isCurrent(active.token) || active.controller.signal.aborted) return { outcome: "superseded" };
+      if (!this.isCurrent(active.token) || active.controller.signal.aborted) {
+        return { outcome: "superseded" };
+      }
       throw error;
     } finally {
       this.release(active.token);
@@ -100,7 +125,13 @@ export class ReadController {
 
   private claim(scope: ReadScope, identity: string | null): ActiveRead {
     this.abortActive(scope);
-    const token = { id: ++this.nextId, scope, generation: this.generation(scope), identity } satisfies ReadToken;
+    const token = {
+      id: ++this.nextId,
+      scope,
+      generation: this.generations.current(scope),
+      identity,
+      causalityRevision: this.causality.current(),
+    } satisfies ReadToken;
     const active = { token, controller: new AbortController() } satisfies ActiveRead;
     this.active.set(scope, active);
     return active;
@@ -110,12 +141,8 @@ export class ReadController {
     if (this.active.get(token.scope)?.token.id === token.id) this.active.delete(token.scope);
   }
 
-  private generation(scope: ReadScope): number {
-    return this.generations.get(scope) ?? 0;
-  }
-
   private supersede(scope: ReadScope): void {
-    this.generations.set(scope, this.generation(scope) + 1);
+    this.generations.invalidate(scope);
     this.abortActive(scope);
   }
 

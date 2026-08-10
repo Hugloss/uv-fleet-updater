@@ -1,9 +1,17 @@
+import { CausalityClock, type CausalityRevision } from "@/domain/concurrency/CausalityClock";
+import { ConcurrencyGeneration } from "@/domain/concurrency/ConcurrencyGeneration";
+
 export type MutationScope = "fleet-run" | "locations" | "repositories" | "workflows";
 
 export interface MutationToken {
   readonly id: number;
   readonly scope: MutationScope;
   readonly generation: number;
+}
+
+export interface MutationExecution<Value> {
+  readonly value: Value;
+  readonly causalityRevision: CausalityRevision;
 }
 
 type Listener = () => void;
@@ -25,9 +33,10 @@ export class MutationSupersededError extends Error {
 export class MutationController {
   private nextId = 0;
   private active: MutationToken | null = null;
-  private readonly generations = new Map<MutationScope, number>();
-  private readonly identities = new Map<MutationScope, string | null>();
+  private readonly generations = new ConcurrencyGeneration<MutationScope>();
   private readonly listeners = new Set<Listener>();
+
+  constructor(readonly causality: CausalityClock = new CausalityClock()) {}
 
   readonly subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -37,26 +46,26 @@ export class MutationController {
   readonly getSnapshot = (): boolean => this.active !== null;
 
   setIdentity(scope: MutationScope, identity: string | null): void {
-    const previous = this.identities.get(scope);
-    if (previous === identity) return;
-    this.identities.set(scope, identity);
-    if (previous !== undefined) this.invalidate(scope);
+    this.generations.setIdentity(scope, identity);
   }
 
   invalidate(scope: MutationScope): void {
-    this.generations.set(scope, this.generation(scope) + 1);
+    this.generations.invalidate(scope);
   }
 
   isCurrent(token: MutationToken): boolean {
-    return this.active?.id === token.id && this.generation(token.scope) === token.generation;
+    return this.active?.id === token.id && this.generations.isCurrent(token);
   }
 
-  async execute<Result>(scope: MutationScope, mutation: () => Promise<Result>): Promise<Result> {
+  async execute<Result>(
+    scope: MutationScope,
+    mutation: () => Promise<Result>,
+  ): Promise<MutationExecution<Result>> {
     const token = this.acquire(scope);
     try {
-      const result = await mutation();
+      const value = await mutation();
       if (!this.isCurrent(token)) throw new MutationSupersededError(scope);
-      return result;
+      return { value, causalityRevision: this.causality.advance() };
     } finally {
       this.release(token);
     }
@@ -64,7 +73,11 @@ export class MutationController {
 
   private acquire(scope: MutationScope): MutationToken {
     if (this.active !== null) throw new MutationBusyError();
-    const token = { id: ++this.nextId, scope, generation: this.generation(scope) } satisfies MutationToken;
+    const token = {
+      id: ++this.nextId,
+      scope,
+      generation: this.generations.current(scope),
+    } satisfies MutationToken;
     this.active = token;
     this.emit();
     return token;
@@ -74,10 +87,6 @@ export class MutationController {
     if (this.active?.id !== token.id) return;
     this.active = null;
     this.emit();
-  }
-
-  private generation(scope: MutationScope): number {
-    return this.generations.get(scope) ?? 0;
   }
 
   private emit(): void {

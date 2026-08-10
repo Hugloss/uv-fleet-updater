@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uv_fleet.core.errors import CapabilityUnavailable
+
 import json
 import tempfile
 from collections.abc import Callable
@@ -7,7 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from uv_fleet.core.identity import new_operation_id
-from uv_fleet.core.capabilities import CapabilityPolicy, recipe_capability
+from uv_fleet.core.capability_model import CapabilityDefinition
+from uv_fleet.core.capability_registry import recipe_capability
 from uv_fleet.core.vocabulary import ExecutionStatus, FleetScope, OperationAction, Verdict
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
@@ -35,7 +38,7 @@ class UvRecipeRunner:
         operation_id = new_operation_id()
         started_at = utc_now()
         capability = recipe_capability(target.recipe)
-        spec = capability.descriptor
+        spec = capability
         assert spec.safety is not None
         argv, temporary = self._argv(repository, target)
         try:
@@ -93,7 +96,7 @@ class UvRecipeRunner:
         capability = recipe_capability(target.recipe)
         execution = capability.recipe_execution
         if execution is None:
-            raise RuntimeError(f"Recipe capability has no execution policy: {capability.capability_id}")
+            raise CapabilityUnavailable(f"Recipe capability has no execution policy: {capability.capability_id}")
         temporary = tempfile.TemporaryDirectory(prefix="uv-fleet-build-") if execution.temporary_output else None
         values = {"tempdir": temporary.name if temporary is not None else ""}
         argv = [token.format(**values) for token in execution.argv]
@@ -115,7 +118,7 @@ class UvRecipeRunner:
 
 def _recipe_result(
     target: UvRecipeTarget,
-    capability: CapabilityPolicy,
+    capability: CapabilityDefinition,
     argv: list[str],
     returncode: int,
     stdout: str,
@@ -123,7 +126,7 @@ def _recipe_result(
     payload: dict[str, Any] | list[Any] | None,
     findings: list[SecurityFinding],
 ) -> UvRecipeResult:
-    spec = capability.descriptor
+    spec = capability
     assert spec.safety is not None
     component_count = len(payload.get("components", [])) if spec.produces_sbom and isinstance(payload, dict) else None
     return UvRecipeResult(
@@ -139,13 +142,13 @@ def _recipe_result(
 
 
 def _semantics(
-    capability: CapabilityPolicy,
+    capability: CapabilityDefinition,
     returncode: int,
     findings: list[SecurityFinding],
 ) -> tuple[ReasonCode, Verdict]:
     execution = capability.recipe_execution
     if execution is None:
-        raise RuntimeError(f"Recipe capability has no execution policy: {capability.capability_id}")
+        raise CapabilityUnavailable(f"Recipe capability has no execution policy: {capability.capability_id}")
     if execution.audit_findings and findings:
         return ReasonCode.VULNERABILITIES_FOUND, Verdict.MANUAL_ACTION_REQUIRED
     if returncode == 0:

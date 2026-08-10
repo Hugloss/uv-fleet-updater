@@ -4,6 +4,7 @@ from tests.support import fleet_stack
 import time
 from pathlib import Path
 
+from uv_fleet.core.errors import TargetSelectionError
 from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetRunOutcome,
@@ -172,7 +173,7 @@ def test_plan_requires_current_ready_init(tmp_path: Path) -> None:
 
     try:
         manager.start(OperationAction.PLAN)
-    except ValueError as exc:
+    except TargetSelectionError as exc:
         assert "Run Initialize" in str(exc)
     else:
         raise AssertionError("plan must be gated until init is READY")

@@ -44,7 +44,7 @@ def check_automation_campaign_contract() -> list[Violation]:
         if token not in target_text:
             violations.append(Violation(target, f"typed campaign intent missing {token!r}"))
 
-    capabilities = PYTHON_ROOT / "core" / "capabilities.py"
+    capabilities = PYTHON_ROOT / "core" / "capability_campaign_definitions.py"
     capability_text = capabilities.read_text(encoding="utf-8")
     for token in (
         '"python-plan"',

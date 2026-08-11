@@ -10,6 +10,11 @@ from uv_fleet.runtime.state import LocalState
 from uv_fleet.services.capability_executor import CapabilityExecutor
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
+from uv_fleet.services.fleet_admission import FleetAdmissionPlanner
+from uv_fleet.services.invariant_auditor import SystemInvariantAuditor
+from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
+from uv_fleet.runtime.safety import RuntimeSafetyGate
+from uv_fleet.services.runtime_safety import RuntimeSafetyService
 from uv_fleet.services.migration import MigrationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.run_manager import FleetRunManager
@@ -35,5 +40,11 @@ def fleet_stack(state: LocalState, runner: object):
     repositories = RepositoryService(state, DiscoveryService())
     execution, executor = execution_stack(state.database, state.journal, runner)
     fleet = FleetService(repositories, state, MigrationService(state))
-    manager = FleetRunManager(fleet, executor, state.journal, execution, proven_runtime_safety(state.database))
+    attempts = DirectOperationAttemptStore(state.database)
+    workflows = WorkflowExecutionStore(state.database)
+    auditor = SystemInvariantAuditor(state.database, state.journal, execution, attempts, workflows)
+    safety = RuntimeSafetyService(auditor, RuntimeSafetyGate())
+    safety.refresh()
+    admission = FleetAdmissionPlanner(state, fleet, auditor, safety)
+    manager = FleetRunManager(admission, executor, state.journal, execution)
     return fleet, manager, executor, execution

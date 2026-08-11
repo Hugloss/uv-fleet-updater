@@ -7,7 +7,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
-from uv_fleet.core.errors import DurableStateBusy
 from uv_fleet.runtime.exclusions import (
     DEFAULT_REASON,
     delete_exclusion,
@@ -15,17 +14,17 @@ from uv_fleet.runtime.exclusions import (
     write_exclusion,
 )
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.state_revision import read_state_revision
-from uv_fleet.runtime.execution import ExecutionCoordinator
+from uv_fleet.runtime.durable_revision import read_durable_revision
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.journal_view import JournalReadView
+from uv_fleet.runtime.scope_mutation_guard import DurableScopeMutationGuard
 
 
 @dataclass(frozen=True, slots=True)
 class LocalStateReadView:
-    """One transactionally consistent cut over every durable application fact."""
+    """One transactional Fleet-state cut over locations, exclusions, and Journal facts."""
 
-    state_revision: int
+    durable_revision: int
     locations: tuple[Path, ...]
     exclusions: Mapping[str, Mapping[str, str]]
     journal: JournalReadView
@@ -34,32 +33,50 @@ class LocalStateReadView:
 class LocalState:
     """Single SQLite-backed persistence boundary for locations, scope, and journal facts."""
 
-    def __init__(self, database: LocalDatabase) -> None:
+    def __init__(
+        self,
+        database: LocalDatabase,
+        *,
+        journal: Journal | None = None,
+        mutation_guard: DurableScopeMutationGuard | None = None,
+    ) -> None:
         self.database = database
-        self.journal = Journal(database)
+        self.journal = journal or Journal(database)
+        self._mutation_guard = mutation_guard or DurableScopeMutationGuard.for_database(
+            database, self.journal
+        )
 
     def read_view(self) -> LocalStateReadView:
         with self.database.transaction() as connection:
-            state_revision = read_state_revision(connection)
-            locations = tuple(self._locations(connection))
-            exclusions = {
-                record["path"]: MappingProxyType(
-                    {"reason": record["reason"], "excluded_at": record["excluded_at"]}
-                )
-                for record in read_exclusions(connection)
-            }
-            journal = self.journal.read_view_from_connection(connection)
-            return LocalStateReadView(
-                state_revision=state_revision,
-                locations=locations,
-                exclusions=MappingProxyType(exclusions),
-                journal=journal,
+            return self.read_view_in(connection)
+
+    def read_view_in(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        journal: JournalReadView | None = None,
+    ) -> LocalStateReadView:
+        """Read Fleet scope and Journal facts from an existing durable transaction."""
+        durable_revision = read_durable_revision(connection)
+        locations = tuple(self._locations(connection))
+        exclusions = {
+            record["path"]: MappingProxyType(
+                {"reason": record["reason"], "excluded_at": record["excluded_at"]}
             )
+            for record in read_exclusions(connection)
+        }
+        captured_journal = journal or self.journal.read_view_from_connection(connection)
+        return LocalStateReadView(
+            durable_revision=durable_revision,
+            locations=locations,
+            exclusions=MappingProxyType(exclusions),
+            journal=captured_journal,
+        )
 
     def add_location(self, path: Path) -> list[Path]:
         resolved = path.expanduser().resolve()
         with self.database.transaction(write=True) as connection:
-            self._require_idle(connection)
+            self._mutation_guard.require_idle(connection)
             position = int(
                 connection.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM locations").fetchone()[0]
             )
@@ -72,18 +89,18 @@ class LocalState:
     def remove_location(self, path: Path) -> list[Path]:
         resolved = path.expanduser().resolve()
         with self.database.transaction(write=True) as connection:
-            self._require_idle(connection)
+            self._mutation_guard.require_idle(connection)
             connection.execute("DELETE FROM locations WHERE path = ?", (str(resolved),))
             return self._locations(connection)
 
     def exclude(self, repository: Path | str, reason: str = DEFAULT_REASON) -> dict[str, str]:
         with self.database.transaction(write=True) as connection:
-            self._require_idle(connection)
+            self._mutation_guard.require_idle(connection)
             return write_exclusion(connection, repository, reason)
 
     def include(self, repository: Path | str) -> bool:
         with self.database.transaction(write=True) as connection:
-            self._require_idle(connection)
+            self._mutation_guard.require_idle(connection)
             return delete_exclusion(connection, repository)
 
     def exclusions(self) -> list[dict[str, str]]:
@@ -95,10 +112,3 @@ class LocalState:
         rows = connection.execute("SELECT path FROM locations ORDER BY position").fetchall()
         return [Path(str(row[0])) for row in rows]
 
-    def _require_idle(self, connection: sqlite3.Connection) -> None:
-        ExecutionCoordinator.for_database(self.database).assert_idle(connection)
-        active = self.journal.read_view_from_connection(connection).active_run()
-        if active is not None:
-            raise DurableStateBusy(
-                f"Cannot change durable fleet state while run {active.fleet_run_id} is active"
-            )

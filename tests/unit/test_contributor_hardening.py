@@ -31,13 +31,13 @@ def test_repository_identity_is_stable_for_equivalent_canonical_paths(tmp_path: 
 def test_execution_coordinator_releases_lease_when_worker_raises(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
     coordinator = ExecutionCoordinator(SQLiteExecutionLeaseStore(database))
-    ticket = coordinator.reserve_direct(expected_state_revision=database.state_revision())
+    ticket = coordinator.reserve_direct(expected_durable_revision=database.durable_revision())
 
     with pytest.raises(RuntimeError, match="boom"):
         with coordinator.activate(ticket):
             raise RuntimeError("boom")
 
-    replacement = coordinator.reserve_direct(expected_state_revision=database.state_revision())
+    replacement = coordinator.reserve_direct(expected_durable_revision=database.durable_revision())
     coordinator.abandon(replacement)
 
 
@@ -45,7 +45,7 @@ def test_execution_session_treats_lost_sqlite_lease_as_cancellation(tmp_path: Pa
     database = LocalDatabase(tmp_path / "state.db")
     leases = SQLiteExecutionLeaseStore(database)
     coordinator = ExecutionCoordinator(leases)
-    ticket = coordinator.reserve_fleet_with("fleet-test", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    ticket = coordinator.reserve_fleet_with("fleet-test", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
 
     with coordinator.activate(ticket) as session:
         with database.transaction(write=True, revisioned=False) as connection:

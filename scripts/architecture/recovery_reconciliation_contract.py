@@ -15,11 +15,11 @@ def check_recovery_reconciliation_contract() -> list[Violation]:
 
     attempts = PYTHON_ROOT / "runtime" / "direct_attempts.py"
     attempts_text = attempts.read_text(encoding="utf-8")
-    for token in ("baseline_json", "reconciliation_json", "state_revision", "expected_revision"):
+    for token in ("baseline_json", "reconciliation_json", "record_version", "expected_revision"):
         if token not in attempts_text:
             violations.append(Violation(attempts, f"durable recovery state/CAS is missing: {token}"))
     acknowledgement_block = attempts_text[attempts_text.find("def acknowledge"):attempts_text.find("def get", attempts_text.find("def acknowledge"))]
-    if "DirectAttemptStatus.OUTCOME_UNKNOWN" in acknowledgement_block:
+    if "EffectAttemptStatus.OUTCOME_UNKNOWN" in acknowledgement_block:
         violations.append(Violation(attempts, "manual acknowledgement must not bypass evidence reconciliation"))
 
     executor = PYTHON_ROOT / "services" / "capability_executor.py"
@@ -62,7 +62,7 @@ def check_recovery_reconciliation_contract() -> list[Violation]:
     if component.exists() and "requires_operator" not in component.read_text(encoding="utf-8"):
         violations.append(Violation(component, "manual recovery acknowledgement must follow typed reconciliation evidence"))
 
-    tests = ROOT / "tests" / "unit" / "test_phase112_118_recovery.py"
+    tests = ROOT / "tests" / "unit" / "test_recovery_reconciliation.py"
     if not tests.exists():
         violations.append(Violation(tests, "evidence-based recovery/fault-injection regression suite is required"))
 

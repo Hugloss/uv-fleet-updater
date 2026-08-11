@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from uv_fleet.core.capability_registry import capability_for
+from uv_fleet.core.capability_model import ResolvedCapabilityIntent
 from uv_fleet.core.errors import ErrorKind
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
 from uv_fleet.core.models.run import FleetRunFailure
-from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.vocabulary import FleetRunFailureStage, FleetRunTerminalIntent, OperationAction
 from uv_fleet.engine.errors import OperationCancelledError
 from uv_fleet.runtime.execution import ExecutionCoordinator, ExecutionTicket
@@ -28,8 +27,7 @@ class FleetRunExecution:
     def execute(
         self,
         fleet_run_id: str,
-        action: OperationAction,
-        target: OperationTarget | None,
+        intent: ResolvedCapabilityIntent,
         targets: list[RepositoryCatalogEntry],
         ticket: ExecutionTicket,
     ) -> None:
@@ -47,14 +45,12 @@ class FleetRunExecution:
                     terminal, failure = FleetRunTerminalIntent.CANCEL, None
                 else:
                     self._journal.start_run(fleet_run_id)
-                    capability = capability_for(action, target)
                     self._targets.execute(
                         fleet_run_id,
-                        action,
-                        target,
+                        intent,
                         targets,
                         session,
-                        parallel_safe=capability.parallel_safe,
+                        parallel_safe=intent.definition.parallel_safe,
                     )
                     if session.cancel_requested():
                         terminal, failure = FleetRunTerminalIntent.CANCEL, None

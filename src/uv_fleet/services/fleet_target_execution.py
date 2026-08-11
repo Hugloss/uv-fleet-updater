@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from uv_fleet.core.capability_model import ResolvedCapabilityIntent
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
-from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.policy import DEFAULT_FLEET_PARALLELISM
-from uv_fleet.core.vocabulary import OperationAction
 from uv_fleet.engine.errors import OperationCancelledError
 from uv_fleet.engine.git import fingerprint
 from uv_fleet.runtime.execution import ExecutionSession
@@ -34,8 +33,7 @@ class FleetTargetExecution:
     def execute(
         self,
         fleet_run_id: str,
-        action: OperationAction,
-        target: OperationTarget | None,
+        intent: ResolvedCapabilityIntent,
         targets: list[RepositoryCatalogEntry],
         session: ExecutionSession,
         *,
@@ -43,12 +41,12 @@ class FleetTargetExecution:
     ) -> None:
         if not parallel_safe:
             for entry in targets:
-                self._execute_one(fleet_run_id, action, target, entry, session)
+                self._execute_one(fleet_run_id, intent, entry, session)
             return
         errors: list[Exception] = []
         with ThreadPoolExecutor(max_workers=DEFAULT_FLEET_PARALLELISM) as pool:
             futures = [
-                pool.submit(self._execute_one, fleet_run_id, action, target, entry, session)
+                pool.submit(self._execute_one, fleet_run_id, intent, entry, session)
                 for entry in targets
             ]
             for future in as_completed(futures):
@@ -62,8 +60,7 @@ class FleetTargetExecution:
     def _execute_one(
         self,
         fleet_run_id: str,
-        action: OperationAction,
-        target: OperationTarget | None,
+        intent: ResolvedCapabilityIntent,
         entry: RepositoryCatalogEntry,
         session: ExecutionSession,
     ) -> None:
@@ -85,10 +82,9 @@ class FleetTargetExecution:
         self._faults.hit(FaultPoint.AFTER_REPOSITORY_EFFECT_STARTED)
         self._executor.run_fleet(
             entry.repository.path,
-            action,
+            intent,
             fleet_run_id=fleet_run_id,
             operation_id=operation_id,
-            target=target,
             session=session,
             cancel_requested=session.cancel_requested,
         )

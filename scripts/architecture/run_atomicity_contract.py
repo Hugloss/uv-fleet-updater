@@ -12,7 +12,7 @@ def check_atomic_run_contract() -> list[Violation]:
     for required in (
         "def claim_current_step(",
         "workflow_step_fleet_run_id(",
-        "WHERE workflow_run_id=? AND state_revision=?",
+        "WHERE workflow_run_id=? AND record_version=?",
         "WorkflowExecutionStale",
     ):
         if required not in workflow_text:
@@ -20,7 +20,7 @@ def check_atomic_run_contract() -> list[Violation]:
 
     workflow_model = PYTHON_ROOT / "core" / "models" / "workflow.py"
     model_text = workflow_model.read_text(encoding="utf-8")
-    for required in ("class WorkflowExecutionPlan", "state_revision: int"):
+    for required in ("class WorkflowExecutionPlan", "record_version: int"):
         if required not in model_text:
             violations.append(Violation(workflow_model, f"workflow execution must snapshot plan + revision: {required}"))
 
@@ -64,12 +64,12 @@ def check_atomic_run_contract() -> list[Violation]:
 
     database = PYTHON_ROOT / "runtime" / "database.py"
     db_text = database.read_text(encoding="utf-8")
-    if "state_revision INTEGER NOT NULL DEFAULT 0" not in db_text:
+    if "record_version INTEGER NOT NULL DEFAULT 0" not in db_text:
         violations.append(Violation(database, "workflow executions need durable CAS revision state"))
     if "REFERENCES workflow_definitions" in db_text.split("CREATE TABLE IF NOT EXISTS workflow_executions", 1)[1].split(");", 1)[0]:
         violations.append(Violation(database, "running workflow executions must not cascade with mutable definition deletion"))
 
-    tests = ROOT / "tests" / "unit" / "test_phase91_97_atomic_runs.py"
+    tests = ROOT / "tests" / "unit" / "test_atomic_runs.py"
     if not tests.exists():
         violations.append(Violation(tests, "atomic run concurrency/adversarial regression suite is required"))
 

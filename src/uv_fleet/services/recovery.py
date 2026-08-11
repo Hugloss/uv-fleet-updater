@@ -24,13 +24,12 @@ class RecoveryService:
         self._runtime_safety = runtime_safety
 
     def status(self) -> RecoveryStatus:
-        proof = self._runtime_safety.refresh()
-        audit = self._auditor.audit()
+        assessment = self._runtime_safety.assess()
         return RecoveryStatus(
-            unresolved_direct_attempts=self._attempts.unresolved(),
-            invariants=audit,
-            repair_plan=self._auditor.repair_plan(),
-            runtime_safety=proof,
+            unresolved_direct_attempts=assessment.unresolved_direct_attempts,
+            invariants=assessment.audit,
+            repair_plan=assessment.repair_plan,
+            runtime_safety=assessment.proof,
         )
 
     def reconcile(self, operation_id: str) -> DirectOperationAttempt:

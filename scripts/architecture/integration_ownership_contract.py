@@ -56,10 +56,24 @@ def check_engine_operation_ownership() -> list[Violation]:
         operations / "command_execution.py": "run_operation_command",
         operations / "readiness.py": "def readiness",
         operations / "validation.py": "def validate_repository",
+        operations / "update_outcome.py": "def classify_update_outcome",
     }
     for path, marker in required.items():
         if not path.exists() or marker not in path.read_text(encoding="utf-8"):
             violations.append(Violation(path, f"focused engine operation owner must contain {marker}"))
+
+    update_path = operations / "update.py"
+    update_text = update_path.read_text(encoding="utf-8")
+    for required_marker in ("UpdateEvidence(", "classify_update_outcome("):
+        if required_marker not in update_text:
+            violations.append(
+                Violation(update_path, f"update execution must delegate result precedence to the pure outcome owner: missing {required_marker!r}")
+            )
+    for forbidden in ("def _validation_outcome(", "ReasonCode.TESTS_FAILED", "ReasonCode.VULNERABILITIES_FOUND", "ReasonCode.AUDIT_UNAVAILABLE"):
+        if forbidden in update_text:
+            violations.append(
+                Violation(update_path, f"update.py must gather evidence, not own result precedence: forbidden {forbidden!r}")
+            )
     return violations
 
 

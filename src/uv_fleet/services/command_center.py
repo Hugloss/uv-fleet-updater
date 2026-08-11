@@ -57,7 +57,7 @@ class CommandCenterService:
                 )
             )
         return FleetCommandCenter(
-            state_revision=state.state_revision,
+            durable_revision=state.durable_revision,
             journal_revision=state.journal.revision,
             recipes=rows,
         )

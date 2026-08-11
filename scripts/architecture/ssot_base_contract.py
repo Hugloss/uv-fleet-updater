@@ -17,7 +17,7 @@ def check_runtime_persistence_boundary() -> list[Violation]:
         PYTHON_ROOT / "runtime" / "direct_attempt_records.py",
         PYTHON_ROOT / "runtime" / "journal_store.py",
         PYTHON_ROOT / "runtime" / "exclusions.py",
-        PYTHON_ROOT / "runtime" / "state_revision.py",
+        PYTHON_ROOT / "runtime" / "durable_revision.py",
         PYTHON_ROOT / "runtime" / "execution" / "sqlite_lease.py",
     }
     for path in PYTHON_ROOT.rglob("*.py"):
@@ -63,7 +63,7 @@ def check_ssot_contract() -> list[Violation]:
         violations.append(Violation(admission, "Plan/Update gating must derive readiness from a pinned journal read view"))
 
     run_manager = PYTHON_ROOT / "services" / "run_manager.py"
-    if "lambda: self._run_execution.execute(fleet_run_id, action, target, targets, ticket)" not in run_manager.read_text(encoding="utf-8"):
+    if "lambda: self._run_execution.execute(fleet_run_id, intent, targets, ticket)" not in run_manager.read_text(encoding="utf-8"):
         violations.append(Violation(run_manager, "fleet runs must execute their immutable captured target set"))
 
     api_client = UX_ROOT / "app" / "createApiClient.ts"

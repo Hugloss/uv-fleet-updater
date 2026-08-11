@@ -45,7 +45,7 @@ def check_run_lineage_contract() -> list[Violation]:
         "Fleet run event timestamps must be nondecreasing",
         "Fleet run event stream cannot continue after a terminal event",
         "Fleet run event stream must begin with RUN_ADMITTED carrying action and targets",
-        "Repository completion has no matching effect-start event",
+        "require_effect_attempt_transition",
         "Fleet run cannot complete before every captured target completes",
         "Operation report fleet_run_id does not match the owning fleet run",
         "Operation report action does not match the owning fleet run",
@@ -58,12 +58,15 @@ def check_run_lineage_contract() -> list[Violation]:
         "class FleetRunEvent",
         "validate_event_payload",
         "RUN_ADMITTED event targets must be unique",
-        "validate_status_projection",
-        "validate_target_progress_lineage",
+        "validate_target_lineage",
         "validate_operation_lineage",
     ):
         if required not in model_text:
             violations.append(Violation(model_path, f"fleet run model lineage guard is missing {required!r}"))
+
+    for forbidden in ("validate_status_projection", "Fleet progress total must be derived"):
+        if forbidden in model_text:
+            violations.append(Violation(model_path, f"fleet run lifecycle semantics belong to the event reducer, not model validators: {forbidden!r}"))
 
     forbidden_event_fields = {
         "repository", "status", "progress", "accepted_at", "started_at", "finished_at",

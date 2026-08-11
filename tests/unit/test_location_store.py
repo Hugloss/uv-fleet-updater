@@ -79,7 +79,7 @@ def test_state_read_view_pins_scope_locations_and_journal_to_one_cut(tmp_path: P
     assert live.locations == (first_root.resolve(), second_root.resolve())
     assert str(repository.resolve()) not in live.exclusions
     assert live_init is not None and live_init.freshness is ResultFreshness.STALE
-    assert pinned.state_revision < live.state_revision
+    assert pinned.durable_revision < live.durable_revision
     assert pinned.journal.revision < live.journal.revision
 
 
@@ -114,7 +114,7 @@ def test_restart_does_not_fail_run_still_owned_by_live_execution_lease(tmp_path:
     database = LocalDatabase(database_path)
     first = LocalState(database)
     leases = SQLiteExecutionLeaseStore(database)
-    lease = leases.acquire_fleet_with("run-live", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    lease = leases.acquire_fleet_with("run-live", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
     target = RepositoryIdentity(name="api", path=tmp_path / "api")
     first.journal.admit_run("run-live", OperationAction.INIT, [target])
     first.journal.start_run("run-live")
@@ -149,7 +149,7 @@ def test_restart_finalizes_abandoned_cancellation_as_cancelled(tmp_path: Path) -
     assert restarted.journal.active_run() is None
 
 
-def test_state_revision_tracks_scope_writes_without_journal_writes(tmp_path: Path) -> None:
+def test_durable_revision_tracks_scope_writes_without_journal_writes(tmp_path: Path) -> None:
     state = LocalState(LocalDatabase(tmp_path / "state-revision.db"))
     repository = tmp_path / "repo"
     repository.mkdir()
@@ -159,7 +159,7 @@ def test_state_revision_tracks_scope_writes_without_journal_writes(tmp_path: Pat
     changed = state.read_view()
 
     assert initial.journal.revision == changed.journal.revision == 0
-    assert changed.state_revision > initial.state_revision
+    assert changed.durable_revision > initial.durable_revision
 
 
 def test_state_read_view_uses_one_sqlite_snapshot_during_concurrent_commit(
@@ -233,4 +233,4 @@ def test_state_read_view_uses_one_sqlite_snapshot_during_concurrent_commit(
     assert live_init is not None and live_init.freshness is ResultFreshness.STALE
     assert live.journal.current(repository, OperationAction.UPDATE) is not None
     assert str(repository.resolve()) in live.exclusions
-    assert live.state_revision > pinned.state_revision
+    assert live.durable_revision > pinned.durable_revision

@@ -9,12 +9,13 @@ import pytest
 from tests.factories.operation_reports import make_operation_report
 from tests.factories.repository_state import baseline_for
 from uv_fleet.core.errors import RepositoryStateChanged
+from uv_fleet.core.capability_registry import resolve_capability_intent
 from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.repository import RepositoryCatalogEntry, RepositoryIdentity
 from uv_fleet.core.ports.capability_adapter import CapabilityExecutionRequest
 from uv_fleet.core.vocabulary import (
     CommandSafety,
-    DirectAttemptStatus,
+    EffectAttemptStatus,
     FleetRunEventType,
     FleetRunStatus,
     OperationAction,
@@ -105,7 +106,7 @@ def test_direct_repository_change_after_claim_never_reaches_adapter(tmp_path: Pa
 
     attempt = attempts.all()[0]
     assert adapter.calls == 0
-    assert attempt.status is DirectAttemptStatus.CONFIRMED_NOT_APPLIED
+    assert attempt.status is EffectAttemptStatus.CONFIRMED_NOT_APPLIED
     assert attempt.retry_safe
     assert journal.operation(attempt.operation_id) is None
 
@@ -129,7 +130,7 @@ def test_direct_effect_started_is_the_only_crash_boundary_that_becomes_unknown(t
         executor.run_direct(repository, OperationAction.UPDATE)
 
     attempt = attempts.all()[0]
-    assert attempt.status is DirectAttemptStatus.OUTCOME_UNKNOWN
+    assert attempt.status is EffectAttemptStatus.OUTCOME_UNKNOWN
     assert attempt.quarantines_repository
     assert journal.operation(attempt.operation_id) is None
 
@@ -150,7 +151,7 @@ def test_direct_claimed_attempt_recovers_without_quarantine(tmp_path: Path) -> N
 
     DirectOperationAttemptRecovery(attempts, Journal(database)).recover()
     recovered = attempts.get(attempt.operation_id)
-    assert recovered.status is DirectAttemptStatus.CONFIRMED_NOT_APPLIED
+    assert recovered.status is EffectAttemptStatus.CONFIRMED_NOT_APPLIED
     assert recovered.retry_safe
     assert not recovered.quarantines_repository
 
@@ -164,7 +165,7 @@ def test_fleet_repository_change_after_claim_blocks_effect_start_and_adapter(tmp
     entry = RepositoryCatalogEntry(repository=identity, scope=FleetScope.INCLUDED)
     journal.admit_run("fleet-fence", OperationAction.UPDATE, [identity])
     journal.start_run("fleet-fence")
-    ticket = execution.reserve_fleet_with("fleet-fence", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    ticket = execution.reserve_fleet_with("fleet-fence", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
 
     class ExecutorStub:
         calls = 0
@@ -183,8 +184,7 @@ def test_fleet_repository_change_after_claim_blocks_effect_start_and_adapter(tmp
     with execution.activate(ticket) as session, pytest.raises(RepositoryStateChanged):
         target_execution.execute(
             "fleet-fence",
-            OperationAction.UPDATE,
-            None,
+            resolve_capability_intent(OperationAction.UPDATE),
             [entry],
             session,
             parallel_safe=False,
@@ -242,7 +242,7 @@ def test_completion_requires_effect_start_not_only_claim(tmp_path: Path) -> None
         operation_id=operation_id,
     )
 
-    with pytest.raises(Exception, match="effect-start"):
+    with pytest.raises(Exception, match="cannot transition from CLAIMED to COMPLETED"):
         journal.commit_operation(report)
 
     assert journal.operation(operation_id) is None

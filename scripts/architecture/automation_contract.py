@@ -22,15 +22,18 @@ def check_automation_campaign_contract() -> list[Violation]:
 
     workflow_model = PYTHON_ROOT / "core" / "models" / "workflow.py"
     workflow_model_text = workflow_model.read_text(encoding="utf-8")
+    if "capability_for(" in workflow_model_text or "resolve_capability_intent(" in workflow_model_text:
+        violations.append(Violation(workflow_model, "workflow Pydantic models must not depend on global capability composition"))
+
+    workflow_service = PYTHON_ROOT / "services" / "workflows.py"
+    workflow_service_text = workflow_service.read_text(encoding="utf-8")
     for token in (
-        "capability_for(self.action, self.target)",
+        "resolve_capability_intent(step.action, step.target)",
         "CommandSafety.READ_ONLY",
         "Watch mode only schedules read-only capabilities",
     ):
-        if token not in workflow_model_text:
-            violations.append(Violation(workflow_model, f"workflow capability/safety contract missing {token!r}"))
-
-    workflow_service = PYTHON_ROOT / "services" / "workflows.py"
+        if token not in workflow_service_text:
+            violations.append(Violation(workflow_service, f"workflow capability/safety contract missing {token!r}"))
     workflow_execution = PYTHON_ROOT / "services" / "workflow_execution.py"
     workflow_text = workflow_service.read_text(encoding="utf-8") + workflow_execution.read_text(encoding="utf-8")
     if "self._runs.start(" not in workflow_text:

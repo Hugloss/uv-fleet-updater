@@ -13,9 +13,13 @@ def check_application_composition_contract() -> list[Violation]:
     run_model = PYTHON_ROOT / "core" / "models" / "run.py"
 
     application_text = application.read_text(encoding="utf-8")
-    for token in ("class ApplicationRuntime", "def build(cls)", "def start_background(", "def shutdown("):
+    for token in ("class ApplicationRuntime", "def build(cls)", "def _build_runtime_foundation(", "def _build_product_services(", "def start_background(", "def shutdown("):
         if token not in application_text:
             violations.append(Violation(application, f"explicit process composition root missing {token!r}"))
+
+    for forbidden in ("ServiceLocator", "DependencyContainer", "service_registry", "services: dict"):
+        if forbidden in application_text:
+            violations.append(Violation(application, f"composition must remain statically explicit; forbidden service-locator pattern: {forbidden!r}"))
 
     deps_text = dependencies.read_text(encoding="utf-8")
     if "return ApplicationRuntime.build()" not in deps_text:

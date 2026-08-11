@@ -13,7 +13,7 @@ def check_journal_contract() -> list[Violation]:
     journal_path = PYTHON_ROOT / "runtime" / "journal.py"
     executor_path = PYTHON_ROOT / "services" / "capability_executor.py"
     dependencies_path = PYTHON_ROOT / "api" / "dependencies.py"
-    fleet_route_path = PYTHON_ROOT / "api" / "routes" / "fleet.py"
+    fleet_route_path = PYTHON_ROOT / "api" / "routes" / "fleet_runs.py"
     journal_text = journal_path.read_text(encoding="utf-8")
     store_path = PYTHON_ROOT / "runtime" / "journal_store.py"
     store_text = store_path.read_text(encoding="utf-8")
@@ -107,7 +107,7 @@ def check_journal_contract() -> list[Violation]:
     for required in (
         "class ApplicationRuntime",
         "database = LocalDatabase()",
-        "state = LocalState(database)",
+        "mutation_guard=DurableScopeMutationGuard(execution, journal)",
         "capability_executor = CapabilityExecutor(",
     ):
         if required not in application_text:

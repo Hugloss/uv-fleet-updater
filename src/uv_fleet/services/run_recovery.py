@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uv_fleet.core.capability_registry import capability_for
+from uv_fleet.core.capability_registry import resolve_capability_intent
 from uv_fleet.core.models.run import FleetRunFailure
 from uv_fleet.core.run_projection import open_repository_attempts
 from uv_fleet.core.vocabulary import FleetRunStatus, FleetRunTerminalIntent, ReconciliationOutcome
@@ -36,7 +36,7 @@ class FleetRunRecovery:
         attempts = open_repository_attempts(events)
         if attempts:
             target_paths = {item.repository_id: item.path for item in active.targets}
-            safety = capability_for(active.action, active.target).safety
+            safety = resolve_capability_intent(active.action, active.target).definition.safety
             reconciled = [
                 attempt.model_copy(
                     update={

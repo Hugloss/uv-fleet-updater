@@ -45,7 +45,7 @@ class OperationAction(StrEnum):
     ADOPT_UV = "adopt-uv"
 
 
-class DirectAttemptStatus(StrEnum):
+class EffectAttemptStatus(StrEnum):
     CLAIMED = "CLAIMED"
     EFFECT_STARTED = "EFFECT_STARTED"
     COMPLETED = "COMPLETED"

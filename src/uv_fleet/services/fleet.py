@@ -1,27 +1,15 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from uv_fleet.core.capability_registry import capability_for
+from uv_fleet.core.capability_model import ResolvedCapabilityIntent
 from uv_fleet.core.models.fleet import FleetSnapshot
 from uv_fleet.core.models.repository import RepositoryCatalogEntry
-from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.projections import build_fleet_snapshot
-from uv_fleet.core.vocabulary import OperationAction
-from uv_fleet.runtime.state import LocalState
+from uv_fleet.runtime.state import LocalState, LocalStateReadView
 from uv_fleet.services.capability_admission import FleetCapabilityAdmission
 from uv_fleet.services.fleet_projection import repository_view
 from uv_fleet.services.migration import MigrationService
 from uv_fleet.services.repositories import RepositoryService
 from uv_fleet.services.target_selection import FleetTargetSelector
-
-
-@dataclass(frozen=True, slots=True)
-class FleetTargetSelection:
-    """Targets resolved from one durable fleet-state revision."""
-
-    state_revision: int
-    targets: tuple[RepositoryCatalogEntry, ...]
 
 
 
@@ -49,7 +37,7 @@ class FleetService:
         ]
         return build_fleet_snapshot(
             repositories,
-            state_revision=state.state_revision,
+            durable_revision=state.durable_revision,
             journal_revision=state.journal.revision,
             active_fleet_run=state.journal.active_run_detail(),
             latest_fleet_runs=state.journal.latest_run_details(),
@@ -57,12 +45,12 @@ class FleetService:
 
     def target_selection(
         self,
-        action: OperationAction,
+        intent: ResolvedCapabilityIntent,
         *,
-        target: OperationTarget | None = None,
+        state: LocalStateReadView,
         repository_ids: set[str] | None = None,
-    ) -> FleetTargetSelection:
-        state = self._state.read_view()
-        capability = capability_for(action, target)
-        targets = self._admission.targets(capability, state, target, repository_ids)
-        return FleetTargetSelection(state_revision=state.state_revision, targets=tuple(targets))
+    ) -> tuple[RepositoryCatalogEntry, ...]:
+        targets = self._admission.targets(
+            intent.definition, state, intent.target, repository_ids
+        )
+        return tuple(targets)

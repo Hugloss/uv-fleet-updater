@@ -3,7 +3,7 @@ from __future__ import annotations
 from uv_fleet.core.capability_campaign_definitions import CAMPAIGN_CAPABILITIES
 from uv_fleet.core.capability_engine_definitions import ENGINE_CAPABILITIES
 from uv_fleet.core.capability_migration_definitions import MIGRATION_CAPABILITIES
-from uv_fleet.core.capability_model import CapabilityDefinition
+from uv_fleet.core.capability_model import CapabilityDefinition, ResolvedCapabilityIntent
 from uv_fleet.core.capability_recipe_definitions import RECIPE_CAPABILITIES
 from uv_fleet.core.errors import CapabilityUnavailable
 from uv_fleet.core.models.capability import CapabilityInfo, CapabilityTargetKind
@@ -78,6 +78,15 @@ class CapabilityRegistry:
             )
         return candidates[0]
 
+    def resolve_intent(
+        self, action: OperationAction, target: OperationTarget | None = None
+    ) -> ResolvedCapabilityIntent:
+        return ResolvedCapabilityIntent(
+            definition=self.resolve(action, target),
+            action=action,
+            target=target,
+        )
+
     def fleet_actions(self) -> frozenset[OperationAction]:
         return frozenset(item.action for item in self._definitions if item.fleet_supported)
 
@@ -130,6 +139,12 @@ def target_kind(target: OperationTarget | None) -> CapabilityTargetKind:
 
 def capability_for(action: OperationAction, target: OperationTarget | None = None) -> CapabilityDefinition:
     return CAPABILITY_REGISTRY.resolve(action, target)
+
+
+def resolve_capability_intent(
+    action: OperationAction, target: OperationTarget | None = None
+) -> ResolvedCapabilityIntent:
+    return CAPABILITY_REGISTRY.resolve_intent(action, target)
 
 
 def validate_operation_intent(action: OperationAction, target: OperationTarget | None) -> None:

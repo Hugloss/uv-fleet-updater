@@ -13,7 +13,7 @@ from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.ports.capability_adapter import CapabilityExecutionRequest
 from uv_fleet.core.vocabulary import (
     CommandSafety,
-    DirectAttemptStatus,
+    EffectAttemptStatus,
     OperationAction,
     ReconciliationOutcome,
 )
@@ -22,7 +22,7 @@ from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
 from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.fault_injection import FaultPoint, RaisingFaultInjector
 from uv_fleet.runtime.journal import Journal
-from uv_fleet.runtime.state_revision import read_state_revision
+from uv_fleet.runtime.durable_revision import read_durable_revision
 from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
 from uv_fleet.services.capability_executor import CapabilityExecutor
 from uv_fleet.services.direct_attempt_recovery import DirectOperationAttemptRecovery
@@ -73,7 +73,7 @@ def test_unchanged_worktree_attempt_is_confirmed_safe_to_retry(tmp_path: Path) -
 
     recovered = DirectOperationAttemptRecovery(attempts, journal).reconcile(attempt.operation_id)
 
-    assert recovered.status is DirectAttemptStatus.CONFIRMED_NOT_APPLIED
+    assert recovered.status is EffectAttemptStatus.CONFIRMED_NOT_APPLIED
     assert recovered.reconciliation is not None
     assert recovered.reconciliation.outcome is ReconciliationOutcome.CONFIRMED_NOT_APPLIED
     assert recovered.retry_safe
@@ -84,7 +84,7 @@ def test_unchanged_worktree_attempt_is_confirmed_safe_to_retry(tmp_path: Path) -
         safety=CommandSafety.WORKTREE_MUTATION,
         baseline=baseline_for(repository),
     )
-    assert replacement.status is DirectAttemptStatus.CLAIMED
+    assert replacement.status is EffectAttemptStatus.CLAIMED
 
 
 def test_changed_worktree_attempt_remains_quarantined(tmp_path: Path) -> None:
@@ -105,7 +105,7 @@ def test_changed_worktree_attempt_remains_quarantined(tmp_path: Path) -> None:
 
     recovered = DirectOperationAttemptRecovery(attempts, journal).reconcile(attempt.operation_id)
 
-    assert recovered.status is DirectAttemptStatus.PARTIALLY_APPLIED
+    assert recovered.status is EffectAttemptStatus.PARTIALLY_APPLIED
     assert recovered.reconciliation is not None
     assert recovered.reconciliation.outcome is ReconciliationOutcome.PARTIALLY_APPLIED
     assert not recovered.retry_safe
@@ -156,10 +156,10 @@ def test_reconciliation_compare_and_set_rejects_stale_writer(tmp_path: Path) -> 
         safety=attempt.safety,
         baseline=attempt.baseline,
     )
-    attempts.finish_reconciliation(attempt.operation_id, result, expected_revision=claimed.state_revision)
+    attempts.finish_reconciliation(attempt.operation_id, result, expected_revision=claimed.record_version)
 
     with pytest.raises(StateConflict):
-        attempts.finish_reconciliation(attempt.operation_id, result, expected_revision=claimed.state_revision)
+        attempts.finish_reconciliation(attempt.operation_id, result, expected_revision=claimed.record_version)
 
 
 def test_invariant_auditor_is_read_only_and_plans_inspection_for_uncertain_effect(tmp_path: Path) -> None:
@@ -183,11 +183,11 @@ def test_invariant_auditor_is_read_only_and_plans_inspection_for_uncertain_effec
     auditor = SystemInvariantAuditor(database, journal, execution, attempts, workflows)
 
     with database.transaction() as connection:
-        before = read_state_revision(connection)
+        before = read_durable_revision(connection)
     audit = auditor.audit()
-    plan = auditor.repair_plan()
+    plan = auditor.repair_plan(audit)
     with database.transaction() as connection:
-        after = read_state_revision(connection)
+        after = read_durable_revision(connection)
 
     assert before == after
     assert any(item.code == "DIRECT_EFFECT_QUARANTINED" for item in audit.findings)
@@ -218,7 +218,7 @@ def test_fault_after_direct_attempt_claim_is_reconciled_without_replay(tmp_path:
     assert len(attempts.claimed()) == 1
     DirectOperationAttemptRecovery(attempts, journal).recover()
     recovered = attempts.all()[0]
-    assert recovered.status is DirectAttemptStatus.CONFIRMED_NOT_APPLIED
+    assert recovered.status is EffectAttemptStatus.CONFIRMED_NOT_APPLIED
     assert journal.operation(recovered.operation_id) is None
 
 
@@ -243,7 +243,7 @@ def test_fault_after_operation_commit_self_heals_from_journal(tmp_path: Path) ->
     attempt = attempts.all()[0]
     assert journal.operation(attempt.operation_id) is not None
     DirectOperationAttemptRecovery(attempts, journal).recover()
-    assert attempts.get(attempt.operation_id).status is DirectAttemptStatus.COMPLETED
+    assert attempts.get(attempt.operation_id).status is EffectAttemptStatus.COMPLETED
 
 
 def test_reconciler_covers_canonical_report_and_read_only(tmp_path: Path) -> None:
@@ -285,8 +285,9 @@ def test_auditor_healthy_and_started_attempt_repair_plan(tmp_path: Path) -> None
     execution = ExecutionCoordinator.for_database(database)
     workflows = WorkflowExecutionStore(database)
     auditor = SystemInvariantAuditor(database, journal, execution, attempts, workflows)
-    assert auditor.audit().healthy
-    assert auditor.repair_plan().actions == []
+    audit = auditor.audit()
+    assert audit.healthy
+    assert auditor.repair_plan(audit).actions == []
 
     repository = _repository(tmp_path)
     attempt = attempts.begin(
@@ -296,7 +297,8 @@ def test_auditor_healthy_and_started_attempt_repair_plan(tmp_path: Path) -> None
         safety=CommandSafety.WORKTREE_MUTATION,
         baseline=baseline_for(repository),
     )
-    plan = auditor.repair_plan()
+    audit = auditor.audit()
+    plan = auditor.repair_plan(audit)
     action = next(item for item in plan.actions if item.target == attempt.operation_id)
     assert action.action == "reconcile-direct-attempt"
     assert not action.requires_confirmation
@@ -308,6 +310,7 @@ def test_invariant_auditor_covers_execution_and_repair_plan_branches(tmp_path: P
     from uv_fleet.core.models.recovery import InvariantFinding, InvariantSeverity
     from uv_fleet.core.vocabulary import FleetRunStatus
     from uv_fleet.services.invariant_auditor import _repair_action
+    from uv_fleet.runtime.safety_cut import RuntimeSafetyCut
 
     class FakeExecution:
         def __init__(self, lease, active: bool = False) -> None:
@@ -338,17 +341,26 @@ def test_invariant_auditor_covers_execution_and_repair_plan_branches(tmp_path: P
 
     missing_lease = SimpleNamespace(kind="FLEET", fleet_run_id="fleet-missing", token="lease-1")
     auditor = SystemInvariantAuditor(database, journal, FakeExecution(missing_lease), attempts, workflows)  # type: ignore[arg-type]
-    missing = auditor._execution_findings(FakeView())  # type: ignore[arg-type]
+    missing = auditor._execution_findings(RuntimeSafetyCut(
+        durable_revision=0, journal=FakeView(), journal_error=None, active_lease=missing_lease,
+        direct_attempts=(), active_workflows=(),
+    ))  # type: ignore[arg-type]
     assert [item.code for item in missing] == ["LEASE_WITHOUT_FLEET_RUN"]
 
     terminal = SimpleNamespace(run=SimpleNamespace(status=FleetRunStatus.COMPLETED, fleet_run_id="fleet-terminal"))
     terminal_lease = SimpleNamespace(kind="FLEET", fleet_run_id="fleet-terminal", token="lease-2")
     auditor = SystemInvariantAuditor(database, journal, FakeExecution(terminal_lease), attempts, workflows)  # type: ignore[arg-type]
-    assert auditor._execution_findings(FakeView(detail=terminal))[0].code == "TERMINAL_RUN_HAS_ACTIVE_LEASE"  # type: ignore[arg-type]
+    assert auditor._execution_findings(RuntimeSafetyCut(
+        durable_revision=0, journal=FakeView(detail=terminal), journal_error=None, active_lease=terminal_lease,
+        direct_attempts=(), active_workflows=(),
+    ))[0].code == "TERMINAL_RUN_HAS_ACTIVE_LEASE"  # type: ignore[arg-type]
 
     active = SimpleNamespace(fleet_run_id="fleet-active")
     auditor = SystemInvariantAuditor(database, journal, FakeExecution(None, active=False), attempts, workflows)  # type: ignore[arg-type]
-    assert auditor._execution_findings(FakeView(active_run=active))[0].code == "ACTIVE_RUN_WITHOUT_LEASE"  # type: ignore[arg-type]
+    assert auditor._execution_findings(RuntimeSafetyCut(
+        durable_revision=0, journal=FakeView(active_run=active), journal_error=None, active_lease=None,
+        direct_attempts=(), active_workflows=(),
+    ))[0].code == "ACTIVE_RUN_WITHOUT_LEASE"  # type: ignore[arg-type]
 
     cases = {
         "reconcile-direct-attempt": (False, False),
@@ -426,7 +438,7 @@ def test_recovery_cli_renders_invariant_and_reconciliation_results(tmp_path: Pat
     )
     status = RecoveryStatus(
         unresolved_direct_attempts=[],
-        invariants=InvariantAudit(state_revision=0, findings=[finding]),
+        invariants=InvariantAudit(durable_revision=0, findings=[finding]),
         repair_plan=RepairPlan(
             findings=[finding],
             actions=[RepairAction(

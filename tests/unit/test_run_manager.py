@@ -173,5 +173,5 @@ def test_manager_cancels_running_fleet_and_releases_execution_lease(tmp_path: Pa
         FleetRunEventType.RUN_CANCEL_REQUESTED,
         FleetRunEventType.RUN_CANCELLED,
     ]
-    replacement = execution.reserve_direct(expected_state_revision=database.state_revision())
+    replacement = execution.reserve_direct(expected_durable_revision=database.durable_revision())
     execution.abandon(replacement)

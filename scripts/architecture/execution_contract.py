@@ -11,7 +11,7 @@ def check_execution_contract() -> list[Violation]:
     executor_path = PYTHON_ROOT / "services" / "capability_executor.py"
     manager_path = PYTHON_ROOT / "services" / "run_manager.py"
     command_path = PYTHON_ROOT / "engine" / "command.py"
-    route_path = PYTHON_ROOT / "api" / "routes" / "fleet.py"
+    route_path = PYTHON_ROOT / "api" / "routes" / "fleet_runs.py"
 
     database_text = database_path.read_text(encoding="utf-8")
     coordinator_text = coordinator_path.read_text(encoding="utf-8")
@@ -49,7 +49,7 @@ def check_execution_contract() -> list[Violation]:
 
     for required in (
         "class CapabilityExecutor", "self._execution.reserve_direct(", "session.assert_fleet_owner(fleet_run_id)",
-        "ExecutionCommitBoundary", "self._commit.commit(session, result.report)", "capability_for(request.action, request.target)",
+        "ExecutionCommitBoundary", "self._commit.commit(session, result.report)", "resolve_capability_intent(action, target)",
     ):
         if required not in executor_text:
             violations.append(Violation(executor_path, f"CapabilityExecutor contract missing {required!r}"))
@@ -125,7 +125,7 @@ def check_execution_contract() -> list[Violation]:
         if required not in command_text:
             violations.append(Violation(command_path, f"cancellable subprocess contract missing {required!r}"))
 
-    if '@router.post("/runs/{fleet_run_id}/cancel"' not in route_text:
+    if '@router.post("/{fleet_run_id}/cancel"' not in route_text:
         violations.append(Violation(route_path, "fleet cancellation must be exposed through the canonical run API"))
 
     return violations

@@ -36,9 +36,13 @@ class _NeverAdapter:
         raise AssertionError("adapter must not run while safety proof is degraded")
 
 
-class _EmptyFleet:
-    def targets(self, *_args, **_kwargs):
-        raise AssertionError("target selection must not run while safety proof is degraded")
+class _BlockedAdmission:
+    def __init__(self, runtime_safety: RuntimeSafetyService) -> None:
+        self._runtime_safety = runtime_safety
+
+    def plan(self, *_args, **_kwargs):
+        self._runtime_safety.admit_effects()
+        raise AssertionError("admission planning must not continue while safety proof is degraded")
 
 
 class _UnusedExecutor:
@@ -46,15 +50,15 @@ class _UnusedExecutor:
 
 
 def _degraded_service(database: LocalDatabase | None = None) -> RuntimeSafetyService:
-    revision = database.state_revision() if database is not None else 0
+    revision = database.durable_revision() if database is not None else 0
 
     class Auditor:
-        def current_state_revision(self) -> int:
-            return database.state_revision() if database is not None else revision
+        def current_durable_revision(self) -> int:
+            return database.durable_revision() if database is not None else revision
 
         def audit(self) -> InvariantAudit:
             return InvariantAudit(
-                state_revision=self.current_state_revision(),
+                durable_revision=self.current_durable_revision(),
                 findings=[InvariantFinding(
                     code="BROKEN_INVARIANT",
                     severity=InvariantSeverity.ERROR,
@@ -77,12 +81,12 @@ def test_runtime_safety_gate_fails_closed_before_proof() -> None:
 
 def test_runtime_safety_gate_allows_only_healthy_proof() -> None:
     gate = RuntimeSafetyGate()
-    gate.record(InvariantAudit(state_revision=0, findings=[InvariantFinding(
+    gate.record(InvariantAudit(durable_revision=0, findings=[InvariantFinding(
         code="BROKEN_INVARIANT", severity=InvariantSeverity.ERROR, message="unsafe durable state"
     )]))
     with pytest.raises(RuntimeSafetyBlocked, match="BROKEN_INVARIANT"):
         gate.require_effects_allowed()
-    gate.record(InvariantAudit(state_revision=0))
+    gate.record(InvariantAudit(durable_revision=0))
     gate.require_effects_allowed()
     assert gate.proof().status is RuntimeSafetyStatus.PROVEN_SAFE
 
@@ -112,11 +116,10 @@ def test_fleet_run_is_blocked_before_lease_or_journal_admission(tmp_path: Path) 
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
     manager = FleetRunManager(
-        _EmptyFleet(),  # type: ignore[arg-type]
+        _BlockedAdmission(_degraded_service(database)),  # type: ignore[arg-type]
         _UnusedExecutor(),  # type: ignore[arg-type]
         journal,
         execution,
-        _degraded_service(database),
     )
 
     with pytest.raises(RuntimeSafetyBlocked):
@@ -176,17 +179,17 @@ def test_degraded_runtime_does_not_start_background_scheduler() -> None:
 
 def test_runtime_safety_service_refreshes_shared_gate() -> None:
     audits = [
-        InvariantAudit(state_revision=0, findings=[InvariantFinding(
+        InvariantAudit(durable_revision=0, findings=[InvariantFinding(
             code="STALE_LEASE",
             severity=InvariantSeverity.ERROR,
             message="unsafe",
         )]),
-        InvariantAudit(state_revision=0),
+        InvariantAudit(durable_revision=0),
     ]
 
     class Auditor:
-        def current_state_revision(self) -> int:
-            return audits[0].state_revision if audits else 0
+        def current_durable_revision(self) -> int:
+            return audits[0].durable_revision if audits else 0
 
         def audit(self) -> InvariantAudit:
             return audits.pop(0)

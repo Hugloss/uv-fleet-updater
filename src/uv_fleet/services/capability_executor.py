@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from uv_fleet.core.capability_registry import capability_for
+from uv_fleet.core.capability_model import ResolvedCapabilityIntent
+from uv_fleet.core.capability_registry import resolve_capability_intent
 from uv_fleet.core.identity import repository_attempt_operation_id, repository_id
 from uv_fleet.core.errors import RuntimeSafetyStale
 from uv_fleet.core.models.operation import OperationExecution
@@ -12,7 +13,7 @@ from uv_fleet.core.ports.capability_adapter import (
     CapabilityAdapterResolver,
     CapabilityExecutionRequest,
 )
-from uv_fleet.core.vocabulary import DirectAttemptStatus, OperationAction
+from uv_fleet.core.vocabulary import EffectAttemptStatus, OperationAction
 from uv_fleet.engine.git import fingerprint
 from uv_fleet.runtime.execution import ExecutionCommitBoundary, ExecutionCoordinator, ExecutionSession
 from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
@@ -52,14 +53,15 @@ class CapabilityExecutor:
         *,
         target: OperationTarget | None = None,
     ) -> OperationExecution:
-        capability = capability_for(action, target)
+        intent = resolve_capability_intent(action, target)
+        capability = intent.definition
         ticket = None
         for _ in range(3):
             proof = self._runtime_safety.admit_effects()
-            assert proof.state_revision is not None
+            assert proof.durable_revision is not None
             try:
                 ticket = self._execution.reserve_direct(
-                    expected_state_revision=proof.state_revision
+                    expected_durable_revision=proof.durable_revision
                 )
                 break
             except RuntimeSafetyStale:
@@ -85,22 +87,23 @@ class CapabilityExecutor:
                 result = self._run_and_commit(
                     CapabilityExecutionRequest(
                         repository=repository,
-                        action=action,
+                        action=intent.action,
                         fleet_run_id=None,
                         operation_id=attempt.operation_id,
                         target=target,
                         cancel_requested=session.cancel_requested,
                     ),
                     session,
+                    intent,
                 )
             except BaseException as exc:
                 current = self._direct_attempts.get(attempt.operation_id)
-                if current.status is DirectAttemptStatus.CLAIMED:
+                if current.status is EffectAttemptStatus.CLAIMED:
                     self._direct_attempts.confirm_not_applied(
                         attempt.operation_id,
                         note=f"Execution stopped before effects started: {exc.__class__.__name__}",
                     )
-                elif current.status is DirectAttemptStatus.EFFECT_STARTED:
+                elif current.status is EffectAttemptStatus.EFFECT_STARTED:
                     self._direct_attempts.mark_unknown(
                         attempt.operation_id,
                         note=f"Execution ended after effects started but before a canonical report was committed: {exc.__class__.__name__}",
@@ -112,11 +115,10 @@ class CapabilityExecutor:
     def run_fleet(
         self,
         repository: Path,
-        action: OperationAction,
+        intent: ResolvedCapabilityIntent,
         *,
         fleet_run_id: str,
         operation_id: str | None = None,
-        target: OperationTarget | None,
         session: ExecutionSession,
         cancel_requested: Callable[[], bool],
     ) -> OperationExecution:
@@ -128,22 +130,23 @@ class CapabilityExecutor:
         return self._run_and_commit(
             CapabilityExecutionRequest(
                 repository=repository,
-                action=action,
+                action=intent.action,
                 fleet_run_id=fleet_run_id,
                 operation_id=operation_id,
-                target=target,
+                target=intent.target,
                 cancel_requested=cancel_requested,
             ),
             session,
+            intent,
         )
 
     def _run_and_commit(
         self,
         request: CapabilityExecutionRequest,
         session: ExecutionSession,
+        intent: ResolvedCapabilityIntent,
     ) -> OperationExecution:
-        capability = capability_for(request.action, request.target)
-        adapter = self._adapters.resolve(capability)
+        adapter = self._adapters.resolve(intent.definition)
         self._faults.hit(FaultPoint.BEFORE_ADAPTER)
         result = adapter.execute(request)
         self._faults.hit(FaultPoint.AFTER_ADAPTER)

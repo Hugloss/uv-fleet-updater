@@ -15,11 +15,11 @@ def snapshot_payload(
     attention: FleetAttention,
     review_preparation: ReviewPreparation | None,
     *,
-    state_revision: int,
+    durable_revision: int,
     journal_revision: int,
 ) -> dict[str, object]:
     return {
-        "state_revision": state_revision,
+        "durable_revision": durable_revision,
         "journal_revision": journal_revision,
         "summary": summary.model_dump(mode="json"),
         "attention": attention.model_dump(mode="json"),
@@ -36,7 +36,7 @@ def build_snapshot_provenance(
     attention: FleetAttention,
     review_preparation: ReviewPreparation | None,
     *,
-    state_revision: int,
+    durable_revision: int,
     journal_revision: int,
 ) -> FleetSnapshotProvenance:
     payload = snapshot_payload(
@@ -44,13 +44,13 @@ def build_snapshot_provenance(
         summary,
         attention,
         review_preparation,
-        state_revision=state_revision,
+        durable_revision=durable_revision,
         journal_revision=journal_revision,
     )
     return FleetSnapshotProvenance(
         snapshot_id=stable_id("snapshot", payload),
         generated_at=utc_now(),
-        state_revision=state_revision,
+        durable_revision=durable_revision,
         journal_revision=journal_revision,
         source_operations=list(context.source_operations),
         active_fleet_run_id=(

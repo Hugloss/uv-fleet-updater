@@ -10,6 +10,7 @@ def check_runtime_safety_contract() -> list[Violation]:
     application = PYTHON_ROOT / "application.py"
     executor = PYTHON_ROOT / "services" / "capability_executor.py"
     manager = PYTHON_ROOT / "services" / "run_manager.py"
+    fleet_admission = PYTHON_ROOT / "services" / "fleet_admission.py"
     workflows = PYTHON_ROOT / "services" / "workflows.py"
     scheduler = PYTHON_ROOT / "runtime" / "workflow_scheduler.py"
     health = PYTHON_ROOT / "services" / "system_health.py"
@@ -32,7 +33,7 @@ def check_runtime_safety_contract() -> list[Violation]:
         "self._auditor.audit()",
         "self._gate.record(",
         "def admit_effects(",
-        "self._auditor.current_state_revision()",
+        "self._auditor.current_durable_revision()",
     ):
         if token not in service_text:
             violations.append(Violation(safety_service, f"runtime safety proof owner missing {token!r}"))
@@ -51,11 +52,13 @@ def check_runtime_safety_contract() -> list[Violation]:
     if min(proof_index, reserve_index) < 0 or proof_index >= reserve_index:
         violations.append(Violation(executor, "direct effects must prove runtime safety before execution admission"))
 
+    admission_text = fleet_admission.read_text(encoding="utf-8")
+    for token in ("class FleetAdmissionPlanner", "self._runtime_safety.admit_cut(cut)", "self._fleet.target_selection("):
+        if token not in admission_text:
+            violations.append(Violation(fleet_admission, f"Fleet admission safety owner missing {token!r}"))
     manager_text = manager.read_text(encoding="utf-8")
-    proof_index = manager_text.find("self._runtime_safety.admit_effects()")
-    reserve_index = manager_text.find("self._execution.reserve_fleet_with(", proof_index)
-    if min(proof_index, reserve_index) < 0 or proof_index >= reserve_index:
-        violations.append(Violation(manager, "FleetRun admission must prove runtime safety before atomic lease/run admission"))
+    if "plan = self._admission.plan(" not in manager_text or "self._execution.reserve_fleet_with(" not in manager_text:
+        violations.append(Violation(manager, "FleetRunManager must consume one proven admission plan before atomic lease/run admission"))
 
     workflow_text = workflows.read_text(encoding="utf-8")
     for token in ("self._runtime_safety.admit_effects()", "if not self._runtime_safety.effects_allowed():"):
@@ -72,8 +75,10 @@ def check_runtime_safety_contract() -> list[Violation]:
     if "self._runtime_safety.refresh()" not in health.read_text(encoding="utf-8"):
         violations.append(Violation(health, "health inspection must refresh the runtime invariant proof"))
     recovery_text = recovery.read_text(encoding="utf-8")
-    if recovery_text.count("self._runtime_safety.refresh()") < 3:
-        violations.append(Violation(recovery, "recovery status/transitions must refresh the shared runtime safety proof"))
+    if "assessment = self._runtime_safety.assess()" not in recovery_text:
+        violations.append(Violation(recovery, "recovery status must derive proof/audit/repair data from one runtime safety assessment"))
+    if "self._auditor.audit()" in recovery_text or "self._auditor.repair_plan()" in recovery_text:
+        violations.append(Violation(recovery, "recovery status must not perform independent safety re-observations"))
 
     for path in (ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "docs" / "SAFETY.md"):
         text = path.read_text(encoding="utf-8")

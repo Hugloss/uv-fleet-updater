@@ -105,7 +105,7 @@ def test_async_run_api_returns_run_detail_from_session_journal(tmp_path: Path) -
         assert latest_init["run"]["fleet_run_id"] == run_id
         assert latest_init["operations"][0]["provenance"]["operation_id"] == operation_id
         assert latest_init["outcome"] == "SUCCESS"
-        assert snapshot["provenance"]["state_revision"] >= snapshot["provenance"]["journal_revision"] > 0
+        assert snapshot["provenance"]["durable_revision"] >= snapshot["provenance"]["journal_revision"] > 0
     finally:
         app.dependency_overrides.clear()
 

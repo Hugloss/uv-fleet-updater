@@ -793,21 +793,6 @@
     "title": "DiagnosticEvidence",
     "type": "object"
   },
-  "DirectAttemptStatus": {
-    "enum": [
-      "CLAIMED",
-      "EFFECT_STARTED",
-      "COMPLETED",
-      "OUTCOME_UNKNOWN",
-      "RECONCILING",
-      "CONFIRMED_NOT_APPLIED",
-      "PARTIALLY_APPLIED",
-      "INDETERMINATE",
-      "ACKNOWLEDGED"
-    ],
-    "title": "DirectAttemptStatus",
-    "type": "string"
-  },
   "DirectOperationAttempt": {
     "additionalProperties": false,
     "description": "Durable pre-effect claim and recovery state for one direct operation.",
@@ -843,6 +828,12 @@
           }
         ]
       },
+      "record_version": {
+        "default": 0,
+        "minimum": 0.0,
+        "title": "Record Version",
+        "type": "integer"
+      },
       "repository_id": {
         "title": "Repository Id",
         "type": "string"
@@ -872,14 +863,8 @@
         "title": "Started At",
         "type": "string"
       },
-      "state_revision": {
-        "default": 0,
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
-      },
       "status": {
-        "$ref": "#/components/schemas/DirectAttemptStatus"
+        "$ref": "#/components/schemas/EffectAttemptStatus"
       },
       "target": {
         "anyOf": [
@@ -931,6 +916,21 @@
     ],
     "title": "DirectOperationAttempt",
     "type": "object"
+  },
+  "EffectAttemptStatus": {
+    "enum": [
+      "CLAIMED",
+      "EFFECT_STARTED",
+      "COMPLETED",
+      "OUTCOME_UNKNOWN",
+      "RECONCILING",
+      "CONFIRMED_NOT_APPLIED",
+      "PARTIALLY_APPLIED",
+      "INDETERMINATE",
+      "ACKNOWLEDGED"
+    ],
+    "title": "EffectAttemptStatus",
+    "type": "string"
   },
   "ErrorKind": {
     "description": "Transport-independent semantic category for expected domain failures.",
@@ -1089,6 +1089,11 @@
   },
   "FleetCommandCenter": {
     "properties": {
+      "durable_revision": {
+        "minimum": 0.0,
+        "title": "Durable Revision",
+        "type": "integer"
+      },
       "journal_revision": {
         "minimum": 0.0,
         "title": "Journal Revision",
@@ -1100,15 +1105,10 @@
         },
         "title": "Recipes",
         "type": "array"
-      },
-      "state_revision": {
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
       }
     },
     "required": [
-      "state_revision",
+      "durable_revision",
       "journal_revision",
       "recipes"
     ],
@@ -1888,6 +1888,11 @@
         "title": "Clean",
         "type": "integer"
       },
+      "durable_revision": {
+        "minimum": 0.0,
+        "title": "Durable Revision",
+        "type": "integer"
+      },
       "findings": {
         "items": {
           "$ref": "#/components/schemas/FleetSecurityFinding"
@@ -1920,15 +1925,10 @@
         "minimum": 0.0,
         "title": "Stale",
         "type": "integer"
-      },
-      "state_revision": {
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
       }
     },
     "required": [
-      "state_revision",
+      "durable_revision",
       "journal_revision",
       "repositories",
       "audited",
@@ -2007,6 +2007,11 @@
         ],
         "title": "Active Fleet Run Id"
       },
+      "durable_revision": {
+        "minimum": 0.0,
+        "title": "Durable Revision",
+        "type": "integer"
+      },
       "generated_at": {
         "format": "date-time",
         "title": "Generated At",
@@ -2044,17 +2049,12 @@
         },
         "title": "Source Operations",
         "type": "array"
-      },
-      "state_revision": {
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
       }
     },
     "required": [
       "snapshot_id",
       "generated_at",
-      "state_revision",
+      "durable_revision",
       "journal_revision"
     ],
     "title": "FleetSnapshotProvenance",
@@ -2303,6 +2303,11 @@
   "InvariantAudit": {
     "additionalProperties": false,
     "properties": {
+      "durable_revision": {
+        "minimum": 0.0,
+        "title": "Durable Revision",
+        "type": "integer"
+      },
       "findings": {
         "items": {
           "$ref": "#/components/schemas/InvariantFinding"
@@ -2326,15 +2331,10 @@
           }
         ],
         "title": "Journal Revision"
-      },
-      "state_revision": {
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
       }
     },
     "required": [
-      "state_revision",
+      "durable_revision",
       "healthy"
     ],
     "title": "InvariantAudit",
@@ -4130,6 +4130,18 @@
         "title": "Checked At",
         "type": "string"
       },
+      "durable_revision": {
+        "anyOf": [
+          {
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Durable Revision"
+      },
       "effects_allowed": {
         "readOnly": true,
         "title": "Effects Allowed",
@@ -4153,18 +4165,6 @@
           }
         ],
         "title": "Journal Revision"
-      },
-      "state_revision": {
-        "anyOf": [
-          {
-            "minimum": 0.0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "title": "State Revision"
       },
       "status": {
         "$ref": "#/components/schemas/RuntimeSafetyStatus"
@@ -4937,16 +4937,16 @@
       "plan": {
         "$ref": "#/components/schemas/WorkflowExecutionPlan"
       },
+      "record_version": {
+        "default": 0,
+        "minimum": 0.0,
+        "title": "Record Version",
+        "type": "integer"
+      },
       "started_at": {
         "format": "date-time",
         "title": "Started At",
         "type": "string"
-      },
-      "state_revision": {
-        "default": 0,
-        "minimum": 0.0,
-        "title": "State Revision",
-        "type": "integer"
       },
       "status": {
         "$ref": "#/components/schemas/WorkflowExecutionStatus"

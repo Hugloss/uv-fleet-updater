@@ -250,7 +250,7 @@ A decision change must include:
 
 ## AD-030 — Workflow execution transitions are compare-and-set
 
-**Decision:** `WorkflowExecution.state_revision` is incremented on every persisted transition and updates require the expected revision. Stale writers raise `WorkflowExecutionStale`.
+**Decision:** `WorkflowExecution.record_version` is incremented on every persisted transition and updates require the expected revision. Stale writers raise `WorkflowExecutionStale`.
 
 **Why:** Multiple scheduler/API callers can observe the same execution. Blind updates let an older observation overwrite a newer step/terminal state.
 
@@ -372,7 +372,7 @@ A decision change must include:
 
 ## AD-045 — Recovery decisions are typed, durable and compare-and-set
 
-**Decision:** Uncertain attempts reconcile to `CONFIRMED_APPLIED`, `CONFIRMED_NOT_APPLIED`, `PARTIALLY_APPLIED`, or `INDETERMINATE`. Direct-attempt recovery transitions persist a `state_revision` CAS.
+**Decision:** Uncertain attempts reconcile to `CONFIRMED_APPLIED`, `CONFIRMED_NOT_APPLIED`, `PARTIALLY_APPLIED`, or `INDETERMINATE`. Direct-attempt recovery transitions persist a per-attempt `record_version` CAS.
 
 **Why:** Recovery is a state transition, not an advisory string. Concurrent recovery callers must not independently overwrite the same decision.
 
@@ -588,57 +588,153 @@ A decision change must include:
 
 ## AD-072 — Runtime safety proof is revision-bound
 
-**Decision:** every `RuntimeSafetyProof` carries the durable `state_revision` and integrity-verified Journal revision that were proved.
+**Decision:** every `RuntimeSafetyProof` carries the durable `durable_revision` and integrity-verified Journal revision that were proved.
 
 **Why:** a process-local healthy boolean becomes stale when another CLI/browser process changes SQLite state. Revision identity makes proof freshness explicit without persisting a second safety SSOT.
 
 **Not chosen:** timeless `PROVEN_SAFE`, TTL-only safety, or a durable `safe=true` flag.
 
-## AD-073 — Invariant audit publishes only a stable durable cut
+## AD-073 — Invariant audit reads one transactional Runtime Safety Cut
 
-**Decision:** `SystemInvariantAuditor` compares the durable revision before and after its cross-store audit and retries a bounded number of times. Persistent churn yields `SAFETY_PROOF_UNSTABLE` and fails closed.
+**Decision:** `SystemInvariantAuditor` reads Journal, execution lease, direct attempts, active workflows, and `durable_revision` from one SQLite read transaction and classifies that ephemeral `RuntimeSafetyCut`. The former before/after revision retry loop and `SAFETY_PROOF_UNSTABLE` assembly state are removed.
 
-**Why:** Journal, lease, attempt and workflow reads happen through focused owners; a revision fence proves no invariant-relevant write occurred between those observations.
+**Why:** all invariant-relevant durable facts already live in the same SQLite database. One read transaction is simpler and stronger than reconstructing a stable cut across several independently timed store transactions.
 
-**Not chosen:** publishing a torn multi-transaction audit as healthy.
+**Not chosen:** torn multi-transaction audits, bounded stable-cut retry loops, a persisted safety snapshot, or holding the read transaction open over external work.
 
-## AD-074 — Runtime safety admission refreshes stale evidence
+## AD-074 — One safety assessment owns proof, audit, and repair-plan provenance
 
-**Decision:** effect entrypoints use `RuntimeSafetyService.admit_effects()`, which refreshes when the current durable revision differs from the stored proof. Callers do not consult the raw gate directly.
+**Decision:** `RuntimeSafetyService.assess()` reads one Runtime Safety Cut, produces one invariant audit, records one proof, and derives one repair plan from that same audit. Recovery status consumes that assessment rather than independently auditing several times.
 
-**Why:** harmless configuration changes should not permanently block work, while stale proof reuse must remain impossible.
+**Why:** a single response must not combine findings and proof from different durable revisions. Repair planning is classification of an existing audit, not another observation.
 
-**Not chosen:** feature-owned refresh logic or manually telling users to visit Health before every write.
+**Not chosen:** `RecoveryService.status()` refreshing/auditing/re-planning from separate cuts or another generic safety-manager layer.
 
-## AD-075 — Direct execution lease acquisition CASes the proved revision
+## AD-075 — Direct execution lease acquisition CASes the proved durable revision
 
-**Decision:** direct execution acquires its SQLite lease only when `state_metadata.revision` still equals the admitted proof revision inside the same `BEGIN IMMEDIATE` transaction.
+**Decision:** direct execution acquires its SQLite lease only when `state_metadata.durable_revision` still equals the admitted proof revision inside the same `BEGIN IMMEDIATE` transaction.
 
-**Why:** refresh-before-write alone leaves a cross-process TOCTOU window between proof and lease acquisition.
+**Why:** a transactional Runtime Safety Cut proves a consistent past observation; another process can still mutate after that read transaction closes. Admission CAS closes that TOCTOU window.
 
-**Not chosen:** check revision in one transaction and acquire the lease in another.
+**Not chosen:** treating the safety cut as reservation authority or checking revision in one transaction and acquiring the lease in another.
 
 ## AD-076 — Fleet lease and RUN_ADMITTED are one atomic admission
 
-**Decision:** Fleet target selection is captured from the proved revision, then SQLite atomically validates that revision, creates the Fleet lease and appends `RUN_ADMITTED`.
+**Decision:** Fleet target selection is accepted only when it carries the same `durable_revision` as the proof, then SQLite atomically validates that revision, creates the Fleet lease and appends `RUN_ADMITTED`.
 
-**Why:** this prevents both stale target admission and the transient invariant where a Fleet lease exists without its FleetRun fact.
+**Why:** this prevents stale target admission and the transient invariant where a Fleet lease exists without its FleetRun fact.
 
 **Not chosen:** reserve lease -> select targets -> Journal admission as separate durable transactions.
 
-## AD-077 — Workflow execution creation CASes the proved revision
+## AD-077 — Workflow execution creation CASes the proved durable revision
 
-**Decision:** `WorkflowExecutionStore.begin()` requires the runtime-safety revision and verifies it inside the insertion transaction. Stale definition/proof cuts retry before an execution row is created.
+**Decision:** `WorkflowExecutionStore.begin()` requires the runtime-safety `durable_revision` and verifies it inside the insertion transaction. Per-execution optimistic concurrency is separately named `record_version`.
 
-**Why:** workflow plans must snapshot a definition that belongs to the same durable cut whose safety was proved.
+**Why:** workflow plans must snapshot a definition from an admitted durable cut, while later row transitions need a distinct CAS version. Reusing one name for both concepts obscures concurrency semantics.
 
-**Not chosen:** create a workflow execution from a definition read before a concurrent durable-state change.
+**Not chosen:** `state_revision` for both global safety epoch and row version, or creating a workflow execution from a definition read before a concurrent durable-state change.
 
-## AD-078 — Lease ownership transitions participate in safety revision
+## AD-078 — Lease ownership transitions participate in durable revision
 
-**Decision:** lease acquire/release and expired-lease replacement advance the durable safety revision; heartbeat renewals do not.
+**Decision:** lease acquire/release and expired-lease replacement advance `durable_revision`; heartbeat renewals do not.
 
-**Why:** ownership topology can change invariant truth, while heartbeat timestamp churn represents the same owner and would make stable proof impossible.
+**Why:** ownership topology can change invariant truth, while heartbeat timestamp churn represents the same owner and would make safety proofs immediately stale for no semantic reason.
 
 **Not chosen:** excluding all lease changes from revision identity or incrementing the revision every heartbeat.
+
+## AD-079 — Direct and Fleet share EffectAttempt semantics, not one universal Run
+
+**Decision:** direct and Fleet repository effects share one domain transition policy for claim, effect-start, completion, uncertainty, reconciliation, quarantine, and retry safety. Their outer orchestration/persistence representations remain context-specific.
+
+**Why:** the duplicated complexity is the repository effect lifecycle, not the fact that a direct synchronous operation and a multi-target FleetRun are the same orchestration object. Sharing the smaller semantic owner removes duplication without importing Fleet lifecycle into direct execution.
+
+**Not chosen:** turning every direct operation into a FleetRun, a generic Saga framework, blind replay after `EFFECT_STARTED`, or a second Fleet attempt-result SSOT.
+
+## AD-080 — Projection builders are the sole semantic owner of derived read state
+
+**Decision:** named projection builders compute explanations, readiness, summary, attention, provenance and snapshot identity. Pydantic read models validate structural/local invariants and do not re-run projection functions to validate the values a builder just produced.
+
+**Why:** builder -> model -> builder-again made the same invariant have two authorities and created reverse projection/model dependencies. Semantic correctness belongs in one projection owner plus focused tests.
+
+**Not chosen:** a generic `StateProjection<T>` framework, persistent projection authority without profiling evidence, or Pydantic validators that require global projection history.
+
+## AD-081 — Capability intent is resolved once at the boundary
+
+**Decision:** incoming `(OperationAction, OperationTarget)` is resolved once into immutable `ResolvedCapabilityIntent`. Fleet selection, run admission, target execution and adapters consume that intent instead of repeatedly consulting the global capability registry.
+
+**Why:** repeated resolution makes global composition an implicit dependency of many layers and risks independent reinterpretation of the same request. One resolved intent keeps capability meaning stable through admission/execution.
+
+**Not chosen:** deep service-locator registry lookups, putting adapters inside `CapabilityDefinition`, or compatibility paths that accept both resolved and unresolved intent.
+
+## AD-082 — Workflow outcome progression has one transition owner
+
+**Decision:** one pure workflow transition function maps `(WorkflowExecution, FleetRunDetail)` to the next workflow state. One FleetRun observation is used per advancement decision; durable step claim, deterministic FleetRun ID and `record_version` CAS remain separate persistence guarantees.
+
+**Why:** orchestration code should not scatter the same terminal/attention/failure mapping through engine/store/service branches. A domain transition owner reduces branches without introducing a workflow framework.
+
+**Not chosen:** re-reading a FleetRun during one decision, a generic Saga/workflow engine, or moving scheduler thread lifecycle into `WorkflowService`.
+
+## AD-083 — Composition may be split, but dependency resolution remains explicit
+
+**Decision:** `ApplicationRuntime` remains the single public process composition root. Its construction is split into a small number of named build functions/bundles whose constructor relationships remain statically visible.
+
+**Why:** the root had accumulated too much constructor detail, but a DI container/service locator would hide ownership and make API/CLI graph drift harder to inspect. Explicit composition is a feature for agentic maintenance.
+
+**Not chosen:** dependency-injection framework, dictionary registry, service locator, or separate API/CLI composition roots.
+
+## AD-084 — Frontend invalidation is resource-based while read/write controllers stay separate
+
+**Decision:** reads declare typed `ReadResource` dependencies and mutations declare resources they invalidate; the central resource map derives affected `ReadScope`s. `ReadController` and `MutationController` remain separate and share only the causality primitives/resource vocabulary.
+
+**Why:** direct mutation->screen/read-scope tables couple features to one another. Resource invalidation reduces that coupling without conflating response-authority logic with write-admission logic.
+
+**Not chosen:** a merged generic request coordinator, component-owned invalidation policy, or frontend durable/shadow state.
+
+## AD-085 — Frontend peer compatibility is explicit, never globally relaxed
+
+**Decision:** keep npm peer validation enabled. While `eslint-plugin-jsx-a11y` 6.10.2 declares ESLint support only through v9, pin `eslint` and `@eslint/js` together on v9.39.5 and retain the narrow `package.json#overrides` mapping from the plugin's `eslint` edge to `$eslint`. `make setup` remains `npm install` and `make locks` remains `npm install --package-lock-only`.
+
+**Why:** npm 10 overrides choose what a dependency edge resolves to; they do not rewrite an incompatible third-party peer range. The clean local graph therefore needs both a root ESLint major that the plugin actually declares compatible and narrow resolution to that root dependency. This keeps strict validation useful instead of silencing the conflict.
+
+**Not chosen:** forcing ESLint v10 with `--legacy-peer-deps`, `--force`, or a claim that the scoped override amends peer metadata; `legacy-peer-deps=true` in `.npmrc`; or upgrading npm solely to gain another metadata-patching mechanism. Revisit the v9 pin/override when upstream jsx-a11y declares the newer major and a normal strict install/lock succeeds.
+
+## AD-086 — Fleet admission uses one durable observation, then one CAS attempt
+
+**Decision:** `FleetAdmissionPlanner` reads `RuntimeSafetyCut` and `LocalStateReadView` from the same SQLite read transaction. After the transaction closes, repository discovery/target selection consumes that captured durable state and produces one immutable `FleetAdmissionPlan`. `FleetRunManager` performs one CAS admission attempt; it does not retry to align separately observed proof/selection revisions.
+
+**Why:** the former bounded convergence loop was correct but encoded a split-observation architecture. One observation makes ownership explicit; the existing CAS is the sole durable race check after the observation closes, while the repository effect fence protects later filesystem drift.
+
+**Not chosen:** three-attempt proof/selection loops, holding the SQLite read transaction over filesystem discovery, or removing admission CAS because the observation was transactional.
+
+## AD-087 — Durable scope mutation admission has one focused guard
+
+**Decision:** `DurableScopeMutationGuard` owns the rule that locations/exclusions may mutate only while there is neither a live execution lease nor an active FleetRun. `LocalState` delegates that policy instead of constructing `ExecutionCoordinator` or interpreting run lifecycle itself.
+
+**Why:** persistence should own transactions/data writes, while execution/run knowledge belongs to coordination. The combined rule still executes inside the same SQLite write transaction as the state mutation.
+
+**Not chosen:** duplicating idle checks in each mutation method, letting `LocalState` construct execution services, or reducing the rule to lease-only/run-only checks.
+
+## AD-088 — Dependency update outcome is classified from immutable evidence
+
+**Decision:** `engine/operations/update.py` performs commands, gathers validation/Git evidence, and delegates final reason/verdict/return-code/resolution precedence to the pure `classify_update_outcome(UpdateEvidence)` owner. Repository integrity failures outrank command/validation success; validation policy failures outrank ordinary UPDATED/NO_UPDATES success.
+
+**Why:** late inline rewriting of reason/verdict mixed effectful orchestration with policy and made precedence difficult to test independently. A pure classifier makes every branch explicit without adding a generic result framework.
+
+**Not chosen:** reintroducing `_validation_outcome`/late mutation in `update.py`, a generic rule engine, or moving operation policy into API/UI presentation.
+
+## AD-089 — Fleet HTTP implementation is resource-owned
+
+**Decision:** keep the public `/api/fleet/...` hierarchy but implement snapshot, runs, campaigns, command center, security, and migration in focused route modules. `api/app.py` includes those routers explicitly.
+
+**Why:** URL hierarchy is a transport design; it does not require unrelated resources to share one Python module. Focused route ownership lowers change coupling while preserving generated API compatibility.
+
+**Not chosen:** restoring `api/routes/fleet.py`, changing URLs merely to match files, or adding a generic router registry.
+
+## AD-090 — Current ownership is enforced as an executable contributor contract
+
+**Decision:** architecture checks explicitly protect the scoped npm override/no-global-peer-relaxation rule, single-observation Fleet admission, delegated scope-mutation guard, pure update outcome owner, and focused Fleet API routers. Documentation describes the current owners and rejected shortcuts; tests use named factories rather than importing setup helpers from other test modules.
+
+**Why:** a refactor is incomplete if the old architecture remains the easiest path for the next contributor or agent. Executable contracts make the desired owner discoverable and prevent a future cleanup from recreating the exact coupling just removed.
+
+**Not chosen:** phase-only documentation, comments without executable checks, cross-test helper imports, or compatibility wrappers preserving removed owner paths.
 

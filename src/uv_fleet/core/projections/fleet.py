@@ -29,7 +29,7 @@ def build_fleet_summary(context: FleetProjectionContext) -> FleetSummary:
 def build_fleet_snapshot(
     repositories: list[FleetRepository],
     *,
-    state_revision: int,
+    durable_revision: int,
     journal_revision: int,
     active_fleet_run: FleetRunDetail | None,
     latest_fleet_runs: list[FleetRunDetail],
@@ -43,7 +43,7 @@ def build_fleet_snapshot(
         summary,
         attention,
         review_preparation,
-        state_revision=state_revision,
+        durable_revision=durable_revision,
         journal_revision=journal_revision,
     )
     return FleetSnapshot(

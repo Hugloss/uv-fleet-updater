@@ -42,8 +42,10 @@ def check_provenance_contract() -> list[Violation]:
     provenance_text = provenance_path.read_text(encoding="utf-8")
     if "validate_state_id" not in provenance_text:
         violations.append(Violation(provenance_path, "repository fingerprint IDs must be validated from canonical content"))
-    if "validate_derived_read_model" not in fleet_path.read_text(encoding="utf-8"):
-        violations.append(Violation(fleet_path, "fleet snapshot IDs must be validated from canonical snapshot content"))
+    projection_provenance = PYTHON_ROOT / "core" / "projections" / "provenance.py"
+    projection_provenance_text = projection_provenance.read_text(encoding="utf-8")
+    if 'snapshot_id=stable_id("snapshot", payload)' not in projection_provenance_text:
+        violations.append(Violation(projection_provenance, "fleet snapshot IDs must be built from canonical snapshot content"))
     if "validate_time_order" not in run_path.read_text(encoding="utf-8"):
         violations.append(Violation(run_path, "fleet lifecycle timestamps must enforce canonical ordering"))
 

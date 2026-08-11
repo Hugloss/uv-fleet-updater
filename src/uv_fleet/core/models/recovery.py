@@ -24,7 +24,7 @@ class InvariantFinding(BaseModel):
 class InvariantAudit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    state_revision: int = Field(ge=0)
+    durable_revision: int = Field(ge=0)
     journal_revision: int | None = Field(default=None, ge=0)
     findings: list[InvariantFinding] = Field(default_factory=list)
 

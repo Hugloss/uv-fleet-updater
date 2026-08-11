@@ -61,7 +61,7 @@ class SecurityService:
         findings.sort(key=lambda item: (item.advisory_id, item.package or ""))
         latest = state.journal.latest_run_detail(OperationAction.RECIPE, target)
         return FleetSecuritySummary(
-            state_revision=state.state_revision,
+            durable_revision=state.durable_revision,
             journal_revision=state.journal.revision,
             repositories=len(included),
             audited=audited,

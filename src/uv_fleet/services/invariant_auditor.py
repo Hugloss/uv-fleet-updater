@@ -3,17 +3,26 @@ from __future__ import annotations
 from collections import Counter
 
 from uv_fleet.core.errors import JournalCorruption
+from uv_fleet.core.models.direct_attempt import DirectOperationAttempt
 from uv_fleet.core.models.recovery import InvariantAudit, InvariantFinding, InvariantSeverity, RepairAction, RepairPlan
-from uv_fleet.core.vocabulary import DirectAttemptStatus
+from uv_fleet.core.vocabulary import EffectAttemptStatus
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
+from uv_fleet.runtime.durable_revision import read_durable_revision
 from uv_fleet.runtime.execution import ExecutionCoordinator
+from uv_fleet.runtime.execution.lease_contract import ExecutionTransaction
 from uv_fleet.runtime.journal import Journal, JournalReadView
+from uv_fleet.runtime.safety_cut import RuntimeSafetyCut
 from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
 
 
 class SystemInvariantAuditor:
-    """Read-only auditor for cross-table/runtime invariants that normal projections cannot express."""
+    """Classify one transactionally consistent durable safety cut.
+
+    The auditor deliberately does not reconstruct a stable snapshot from multiple
+    store transactions.  Every fact used by one audit comes from one SQLite read
+    transaction, so proof provenance has exactly one durable revision.
+    """
 
     def __init__(
         self,
@@ -22,76 +31,76 @@ class SystemInvariantAuditor:
         execution: ExecutionCoordinator,
         direct_attempts: DirectOperationAttemptStore,
         workflows: WorkflowExecutionStore,
-        *,
-        max_snapshot_attempts: int = 3,
     ) -> None:
         self._database = database
         self._journal = journal
         self._execution = execution
         self._attempts = direct_attempts
         self._workflows = workflows
-        self._max_snapshot_attempts = max_snapshot_attempts
 
-    def current_state_revision(self) -> int:
-        return self._database.state_revision()
+    def current_durable_revision(self) -> int:
+        return self._database.durable_revision()
 
-    def audit(self) -> InvariantAudit:
-        last_revision = self.current_state_revision()
-        last_journal_revision: int | None = None
-        for _ in range(self._max_snapshot_attempts):
-            before_revision = self.current_state_revision()
-            audit = self._audit_once(before_revision)
-            after_revision = self.current_state_revision()
-            last_revision = after_revision
-            last_journal_revision = audit.journal_revision
-            if before_revision == after_revision:
-                return audit.model_copy(update={"state_revision": after_revision})
-        return InvariantAudit(
-            state_revision=last_revision,
-            journal_revision=last_journal_revision,
-            findings=[InvariantFinding(
-                code="SAFETY_PROOF_UNSTABLE",
-                severity=InvariantSeverity.ERROR,
-                message=(
-                    "Durable state changed while invariants were being audited; "
-                    "mutation admission remains blocked until one stable revision can be proved"
-                ),
-            )],
+    def read_cut(self) -> RuntimeSafetyCut:
+        """Read every safety-relevant durable fact from one SQLite transaction."""
+        with self._database.transaction() as connection:
+            return self.read_cut_in(connection)
+
+    def read_cut_in(self, connection: ExecutionTransaction) -> RuntimeSafetyCut:
+        """Read safety evidence from a caller-owned transaction without opening another cut."""
+        durable_revision = read_durable_revision(connection)
+        try:
+            journal = self._journal.read_view_from_connection(connection)
+            journal_error = None
+        except JournalCorruption as exc:
+            journal = None
+            journal_error = str(exc)
+        return RuntimeSafetyCut(
+            durable_revision=durable_revision,
+            journal=journal,
+            journal_error=journal_error,
+            active_lease=self._execution.active_lease_in(connection),
+            direct_attempts=tuple(self._attempts.all_in(connection)),
+            active_workflows=tuple(self._workflows.active_in(connection)),
         )
 
-    def _audit_once(self, state_revision: int) -> InvariantAudit:
-        try:
-            view = self._journal.read_view()
-        except JournalCorruption as exc:
+    def audit(self, cut: RuntimeSafetyCut | None = None) -> InvariantAudit:
+        cut = cut or self.read_cut()
+        if cut.journal is None:
             return InvariantAudit(
-                state_revision=state_revision,
+                durable_revision=cut.durable_revision,
                 findings=[InvariantFinding(
                     code="JOURNAL_INTEGRITY_FAILED",
                     severity=InvariantSeverity.ERROR,
-                    message=str(exc),
+                    message=cut.journal_error or "Journal integrity validation failed",
                 )],
             )
         findings: list[InvariantFinding] = []
-        findings.extend(self._execution_findings(view))
-        findings.extend(self._attempt_findings(view))
-        findings.extend(self._workflow_findings())
+        findings.extend(self._execution_findings(cut))
+        findings.extend(self._attempt_findings(cut))
+        findings.extend(self._workflow_findings(cut))
         return InvariantAudit(
-            state_revision=state_revision,
-            journal_revision=view.revision,
+            durable_revision=cut.durable_revision,
+            journal_revision=cut.journal.revision,
             findings=findings,
         )
 
-    def repair_plan(self) -> RepairPlan:
-        audit = self.audit()
+    def repair_plan(self, audit: InvariantAudit) -> RepairPlan:
+        """Derive operator actions from an existing audit; never observe durable state again."""
         actions = [action for finding in audit.findings if (action := _repair_action(finding)) is not None]
-        return RepairPlan(findings=audit.findings, actions=actions)
+        return RepairPlan(findings=list(audit.findings), actions=actions)
 
-    def _execution_findings(self, view: JournalReadView) -> list[InvariantFinding]:
+    @staticmethod
+    def unresolved_attempts(cut: RuntimeSafetyCut) -> list[DirectOperationAttempt]:
+        return [attempt for attempt in cut.direct_attempts if attempt.quarantines_repository]
+
+    def _execution_findings(self, cut: RuntimeSafetyCut) -> list[InvariantFinding]:
+        assert cut.journal is not None
         findings: list[InvariantFinding] = []
-        active_run = view.active_run()
-        lease = self._execution.active_lease()
+        active_run = cut.journal.active_run()
+        lease = cut.active_lease
         if lease is not None and lease.kind == "FLEET":
-            detail = view.run_detail(lease.fleet_run_id or "")
+            detail = cut.journal.run_detail(lease.fleet_run_id or "")
             if detail is None:
                 findings.append(InvariantFinding(
                     code="LEASE_WITHOUT_FLEET_RUN", severity=InvariantSeverity.ERROR,
@@ -104,7 +113,11 @@ class SystemInvariantAuditor:
                     message=f"Terminal FleetRun {detail.run.fleet_run_id} still owns an active execution lease",
                     repair_kind="inspect-lease", repair_target=detail.run.fleet_run_id,
                 ))
-        if active_run is not None and not self._execution.has_active_fleet(active_run.fleet_run_id):
+        if active_run is not None and not (
+            lease is not None
+            and lease.kind == "FLEET"
+            and lease.fleet_run_id == active_run.fleet_run_id
+        ):
             findings.append(InvariantFinding(
                 code="ACTIVE_RUN_WITHOUT_LEASE", severity=InvariantSeverity.ERROR,
                 message=f"Active FleetRun {active_run.fleet_run_id} has no active execution lease",
@@ -112,16 +125,18 @@ class SystemInvariantAuditor:
             ))
         return findings
 
-    def _attempt_findings(self, view: JournalReadView) -> list[InvariantFinding]:
+    @staticmethod
+    def _attempt_findings(cut: RuntimeSafetyCut) -> list[InvariantFinding]:
+        assert cut.journal is not None
         findings: list[InvariantFinding] = []
-        for attempt in self._attempts.all():
-            report = view.operation(attempt.operation_id)
-            if attempt.status is DirectAttemptStatus.COMPLETED and report is None:
+        for attempt in cut.direct_attempts:
+            report = cut.journal.operation(attempt.operation_id)
+            if attempt.status is EffectAttemptStatus.COMPLETED and report is None:
                 findings.append(InvariantFinding(
                     code="COMPLETED_ATTEMPT_WITHOUT_REPORT", severity=InvariantSeverity.ERROR,
                     message=f"Direct attempt {attempt.operation_id} is completed without a Journal report",
                 ))
-            if attempt.status in {DirectAttemptStatus.CLAIMED, DirectAttemptStatus.EFFECT_STARTED, DirectAttemptStatus.RECONCILING}:
+            if attempt.status in {EffectAttemptStatus.CLAIMED, EffectAttemptStatus.EFFECT_STARTED, EffectAttemptStatus.RECONCILING}:
                 findings.append(InvariantFinding(
                     code="UNFINISHED_DIRECT_ATTEMPT", severity=InvariantSeverity.ERROR,
                     message=f"Direct attempt {attempt.operation_id} is still {attempt.status.value}",
@@ -140,8 +155,9 @@ class SystemInvariantAuditor:
                 ))
         return findings
 
-    def _workflow_findings(self) -> list[InvariantFinding]:
-        counts = Counter(item.workflow_id for item in self._workflows.active())
+    @staticmethod
+    def _workflow_findings(cut: RuntimeSafetyCut) -> list[InvariantFinding]:
+        counts = Counter(item.workflow_id for item in cut.active_workflows)
         return [
             InvariantFinding(
                 code="MULTIPLE_ACTIVE_WORKFLOW_EXECUTIONS", severity=InvariantSeverity.ERROR,

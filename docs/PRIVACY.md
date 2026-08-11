@@ -21,7 +21,7 @@ UV Fleet intentionally persists its backend-owned local state in one SQLite data
 
 The default database lives in the operating system's local application-data area. Set `UV_FLEET_DB` to override the path. The database contains metadata and structured operation results, not repository source-file contents.
 
-`LocalState.read_view()` reads locations, exclusions, and the append-only journal in one SQLite read transaction. A published `FleetSnapshot` therefore represents one consistent database cut rather than a mixture of independently timed reads. Execution-lease heartbeats are coordination traffic rather than application facts, so they deliberately do not advance `state_revision` or change snapshot identity.
+`LocalState.read_view()` reads locations, exclusions, and the append-only journal in one SQLite read transaction. A published `FleetSnapshot` therefore represents one consistent database cut rather than a mixture of independently timed reads. Execution-lease heartbeats are coordination traffic rather than application facts, so they deliberately do not advance `durable_revision` or change snapshot identity.
 
 On restart, history and configured scope persist. Results produced by an earlier application session project as `STALE` until revalidated in the current session. A still-live execution owner is respected rather than "recovered" by another backend process. Once the previous lease is genuinely abandoned, an interrupted cancellation is finalized as `CANCELLED`; another abandoned non-terminal run is recorded as failed instead of leaving a permanent active-run lock.
 

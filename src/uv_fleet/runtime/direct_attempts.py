@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
+from uv_fleet.core.effect_attempts import status_for_reconciliation
 from uv_fleet.core.errors import StateConflict
 from uv_fleet.core.identity import new_operation_id, repository_id
 from uv_fleet.core.models.direct_attempt import DirectOperationAttempt
@@ -9,7 +11,7 @@ from uv_fleet.core.models.provenance import RepositoryStateFingerprint
 from uv_fleet.core.models.reconciliation import RepositoryReconciliation
 from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.time import utc_now
-from uv_fleet.core.vocabulary import CommandSafety, DirectAttemptStatus, OperationAction, ReconciliationOutcome
+from uv_fleet.core.vocabulary import CommandSafety, EffectAttemptStatus, OperationAction, ReconciliationOutcome
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.direct_attempt_records import DirectAttemptRecords
 
@@ -38,7 +40,7 @@ class DirectOperationAttemptStore:
             action=action,
             target=target,
             safety=safety,
-            status=DirectAttemptStatus.CLAIMED,
+            status=EffectAttemptStatus.CLAIMED,
             baseline=baseline,
             started_at=utc_now(),
         )
@@ -49,7 +51,7 @@ class DirectOperationAttemptStore:
                 """
                 INSERT INTO direct_operation_attempts(
                     operation_id, repository_id, repository_path, action, target_json,
-                    safety, status, baseline_json, reconciliation_json, state_revision,
+                    safety, status, baseline_json, reconciliation_json, record_version,
                     started_at, resolved_at, note
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, NULL, NULL)
                 """,
@@ -70,16 +72,14 @@ class DirectOperationAttemptStore:
     def complete(self, operation_id: str) -> DirectOperationAttempt:
         return self._transition_from(
             operation_id,
-            allowed={DirectAttemptStatus.EFFECT_STARTED, DirectAttemptStatus.OUTCOME_UNKNOWN, DirectAttemptStatus.RECONCILING},
-            status=DirectAttemptStatus.COMPLETED,
+            status=EffectAttemptStatus.COMPLETED,
             allow_same=True,
         )
 
     def mark_unknown(self, operation_id: str, *, note: str | None = None) -> DirectOperationAttempt:
         return self._transition_from(
             operation_id,
-            allowed={DirectAttemptStatus.EFFECT_STARTED},
-            status=DirectAttemptStatus.OUTCOME_UNKNOWN,
+            status=EffectAttemptStatus.OUTCOME_UNKNOWN,
             note=note,
             allow_same=True,
         )
@@ -87,16 +87,14 @@ class DirectOperationAttemptStore:
     def start_effect(self, operation_id: str) -> DirectOperationAttempt:
         return self._transition_from(
             operation_id,
-            allowed={DirectAttemptStatus.CLAIMED},
-            status=DirectAttemptStatus.EFFECT_STARTED,
+            status=EffectAttemptStatus.EFFECT_STARTED,
             allow_same=True,
         )
 
     def confirm_not_applied(self, operation_id: str, *, note: str) -> DirectOperationAttempt:
         return self._transition_from(
             operation_id,
-            allowed={DirectAttemptStatus.CLAIMED},
-            status=DirectAttemptStatus.CONFIRMED_NOT_APPLIED,
+            status=EffectAttemptStatus.CONFIRMED_NOT_APPLIED,
             note=note,
             allow_same=True,
         )
@@ -104,13 +102,7 @@ class DirectOperationAttemptStore:
     def begin_reconciliation(self, operation_id: str) -> DirectOperationAttempt:
         return self._transition_from(
             operation_id,
-            allowed={
-                DirectAttemptStatus.OUTCOME_UNKNOWN,
-                DirectAttemptStatus.RECONCILING,
-                DirectAttemptStatus.PARTIALLY_APPLIED,
-                DirectAttemptStatus.INDETERMINATE,
-            },
-            status=DirectAttemptStatus.RECONCILING,
+            status=EffectAttemptStatus.RECONCILING,
             allow_same=True,
         )
 
@@ -121,20 +113,20 @@ class DirectOperationAttemptStore:
         *,
         expected_revision: int,
     ) -> DirectOperationAttempt:
-        status = _status_for_reconciliation(result.outcome)
+        status = status_for_reconciliation(result.outcome)
         resolved_at = utc_now()
         with self._database.transaction(write=True) as connection:
             current = self._records.current(connection, operation_id)
-            if current.status is not DirectAttemptStatus.RECONCILING:
+            if current.status is not EffectAttemptStatus.RECONCILING:
                 raise StateConflict(f"Direct attempt is not reconciling: {operation_id}")
-            if current.state_revision != expected_revision:
+            if current.record_version != expected_revision:
                 raise StateConflict(f"Direct attempt reconciliation is stale: {operation_id}")
             cursor = connection.execute(
                 """
                 UPDATE direct_operation_attempts
-                SET status=?, reconciliation_json=?, state_revision=state_revision+1,
+                SET status=?, reconciliation_json=?, record_version=record_version+1,
                     resolved_at=?, note=?
-                WHERE operation_id=? AND state_revision=? AND status=?
+                WHERE operation_id=? AND record_version=? AND status=?
                 """,
                 (
                     status.value,
@@ -143,7 +135,7 @@ class DirectOperationAttemptStore:
                     result.reason,
                     operation_id,
                     expected_revision,
-                    DirectAttemptStatus.RECONCILING.value,
+                    EffectAttemptStatus.RECONCILING.value,
                 ),
             )
             if cursor.rowcount != 1:
@@ -152,7 +144,7 @@ class DirectOperationAttemptStore:
                 update={
                     "status": status,
                     "reconciliation": result,
-                    "state_revision": current.state_revision + 1,
+                    "record_version": current.record_version + 1,
                     "resolved_at": resolved_at,
                     "note": result.reason,
                 }
@@ -161,61 +153,54 @@ class DirectOperationAttemptStore:
     def acknowledge(self, operation_id: str, *, note: str | None = None) -> DirectOperationAttempt:
         with self._database.transaction(write=True) as connection:
             current = self._records.current(connection, operation_id)
-            if current.status is DirectAttemptStatus.ACKNOWLEDGED:
+            if current.status is EffectAttemptStatus.ACKNOWLEDGED:
                 return current
             if current.status not in {
-                DirectAttemptStatus.PARTIALLY_APPLIED,
-                DirectAttemptStatus.INDETERMINATE,
+                EffectAttemptStatus.PARTIALLY_APPLIED,
+                EffectAttemptStatus.INDETERMINATE,
             }:
                 raise StateConflict(
                     f"Direct attempt is not awaiting operator acknowledgement: {operation_id}"
                 )
             return self._records.update(
-                connection, current, DirectAttemptStatus.ACKNOWLEDGED, note=note
+                connection, current, EffectAttemptStatus.ACKNOWLEDGED, note=note
             )
 
     def get(self, operation_id: str) -> DirectOperationAttempt:
         return self._records.get(operation_id)
 
     def claimed(self) -> list[DirectOperationAttempt]:
-        return self._records.by_statuses({DirectAttemptStatus.CLAIMED})
+        return self._records.by_statuses({EffectAttemptStatus.CLAIMED})
 
     def unresolved(self) -> list[DirectOperationAttempt]:
         return self._records.by_statuses({
-            DirectAttemptStatus.OUTCOME_UNKNOWN, DirectAttemptStatus.RECONCILING,
-            DirectAttemptStatus.PARTIALLY_APPLIED, DirectAttemptStatus.INDETERMINATE,
+            EffectAttemptStatus.OUTCOME_UNKNOWN, EffectAttemptStatus.RECONCILING,
+            EffectAttemptStatus.PARTIALLY_APPLIED, EffectAttemptStatus.INDETERMINATE,
         })
 
     def recovery_candidates(self) -> list[DirectOperationAttempt]:
         return self._records.by_statuses({
-            DirectAttemptStatus.CLAIMED, DirectAttemptStatus.EFFECT_STARTED, DirectAttemptStatus.OUTCOME_UNKNOWN,
-            DirectAttemptStatus.RECONCILING, DirectAttemptStatus.PARTIALLY_APPLIED,
-            DirectAttemptStatus.INDETERMINATE,
+            EffectAttemptStatus.CLAIMED, EffectAttemptStatus.EFFECT_STARTED, EffectAttemptStatus.OUTCOME_UNKNOWN,
+            EffectAttemptStatus.RECONCILING, EffectAttemptStatus.PARTIALLY_APPLIED,
+            EffectAttemptStatus.INDETERMINATE,
         })
 
     def all(self) -> list[DirectOperationAttempt]:
         return self._records.all()
 
+    def all_in(self, connection: sqlite3.Connection) -> list[DirectOperationAttempt]:
+        """Read attempts inside a caller-owned safety transaction."""
+        return self._records.all_in(connection)
+
     def _transition_from(
         self,
         operation_id: str,
         *,
-        allowed: set[DirectAttemptStatus],
-        status: DirectAttemptStatus,
+        status: EffectAttemptStatus,
         note: str | None = None,
         allow_same: bool = False,
     ) -> DirectOperationAttempt:
         return self._records.transition_from(
-            operation_id, allowed=allowed, status=status, note=note, allow_same=allow_same
+            operation_id, status=status, note=note, allow_same=allow_same
         )
-
-
-def _status_for_reconciliation(outcome: ReconciliationOutcome) -> DirectAttemptStatus:
-    if outcome is ReconciliationOutcome.CONFIRMED_APPLIED:
-        return DirectAttemptStatus.COMPLETED
-    if outcome is ReconciliationOutcome.CONFIRMED_NOT_APPLIED:
-        return DirectAttemptStatus.CONFIRMED_NOT_APPLIED
-    if outcome is ReconciliationOutcome.PARTIALLY_APPLIED:
-        return DirectAttemptStatus.PARTIALLY_APPLIED
-    return DirectAttemptStatus.INDETERMINATE
 

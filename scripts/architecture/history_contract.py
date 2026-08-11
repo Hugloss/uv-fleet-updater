@@ -28,11 +28,11 @@ def check_history_contract() -> list[Violation]:
     if "return fleet_run_outcome(self.run)" not in history_block:
         violations.append(Violation(models, "history outcome must use the canonical fleet_run_outcome projection"))
 
-    routes = PYTHON_ROOT / "api" / "routes" / "fleet.py"
+    routes = PYTHON_ROOT / "api" / "routes" / "fleet_runs.py"
     route_text = routes.read_text(encoding="utf-8")
-    if '@router.get("/runs", response_model=FleetRunHistoryPage)' not in route_text:
+    if '@router.get("", response_model=FleetRunHistoryPage)' not in route_text:
         violations.append(Violation(routes, "fleet history must be exposed through GET /api/fleet/runs"))
-    if '@router.get("/runs/{fleet_run_id}", response_model=FleetRunDetail)' not in route_text:
+    if '@router.get("/{fleet_run_id}", response_model=FleetRunDetail)' not in route_text:
         violations.append(Violation(routes, "full run details must stay behind the canonical run-detail endpoint"))
 
     client = UX_ROOT / "app" / "createApiClient.ts"

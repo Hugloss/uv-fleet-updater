@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from uv_fleet.core.capability_model import CapabilityPrerequisite, CapabilityRunnerKind, CapabilityTargetSelector
+from uv_fleet.core.errors import CapabilityUnavailable
 from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.vocabulary import (
     ExecutionStatus,
@@ -246,16 +247,25 @@ def test_minimum_python_campaign_surfaces_manual_review_without_selecting_it(tmp
 
 def test_watch_mode_rejects_mutating_capabilities() -> None:
     import pytest
+    from types import SimpleNamespace
 
-    with pytest.raises(ValueError, match="read-only"):
-        WorkflowCreate(
-            name="Unsafe watch",
-            enabled=True,
-            interval_minutes=60,
-            steps=[
-                WorkflowStep(
-                    action=OperationAction.RECIPE,
-                    target=UvRecipeTarget(recipe=UvRecipeId.RUN_TASK, task="pytest"),
-                )
-            ],
-        )
+    service = WorkflowService(
+        SimpleNamespace(),  # type: ignore[arg-type]
+        SimpleNamespace(),  # type: ignore[arg-type]
+        SimpleNamespace(),  # type: ignore[arg-type]
+        SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    request = WorkflowCreate(
+        name="Unsafe watch",
+        enabled=True,
+        interval_minutes=60,
+        steps=[
+            WorkflowStep(
+                action=OperationAction.RECIPE,
+                target=UvRecipeTarget(recipe=UvRecipeId.RUN_TASK, task="pytest"),
+            )
+        ],
+    )
+
+    with pytest.raises(CapabilityUnavailable, match="read-only"):
+        service.create(request)

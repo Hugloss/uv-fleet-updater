@@ -5,7 +5,7 @@ import sqlite3
 from uuid import uuid4
 
 from uv_fleet.core.errors import WorkflowExecutionActive, WorkflowExecutionStale
-from uv_fleet.runtime.state_revision import require_state_revision
+from uv_fleet.runtime.durable_revision import require_durable_revision
 from uv_fleet.core.identity import workflow_step_fleet_run_id
 from uv_fleet.core.models.workflow import WorkflowDefinition, WorkflowExecution, WorkflowExecutionPlan, WorkflowFailure
 from uv_fleet.core.time import utc_now
@@ -45,28 +45,31 @@ class WorkflowExecutionStore:
         return _execution(row)
 
     def active(self) -> list[WorkflowExecution]:
+        with self._database.transaction() as connection:
+            return self.active_in(connection)
+
+    def active_in(self, connection: sqlite3.Connection) -> list[WorkflowExecution]:
         terminal = tuple(status.value for status in _TERMINAL)
         placeholders = ",".join("?" for _ in terminal)
-        with self._database.transaction() as connection:
-            rows = connection.execute(
-                f"SELECT * FROM workflow_executions WHERE status NOT IN ({placeholders}) ORDER BY started_at",
-                terminal,
-            ).fetchall()
+        rows = connection.execute(
+            f"SELECT * FROM workflow_executions WHERE status NOT IN ({placeholders}) ORDER BY started_at",
+            terminal,
+        ).fetchall()
         return [_execution(row) for row in rows]
 
-    def begin(self, definition: WorkflowDefinition, *, expected_state_revision: int) -> WorkflowExecution:
+    def begin(self, definition: WorkflowDefinition, *, expected_durable_revision: int) -> WorkflowExecution:
         execution = WorkflowExecution(
             workflow_run_id=f"workflow-run-{uuid4().hex}",
             workflow_id=definition.workflow_id,
             plan=WorkflowExecutionPlan.from_definition(definition),
             status=WorkflowExecutionStatus.QUEUED,
             step_index=0,
-            state_revision=0,
+            record_version=0,
             started_at=utc_now(),
         )
         try:
             with self._database.transaction(write=True) as connection:
-                require_state_revision(connection, expected_state_revision)
+                require_durable_revision(connection, expected_durable_revision)
                 self._insert(connection, execution)
         except sqlite3.IntegrityError as exc:
             raise WorkflowExecutionActive(f"Workflow {definition.workflow_id} already has an active execution") from exc
@@ -97,17 +100,17 @@ class WorkflowExecutionStore:
                 update={
                     "status": WorkflowExecutionStatus.RUNNING,
                     "fleet_run_ids": [*current.fleet_run_ids, fleet_run_id],
-                    "state_revision": current.state_revision + 1,
+                    "record_version": current.record_version + 1,
                 }
             )
-            self._update(connection, claimed, expected_revision=current.state_revision)
+            self._update(connection, claimed, expected_revision=current.record_version)
             return claimed
 
     def save(self, execution: WorkflowExecution) -> WorkflowExecution:
         """Compare-and-set one execution transition; stale writers may never overwrite newer state."""
-        updated = execution.model_copy(update={"state_revision": execution.state_revision + 1})
+        updated = execution.model_copy(update={"record_version": execution.record_version + 1})
         with self._database.transaction(write=True) as connection:
-            self._update(connection, updated, expected_revision=execution.state_revision)
+            self._update(connection, updated, expected_revision=execution.record_version)
         return updated
 
     def latest(self, workflow_run_id: str) -> WorkflowExecution:
@@ -128,7 +131,7 @@ class WorkflowExecutionStore:
                 failure_json,
                 execution.started_at.isoformat(),
                 execution.finished_at.isoformat() if execution.finished_at else None,
-                execution.state_revision,
+                execution.record_version,
             ),
         )
 
@@ -144,8 +147,8 @@ class WorkflowExecutionStore:
             """
             UPDATE workflow_executions
             SET status=?, step_index=?, fleet_run_ids_json=?, attention_count=?,
-                failure_json=?, finished_at=?, state_revision=?
-            WHERE workflow_run_id=? AND state_revision=?
+                failure_json=?, finished_at=?, record_version=?
+            WHERE workflow_run_id=? AND record_version=?
             """,
             (
                 execution.status.value,
@@ -154,7 +157,7 @@ class WorkflowExecutionStore:
                 execution.attention_count,
                 failure_json,
                 execution.finished_at.isoformat() if execution.finished_at else None,
-                execution.state_revision,
+                execution.record_version,
                 execution.workflow_run_id,
                 expected_revision,
             ),
@@ -178,5 +181,5 @@ def _execution(row: sqlite3.Row) -> WorkflowExecution:
         failure=failure,
         started_at=row["started_at"],
         finished_at=row["finished_at"] if row["finished_at"] else None,
-        state_revision=int(row["state_revision"]),
+        record_version=int(row["record_version"]),
     )

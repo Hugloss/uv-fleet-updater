@@ -32,6 +32,6 @@ class RecipeFleetStatus(BaseModel):
 
 
 class FleetCommandCenter(BaseModel):
-    state_revision: int = Field(ge=0)
+    durable_revision: int = Field(ge=0)
     journal_revision: int = Field(ge=0)
     recipes: list[RecipeFleetStatus]

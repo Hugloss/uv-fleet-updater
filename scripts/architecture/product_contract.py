@@ -51,16 +51,18 @@ def check_product_workflow_contract() -> list[Violation]:
 
     fleet = PYTHON_ROOT / "services" / "fleet.py"
     fleet_text = fleet.read_text(encoding="utf-8")
-    for token in ("capability_for(action, target)", "FleetCapabilityAdmission"):
+    for token in ("ResolvedCapabilityIntent", "FleetCapabilityAdmission", "intent.definition"):
         if token not in fleet_text:
             violations.append(Violation(fleet, "fleet admission must be driven by canonical capability policy"))
 
-    routes = PYTHON_ROOT / "api" / "routes" / "fleet.py"
-    route_text = routes.read_text(encoding="utf-8")
-    if '/campaigns/dependency/{package}' not in route_text:
-        violations.append(Violation(routes, "dependency campaign preview must be exposed by the fleet API"))
-    if "target=request.target" not in route_text or "repository_ids=" not in route_text:
-        violations.append(Violation(routes, "targeted campaigns must reuse the canonical fleet-run admission endpoint"))
+    campaign_routes = PYTHON_ROOT / "api" / "routes" / "fleet_campaigns.py"
+    campaign_route_text = campaign_routes.read_text(encoding="utf-8")
+    if '/dependency/{package}' not in campaign_route_text:
+        violations.append(Violation(campaign_routes, "dependency campaign preview must be exposed by the fleet API"))
+    run_routes = PYTHON_ROOT / "api" / "routes" / "fleet_runs.py"
+    run_route_text = run_routes.read_text(encoding="utf-8")
+    if "target=request.target" not in run_route_text or "repository_ids=" not in run_route_text:
+        violations.append(Violation(run_routes, "targeted campaigns must reuse the canonical fleet-run admission endpoint"))
 
     client = UX_ROOT / "app" / "createApiClient.ts"
     client_text = client.read_text(encoding="utf-8")
@@ -89,8 +91,8 @@ def check_product_workflow_contract() -> list[Violation]:
         (command_service, "journal.current(", "fleet recipes must project from target-aware journal facts"),
         (security_service, "journal.current(", "security aggregation must project from UV audit journal facts"),
         (migration_service, "preview_from(self, state: LocalStateReadView)", "migration preview must use a pinned durable state cut"),
-        (capability_executor, "capability_for(request.action, request.target)", "capability execution must resolve through the capability registry"),
-        (capability_executor, "self._adapters.resolve(capability)", "capability execution must dispatch through the typed adapter resolver"),
+        (capability_executor, "resolve_capability_intent(action, target)", "direct capability execution must resolve intent once at the boundary"),
+        (capability_executor, "self._adapters.resolve(intent.definition)", "capability execution must dispatch the resolved definition through the typed adapter resolver"),
         (capability_executor, "self._commit.commit(session, result.report)", "CapabilityExecutor must use the guarded canonical operation commit boundary"),
     ):
         if token not in path.read_text(encoding="utf-8"):

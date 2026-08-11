@@ -17,7 +17,7 @@ class FleetSecurityFinding(BaseModel):
 
 
 class FleetSecuritySummary(BaseModel):
-    state_revision: int = Field(ge=0)
+    durable_revision: int = Field(ge=0)
     journal_revision: int = Field(ge=0)
     repositories: int = Field(ge=0)
     audited: int = Field(ge=0)

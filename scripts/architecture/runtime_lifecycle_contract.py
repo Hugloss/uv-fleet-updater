@@ -47,7 +47,7 @@ def check_runtime_lifecycle_contract() -> list[Violation]:
     attempt_text = attempts.read_text(encoding="utf-8") + attempt_records.read_text(encoding="utf-8")
     for required in (
         "class DirectOperationAttemptStore",
-        "DirectAttemptStatus.OUTCOME_UNKNOWN",
+        "EffectAttemptStatus.OUTCOME_UNKNOWN",
         "DirectEffectQuarantined",
         "CommandSafety.READ_ONLY",
         "def acknowledge(",
@@ -84,7 +84,7 @@ def check_runtime_lifecycle_contract() -> list[Violation]:
         if required not in parser_text:
             violations.append(Violation(cli_parser, f"operator/contributor recovery path missing: {required}"))
 
-    tests = ROOT / "tests" / "unit" / "test_phase105_111_atomic_runtime.py"
+    tests = ROOT / "tests" / "unit" / "test_atomic_runtime.py"
     if not tests.exists():
         violations.append(Violation(tests, "runtime quiescence/direct-attempt regression suite is required"))
 

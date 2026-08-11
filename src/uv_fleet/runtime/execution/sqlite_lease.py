@@ -9,7 +9,7 @@ from uv_fleet.core.errors import ExecutionBusy, OwnershipLost
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution.lease_contract import ExecutionKind, ExecutionLease, ExecutionTransaction, LeasePolicy, LeaseRow
 from uv_fleet.runtime.execution.lease_environment import LeaseEnvironment, SystemLeaseEnvironment
-from uv_fleet.runtime.state_revision import require_state_revision
+from uv_fleet.runtime.durable_revision import require_durable_revision
 
 DEFAULT_LEASE_POLICY = LeasePolicy()
 T = TypeVar("T")
@@ -29,10 +29,10 @@ class SQLiteExecutionLeaseStore:
         self._environment = environment or SystemLeaseEnvironment()
         self._policy = policy
 
-    def acquire_direct(self, *, expected_state_revision: int) -> ExecutionLease:
+    def acquire_direct(self, *, expected_durable_revision: int) -> ExecutionLease:
         lease = self._new_lease("DIRECT", None)
         with self._database.transaction(write=True) as connection:
-            require_state_revision(connection, expected_state_revision)
+            require_durable_revision(connection, expected_durable_revision)
             self._insert_lease(connection, lease)
         return lease
 
@@ -40,12 +40,12 @@ class SQLiteExecutionLeaseStore:
         self,
         fleet_run_id: str,
         *,
-        expected_state_revision: int,
+        expected_durable_revision: int,
         mutate: Callable[[ExecutionTransaction], T],
     ) -> tuple[ExecutionLease, T]:
         lease = self._new_lease("FLEET", fleet_run_id)
         with self._database.transaction(write=True) as connection:
-            require_state_revision(connection, expected_state_revision)
+            require_durable_revision(connection, expected_durable_revision)
             self._insert_lease(connection, lease)
             result = mutate(connection)
         return lease, result
@@ -78,15 +78,19 @@ class SQLiteExecutionLeaseStore:
 
     def active_lease(self) -> ExecutionLease | None:
         with self._database.transaction() as connection:
-            row = self._active_lease_row(connection, remove_expired=False)
-            if row is None:
-                return None
-            kind = str(row["kind"])
-            return ExecutionLease(
-                token=str(row["lease_token"]),
-                kind="FLEET" if kind == "FLEET" else "DIRECT",
-                fleet_run_id=str(row["fleet_run_id"]) if row["fleet_run_id"] is not None else None,
-            )
+            return self.active_lease_in(connection)
+
+    def active_lease_in(self, connection: ExecutionTransaction) -> ExecutionLease | None:
+        """Read the live lease inside a caller-owned durable cut without opening another transaction."""
+        row = self._active_lease_row(connection, remove_expired=False)
+        if row is None:
+            return None
+        kind = str(row["kind"])
+        return ExecutionLease(
+            token=str(row["lease_token"]),
+            kind="FLEET" if kind == "FLEET" else "DIRECT",
+            fleet_run_id=str(row["fleet_run_id"]) if row["fleet_run_id"] is not None else None,
+        )
 
     def request_cancel_with(
         self,

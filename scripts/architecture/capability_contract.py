@@ -78,7 +78,7 @@ def check_capability_registry_contract() -> list[Violation]:
 
     executor = PYTHON_ROOT / "services" / "capability_executor.py"
     executor_text = executor.read_text(encoding="utf-8")
-    if "capability_for(request.action, request.target)" not in executor_text or "self._adapters.resolve(capability)" not in executor_text:
+    if "resolve_capability_intent(action, target)" not in executor_text or "self._adapters.resolve(intent.definition)" not in executor_text:
         violations.append(Violation(executor, "CapabilityExecutor must dispatch through the typed adapter resolver"))
     if "CapabilityRunnerKind" in executor_text:
         violations.append(Violation(executor, "CapabilityExecutor must not depend on runner-kind vocabulary"))

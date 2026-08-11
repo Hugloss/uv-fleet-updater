@@ -4,9 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from uv_fleet.core.errors import InvalidRunTransition
+from uv_fleet.core.effect_attempts import require_effect_attempt_transition
+from uv_fleet.core.errors import InvalidRunTransition, StateConflict
 from uv_fleet.core.run_transitions import transition_for
-from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, OperationAction, Verdict
+from uv_fleet.core.vocabulary import EffectAttemptStatus, FleetRunEventType, FleetRunStatus, OperationAction, Verdict
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget
@@ -34,10 +35,8 @@ class _RunFold:
     cancel_requested_at: datetime | None = None
     finished_at: datetime | None = None
     failure: FleetRunFailure | None = None
-    claimed_repositories: set[str] = field(default_factory=set)
     claimed_operations: dict[str, str] = field(default_factory=dict)
-    effect_started_repositories: set[str] = field(default_factory=set)
-    completed_repositories: set[str] = field(default_factory=set)
+    effect_attempts: dict[str, EffectAttemptStatus] = field(default_factory=dict)
     completed_reports: list[OperationReport] = field(default_factory=list)
 
     @classmethod
@@ -79,22 +78,21 @@ class _RunFold:
         assert event.baseline is not None
         repository_id = event.repository_id
         self._target(repository_id)
-        if repository_id in self.claimed_repositories:
+        if repository_id in self.effect_attempts:
             raise InvalidRunTransition(f"Repository already claimed in fleet run: {repository_id}")
-        self.claimed_repositories.add(repository_id)
+        self.effect_attempts[repository_id] = EffectAttemptStatus.CLAIMED
         self.claimed_operations[repository_id] = event.operation_id
 
     def _start_repository_effect(self, event: FleetRunEvent, _: OperationResolver) -> None:
         assert event.repository_id is not None
         assert event.operation_id is not None
         repository_id = event.repository_id
-        if repository_id not in self.claimed_repositories:
+        current = self.effect_attempts.get(repository_id)
+        if current is None:
             raise InvalidRunTransition(f"Repository effect start has no durable claim: {repository_id}")
         if self.claimed_operations[repository_id] != event.operation_id:
             raise InvalidRunTransition("Repository effect operation_id does not match its durable claim")
-        if repository_id in self.effect_started_repositories:
-            raise InvalidRunTransition(f"Repository effect already started in fleet run: {repository_id}")
-        self.effect_started_repositories.add(repository_id)
+        self._transition_effect(repository_id, current, EffectAttemptStatus.EFFECT_STARTED)
 
     def _complete_repository(self, event: FleetRunEvent, resolve_operation: OperationResolver) -> None:
         assert event.operation_id is not None
@@ -103,24 +101,36 @@ class _RunFold:
             raise InvalidRunTransition(f"Fleet event references unknown operation: {event.operation_id}")
         self._validate_report(report)
         repository_id = report.repository.repository_id
-        if repository_id not in self.effect_started_repositories:
-            raise InvalidRunTransition(f"Repository completion has no matching effect-start event: {repository_id}")
+        current = self.effect_attempts.get(repository_id)
+        if current is None:
+            raise InvalidRunTransition(f"Repository completion has no durable claim: {repository_id}")
         if self.claimed_operations[repository_id] != event.operation_id:
             raise InvalidRunTransition(
                 "Repository completion operation_id does not match its durable claim"
             )
-        if repository_id in self.completed_repositories:
-            raise InvalidRunTransition(f"Repository already completed in fleet run: {repository_id}")
         if any(item.provenance.operation_id == event.operation_id for item in self.completed_reports):
             raise InvalidRunTransition(f"Operation already recorded in fleet run: {event.operation_id}")
-        self.completed_repositories.add(repository_id)
+        self._transition_effect(repository_id, current, EffectAttemptStatus.COMPLETED)
         self.completed_reports.append(report)
+
+    def _transition_effect(
+        self,
+        repository_id: str,
+        current: EffectAttemptStatus,
+        target: EffectAttemptStatus,
+    ) -> None:
+        try:
+            require_effect_attempt_transition(current, target)
+        except StateConflict as exc:
+            raise InvalidRunTransition(str(exc)) from exc
+        self.effect_attempts[repository_id] = target
 
     def _request_cancel(self, event: FleetRunEvent, _: OperationResolver) -> None:
         self.cancel_requested_at = event.generated_at
 
     def _complete_run(self, event: FleetRunEvent, _: OperationResolver) -> None:
-        if len(self.completed_repositories) != len(self.targets):
+        completed = sum(status is EffectAttemptStatus.COMPLETED for status in self.effect_attempts.values())
+        if completed != len(self.targets):
             raise InvalidRunTransition("Fleet run cannot complete before every captured target completes")
         self.finished_at = event.generated_at
 
@@ -209,10 +219,9 @@ def completed_operation_ids(events: list[FleetRunEvent]) -> list[str]:
 
 
 def open_repository_attempts(events: list[FleetRunEvent]) -> list[RepositoryAttemptReference]:
-    """Return effect-started repository attempts that have no durable completion fact."""
-    completed = set(completed_operation_ids(events))
+    """Return effect-started attempts without canonical completion using the shared lifecycle."""
     claims: dict[str, RepositoryAttemptReference] = {}
-    effect_started: set[str] = set()
+    statuses: dict[str, EffectAttemptStatus] = {}
     for event in events:
         if event.event_type is FleetRunEventType.REPOSITORY_CLAIMED:
             assert event.repository_id is not None
@@ -223,11 +232,21 @@ def open_repository_attempts(events: list[FleetRunEvent]) -> list[RepositoryAtte
                 operation_id=event.operation_id,
                 baseline=event.baseline,
             )
+            statuses[event.operation_id] = EffectAttemptStatus.CLAIMED
         elif event.event_type is FleetRunEventType.REPOSITORY_EFFECT_STARTED:
             assert event.operation_id is not None
-            effect_started.add(event.operation_id)
+            current = statuses.get(event.operation_id)
+            if current is not None:
+                require_effect_attempt_transition(current, EffectAttemptStatus.EFFECT_STARTED)
+                statuses[event.operation_id] = EffectAttemptStatus.EFFECT_STARTED
+        elif event.event_type is FleetRunEventType.REPOSITORY_COMPLETED:
+            assert event.operation_id is not None
+            current = statuses.get(event.operation_id)
+            if current is not None:
+                require_effect_attempt_transition(current, EffectAttemptStatus.COMPLETED)
+                statuses[event.operation_id] = EffectAttemptStatus.COMPLETED
     return [
         claims[operation_id]
-        for operation_id in effect_started
-        if operation_id not in completed and operation_id in claims
+        for operation_id, status in statuses.items()
+        if status is EffectAttemptStatus.EFFECT_STARTED and operation_id in claims
     ]

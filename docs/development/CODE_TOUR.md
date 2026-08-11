@@ -9,11 +9,13 @@ UV Fleet separates **process composition**, **admission**, **fleet lifecycle**, 
 ```text
 React
   ↓ POST /api/fleet/runs
-api/routes/fleet.py
+api/routes/fleet_runs.py        FleetRun HTTP translation only
   ↓
-services/run_manager.py          fleet domain lifecycle + target capture
+services/run_manager.py          idempotent run identity + one CAS admission + submission
   ↓
-services/fleet.py                capture one state cut + request admission
+services/fleet_admission.py      one SQLite safety/Fleet-state observation + immutable plan
+  ↓
+services/fleet.py                target selection from the captured LocalStateReadView
   ↓
 services/capability_admission.py + target_selection.py
   ↓
@@ -35,9 +37,10 @@ runtime/journal.py               immutable fact commit
 Ownership:
 
 - route: HTTP translation only;
-- FleetRunManager: domain lifecycle of one fleet run;
+- FleetRunManager: idempotent FleetRun identity, one admission CAS attempt, cancellation/query/submission; it does not reconstruct or retry admission observations;
+- FleetAdmissionPlanner: one SQLite observation for Runtime Safety Cut + durable Fleet state, followed by target selection from that captured state;
 - RunExecutionSupervisor: owned process-local background task lifetime;
-- FleetService: capture the durable state cut and delegate admission;
+- FleetService: Fleet snapshot projection and target selection from a caller-supplied durable state cut;
 - FleetTargetSelector/FleetCapabilityAdmission: which repositories may run and why;
 - Capability Registry: one immutable definition for metadata, runner, selector, prerequisites and invalidation policy;
 - CapabilityExecutor: invoke one typed adapter and pass its result to the guarded commit boundary;
@@ -80,3 +83,8 @@ A projection is not another store. It is a pure answer derived from one pinned d
 - New HTTP shape → API model/route + generated contracts.
 - New feature UI data → one focused feature hook through `ApiClientProvider`; shared business logic → `domain`; app-global lifecycle only → `app` provider. Do not create aggregator/controller hooks.
 - New execution coordination rule → `runtime/execution/` behind `ExecutionCoordinator`.
+
+
+## Fleet HTTP route ownership
+
+The public `/api/fleet/...` URL family is deliberately implemented by focused modules rather than one `fleet.py` router: `fleet_snapshot.py`, `fleet_runs.py`, `fleet_campaigns.py`, `fleet_command_center.py`, `fleet_security.py`, and `fleet_migration.py`. Splitting implementation ownership does not require changing the public URL hierarchy. Do not restore a broad route aggregator merely to reduce imports in `api/app.py`.

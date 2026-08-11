@@ -13,7 +13,7 @@ def test_workflow_failure_round_trips_as_structured_fact(tmp_path: Path) -> None
     definitions = WorkflowDefinitionStore(database)
     executions = WorkflowExecutionStore(database)
     definition = definitions.create(WorkflowCreate(name="Health", steps=[{"action": "init"}]))
-    execution = executions.begin(definition, expected_state_revision=database.state_revision())
+    execution = executions.begin(definition, expected_durable_revision=database.durable_revision())
     failure = WorkflowFailure.from_exception(ExecutionBusy("busy"), stage=WorkflowFailureStage.ADMISSION)
     executions.save(
         execution.model_copy(

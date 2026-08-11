@@ -45,9 +45,9 @@ def check_effect_boundary_contract() -> list[Violation]:
     for required in (
         "self._effect_fence.verify(repository, baseline, session.cancel_requested)",
         "self._direct_attempts.start_effect(attempt.operation_id)",
-        "DirectAttemptStatus.CLAIMED",
+        "EffectAttemptStatus.CLAIMED",
         "confirm_not_applied(",
-        "DirectAttemptStatus.EFFECT_STARTED",
+        "EffectAttemptStatus.EFFECT_STARTED",
         "mark_unknown(",
     ):
         if required not in executor_text:
@@ -55,11 +55,11 @@ def check_effect_boundary_contract() -> list[Violation]:
 
     recovery = PYTHON_ROOT / "services" / "direct_attempt_recovery.py"
     recovery_text = recovery.read_text(encoding="utf-8")
-    for required in ("DirectAttemptStatus.CLAIMED", "confirm_not_applied(", "DirectAttemptStatus.EFFECT_STARTED", "mark_unknown("):
+    for required in ("EffectAttemptStatus.CLAIMED", "confirm_not_applied(", "EffectAttemptStatus.EFFECT_STARTED", "mark_unknown("):
         if required not in recovery_text:
             violations.append(Violation(recovery, f"restart recovery must distinguish claim from effect start: {required}"))
 
-    tests = ROOT / "tests" / "unit" / "test_phase126_132_effect_boundary.py"
+    tests = ROOT / "tests" / "unit" / "test_effect_boundary.py"
     if not tests.exists():
         violations.append(Violation(tests, "two-stage effect-boundary regression suite is required"))
 

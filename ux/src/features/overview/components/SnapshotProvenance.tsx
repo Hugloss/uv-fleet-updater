@@ -31,7 +31,7 @@ export function SnapshotProvenance({ fleet }: SnapshotProvenanceProps) {
       </div>
       <dl className="provenance-grid">
         <div><dt>{t("provenance.snapshot")}</dt><dd><code title={provenance.snapshot_id}>{shortId(provenance.snapshot_id)}</code></dd></div>
-        <div><dt>{t("provenance.stateRevision")}</dt><dd><code>{provenance.state_revision}</code></dd></div>
+        <div><dt>{t("provenance.durableRevision")}</dt><dd><code>{provenance.durable_revision}</code></dd></div>
         <div><dt>{t("provenance.journalRevision")}</dt><dd><code>{provenance.journal_revision}</code></dd></div>
         <div><dt>{t("provenance.generated")}</dt><dd>{generatedAt}</dd></div>
         <div><dt>{t("provenance.initRun")}</dt><dd><code>{shortId(latest[OperationAction.INIT])}</code></dd></div>

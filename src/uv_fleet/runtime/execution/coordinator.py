@@ -77,21 +77,21 @@ class ExecutionCoordinator:
             ),
         )
 
-    def reserve_direct(self, *, expected_state_revision: int) -> ExecutionTicket:
+    def reserve_direct(self, *, expected_durable_revision: int) -> ExecutionTicket:
         return ExecutionTicket(
-            self._leases.acquire_direct(expected_state_revision=expected_state_revision)
+            self._leases.acquire_direct(expected_durable_revision=expected_durable_revision)
         )
 
     def reserve_fleet_with(
         self,
         fleet_run_id: str,
         *,
-        expected_state_revision: int,
+        expected_durable_revision: int,
         mutate: Callable[[ExecutionTransaction], T],
     ) -> tuple[ExecutionTicket, T]:
         lease, result = self._leases.acquire_fleet_with(
             fleet_run_id,
-            expected_state_revision=expected_state_revision,
+            expected_durable_revision=expected_durable_revision,
             mutate=mutate,
         )
         return ExecutionTicket(lease), result
@@ -120,6 +120,9 @@ class ExecutionCoordinator:
 
     def active_lease(self) -> ExecutionLease | None:
         return self._leases.active_lease()
+
+    def active_lease_in(self, transaction: ExecutionTransaction) -> ExecutionLease | None:
+        return self._leases.active_lease_in(transaction)
 
     def assert_idle(self, connection: ExecutionTransaction) -> None:
         self._leases.assert_idle(connection)

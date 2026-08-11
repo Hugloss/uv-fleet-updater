@@ -76,7 +76,7 @@ class SnapshotOperationSource(StrictProvenanceModel):
 class FleetSnapshotProvenance(StrictProvenanceModel):
     snapshot_id: str
     generated_at: AwareDatetime
-    state_revision: int = Field(ge=0)
+    durable_revision: int = Field(ge=0)
     journal_revision: int = Field(ge=0)
     source_operations: list[SnapshotOperationSource] = Field(default_factory=list)
     active_fleet_run_id: str | None = None
@@ -85,7 +85,7 @@ class FleetSnapshotProvenance(StrictProvenanceModel):
 
     @model_validator(mode="after")
     def validate_revision_lineage(self) -> "FleetSnapshotProvenance":
-        if self.journal_revision > self.state_revision:
+        if self.journal_revision > self.durable_revision:
             raise ValueError("Snapshot journal revision cannot exceed durable state revision")
         return self
 

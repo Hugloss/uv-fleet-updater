@@ -18,7 +18,7 @@ class RuntimeSafetyGate:
     def record(self, audit: InvariantAudit) -> RuntimeSafetyProof:
         proof = RuntimeSafetyProof(
             status=RuntimeSafetyStatus.PROVEN_SAFE if audit.healthy else RuntimeSafetyStatus.DEGRADED,
-            state_revision=audit.state_revision,
+            durable_revision=audit.durable_revision,
             journal_revision=audit.journal_revision,
             findings=list(audit.findings),
         )

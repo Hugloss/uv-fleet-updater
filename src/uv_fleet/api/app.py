@@ -6,7 +6,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from uv_fleet import __version__
-from uv_fleet.api.routes import capabilities, filesystem, fleet, health, locations, privacy, recovery, repositories, workflows
+from uv_fleet.api.routes import (
+    capabilities,
+    filesystem,
+    fleet_campaigns,
+    fleet_command_center,
+    fleet_migration,
+    fleet_runs,
+    fleet_security,
+    fleet_snapshot,
+    health,
+    locations,
+    privacy,
+    recovery,
+    repositories,
+    workflows,
+)
 from uv_fleet.api.dependencies import application
 from uv_fleet.api.errors import (
     common_error_responses,
@@ -55,7 +70,12 @@ def create_app() -> FastAPI:
     app.include_router(filesystem.router, prefix="/api", responses=common_error_responses())
     app.include_router(locations.router, prefix="/api", responses=common_error_responses())
     app.include_router(repositories.router, prefix="/api", responses=common_error_responses())
-    app.include_router(fleet.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_snapshot.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_campaigns.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_command_center.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_security.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_migration.router, prefix="/api", responses=common_error_responses())
+    app.include_router(fleet_runs.router, prefix="/api", responses=common_error_responses())
     app.include_router(workflows.router, prefix="/api", responses=common_error_responses())
     app.include_router(recovery.router, prefix="/api", responses=common_error_responses())
     mount_built_ui(app)

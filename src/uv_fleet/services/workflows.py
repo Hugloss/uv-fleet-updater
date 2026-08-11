@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from uv_fleet.core.errors import ExecutionBusy, RuntimeSafetyStale, WorkflowExecutionActive
+from uv_fleet.core.capability_registry import resolve_capability_intent
+from uv_fleet.core.errors import CapabilityUnavailable, ExecutionBusy, RuntimeSafetyStale, WorkflowExecutionActive
 from uv_fleet.core.models.target import UvRecipeTarget
 from uv_fleet.core.models.workflow import WorkflowCatalog, WorkflowCreate, WorkflowDefinition, WorkflowExecution, WorkflowStatus, WorkflowStep
-from uv_fleet.core.vocabulary import OperationAction, UvRecipeId, WorkflowHealthChange
+from uv_fleet.core.vocabulary import CommandSafety, OperationAction, UvRecipeId, WorkflowHealthChange
 from uv_fleet.runtime.workflow_definitions import WorkflowDefinitionStore
 from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
 from uv_fleet.services.workflow_execution import WorkflowExecutionEngine
@@ -40,9 +41,11 @@ class WorkflowService:
         )
 
     def create(self, request: WorkflowCreate) -> WorkflowDefinition:
+        _validate_workflow_capabilities(request)
         return self._definitions.create(request)
 
     def replace(self, workflow_id: str, request: WorkflowCreate) -> WorkflowDefinition:
+        _validate_workflow_capabilities(request)
         return self._definitions.replace(workflow_id, request)
 
     def delete(self, workflow_id: str) -> None:
@@ -51,10 +54,10 @@ class WorkflowService:
     def start(self, workflow_id: str) -> WorkflowExecution:
         for _ in range(3):
             proof = self._runtime_safety.admit_effects()
-            assert proof.state_revision is not None
+            assert proof.durable_revision is not None
             try:
                 return self._engine.start(
-                    workflow_id, expected_state_revision=proof.state_revision
+                    workflow_id, expected_durable_revision=proof.durable_revision
                 )
             except RuntimeSafetyStale:
                 continue
@@ -98,3 +101,16 @@ def _health_change(executions: list[WorkflowExecution]) -> WorkflowHealthChange:
     if previous.attention_count > 0 and current.attention_count == 0:
         return WorkflowHealthChange.RESOLVED
     return WorkflowHealthChange.IMPROVED if current.attention_count < previous.attention_count else WorkflowHealthChange.REGRESSED
+
+
+def _validate_workflow_capabilities(request: WorkflowCreate) -> None:
+    for step in request.steps:
+        intent = resolve_capability_intent(step.action, step.target)
+        if not intent.definition.fleet_supported:
+            raise CapabilityUnavailable(
+                f"Workflow capability is not fleet-supported: {intent.capability_id}"
+            )
+        if request.enabled and intent.definition.safety is not CommandSafety.READ_ONLY:
+            raise CapabilityUnavailable(
+                f"Watch mode only schedules read-only capabilities: {intent.capability_id}"
+            )

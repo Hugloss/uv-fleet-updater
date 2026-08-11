@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from uv_fleet.core.errors import DatabaseSchemaMismatch
 from uv_fleet.runtime.exclusions import default_state_database, ensure_exclusion_schema
-from uv_fleet.runtime.state_revision import advance_state_revision, ensure_state_revision_schema, read_state_revision
+from uv_fleet.runtime.durable_revision import advance_durable_revision, ensure_durable_revision_schema, read_durable_revision
 
 DATABASE_SCHEMA_VERSION = 1
 
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS direct_operation_attempts (
     )),
     baseline_json TEXT NOT NULL,
     reconciliation_json TEXT,
-    state_revision INTEGER NOT NULL DEFAULT 0,
+    record_version INTEGER NOT NULL DEFAULT 0,
     started_at TEXT NOT NULL,
     resolved_at TEXT,
     note TEXT
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS workflow_executions (
     failure_json TEXT,
     started_at TEXT NOT NULL,
     finished_at TEXT,
-    state_revision INTEGER NOT NULL DEFAULT 0
+    record_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS workflow_execution_order
     ON workflow_executions(workflow_id, started_at DESC);
@@ -130,7 +130,7 @@ class LocalDatabase:
             connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield connection
             if write and revisioned:
-                advance_state_revision(connection)
+                advance_durable_revision(connection)
             connection.commit()
         except Exception:
             connection.rollback()
@@ -138,9 +138,9 @@ class LocalDatabase:
         finally:
             connection.close()
 
-    def state_revision(self) -> int:
+    def durable_revision(self) -> int:
         with self.transaction() as connection:
-            return read_state_revision(connection)
+            return read_durable_revision(connection)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=30.0, isolation_level=None)
@@ -162,7 +162,7 @@ class LocalDatabase:
                     f"expected {DATABASE_SCHEMA_VERSION}. Delete the local UV Fleet database and restart."
                 )
             connection.executescript(_SCHEMA_SQL)
-            ensure_state_revision_schema(connection)
+            ensure_durable_revision_schema(connection)
             ensure_exclusion_schema(connection)
             connection.execute(f"PRAGMA user_version = {DATABASE_SCHEMA_VERSION}")
             connection.commit()

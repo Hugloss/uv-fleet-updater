@@ -5,6 +5,7 @@ from enum import StrEnum
 
 from uv_fleet.core.models.capability import CapabilityInfo, CapabilityTargetKind
 from uv_fleet.core.models.explanation import ReasonCode
+from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.vocabulary import CommandSafety, OperationAction, UvRecipeId, Verdict
 
 
@@ -81,3 +82,16 @@ class CapabilityDefinition:
             produces_security_findings=self.produces_security_findings,
             produces_sbom=self.produces_sbom,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedCapabilityIntent:
+    """One normalized action/target binding resolved exactly once at the service boundary."""
+
+    definition: CapabilityDefinition
+    action: OperationAction
+    target: OperationTarget | None
+
+    @property
+    def capability_id(self) -> str:
+        return self.definition.capability_id

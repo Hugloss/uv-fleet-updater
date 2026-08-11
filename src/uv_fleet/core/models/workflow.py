@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from uv_fleet.core.capability_registry import capability_for
 from uv_fleet.core.errors import ErrorKind
 from uv_fleet.core.vocabulary import (
-    CommandSafety,
     OperationAction,
     WorkflowExecutionStatus,
     WorkflowHealthChange,
@@ -20,13 +18,11 @@ class WorkflowStep(BaseModel):
     repository_ids: list[str] | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
-    def validate_capability(self) -> "WorkflowStep":
-        capability = capability_for(self.action, self.target)
-        if not capability.fleet_supported:
-            raise ValueError(f"Workflow capability is not fleet-supported: {capability.capability_id}")
+    def validate_repository_ids(self) -> "WorkflowStep":
         if self.repository_ids is not None and len(self.repository_ids) != len(set(self.repository_ids)):
             raise ValueError("Workflow repository_ids must be unique")
         return self
+
 
 
 class WorkflowDefinition(BaseModel):
@@ -101,7 +97,7 @@ class WorkflowExecution(BaseModel):
     status: WorkflowExecutionStatus
     step_index: int = Field(ge=0)
     fleet_run_ids: list[str] = Field(default_factory=list)
-    state_revision: int = Field(default=0, ge=0)
+    record_version: int = Field(default=0, ge=0)
     attention_count: int = Field(default=0, ge=0)
     failure: WorkflowFailure | None = None
     started_at: AwareDatetime
@@ -128,12 +124,3 @@ def _validate_schedule(
         return
     if interval_minutes is None and not run_on_start:
         raise ValueError("Enabled workflows need an interval or run_on_start")
-    unsafe = [
-        capability_for(step.action, step.target).capability_id
-        for step in steps
-        if capability_for(step.action, step.target).safety is not CommandSafety.READ_ONLY
-    ]
-    if unsafe:
-        raise ValueError(
-            "Watch mode only schedules read-only capabilities: " + ", ".join(unsafe)
-        )

@@ -32,6 +32,7 @@ def check_frontend_read_contract() -> list[Violation]:
         UX_ROOT / "domain" / "concurrency" / "ReadController.ts",
         UX_ROOT / "domain" / "reads" / "ReadResource.ts",
         UX_ROOT / "domain" / "reads" / "readInvalidation.ts",
+        UX_ROOT / "domain" / "reads" / "readResources.ts",
         UX_ROOT / "app" / "reads" / "useReadResource.ts",
         UX_ROOT / "app" / "bootstrap" / "AppBootstrapProvider.tsx",
         UX_ROOT / "testing" / "InMemoryApiClient.ts",
@@ -60,6 +61,17 @@ def check_frontend_read_contract() -> list[Violation]:
                 violations.append(Violation(path, f"read/write controllers must share only the narrow {token} primitive"))
     if "MutationController" in controller_text or "ReadController" in mutation_text:
         violations.append(Violation(controller, "read and mutation controllers must remain separate public concurrency semantics"))
+
+
+    resources = UX_ROOT / "domain" / "reads" / "readResources.ts"
+    resources_text = resources.read_text(encoding="utf-8") if resources.exists() else ""
+    for token in ("export type ReadResource", "READ_RESOURCES", "MUTATION_RESOURCES", "resourcesInvalidatedByMutation", "readScopesForResources"):
+        if token not in resources_text:
+            violations.append(Violation(resources, f"resource-based read invalidation missing {token!r}"))
+    invalidation = UX_ROOT / "domain" / "reads" / "readInvalidation.ts"
+    invalidation_text = invalidation.read_text(encoding="utf-8") if invalidation.exists() else ""
+    if "readScopesForResources(resourcesInvalidatedByMutation(scope))" not in invalidation_text:
+        violations.append(Violation(invalidation, "mutations must invalidate canonical resources, not own a direct mutation-to-read-scope graph"))
 
     write_result = UX_ROOT / "domain" / "mutations" / "WriteCommandResult.ts"
     write_text = write_result.read_text(encoding="utf-8") if write_result.exists() else ""

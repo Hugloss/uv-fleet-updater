@@ -13,6 +13,8 @@ make setup
 make dev
 ```
 
+Frontend npm peer validation remains strict. `eslint-plugin-jsx-a11y` 6.10.2 declares support through ESLint v9, so the root `eslint` + `@eslint/js` toolchain is pinned to the matching v9.39.5 release. `ux/package.json` also keeps the narrow `eslint-plugin-jsx-a11y -> eslint: "$eslint"` override requested for local resolution. `make setup` and `make locks` remain normal npm commands; do not add `--legacy-peer-deps`. See `docs/DEVELOPMENT.md`.
+
 Open `http://127.0.0.1:5173`. See [docs/QUICKSTART.md](docs/QUICKSTART.md) for first-run usage.
 
 ## Normal workflow
@@ -42,7 +44,8 @@ API dependencies and stateful CLI commands resolve this same graph
 WRITE PATH
 React
   -> FastAPI
-  -> FleetRunManager              admission/query/cancel only
+  -> FleetAdmissionPlanner         one safety + durable Fleet-state observation
+  -> FleetRunManager              one CAS admission/query/cancel/submission
   -> FleetService                 capture one pinned state cut
   -> FleetTargetSelector / FleetCapabilityAdmission
   -> RunExecutionSupervisor       owned process-local task lifetime
@@ -99,6 +102,18 @@ These are architecture decisions, not temporary implementation details:
 - **Do not put `CapabilityDefinition` and runtime adapters in the same module.** Definitions are domain policy; adapters perform effects. Capability DX is solved with `uv-fleet dev capability show/scaffold`, not by reversing dependency direction.
 - **Do not commit adapter results directly to the Journal.** An adapter may finish after its lease expired. `ExecutionCommitBoundary` must re-prove ownership immediately before the commit.
 - **Do not merge ReadController and MutationController.** Reads answer whether a response is still authoritative; writes answer whether an action may start. They share only narrow generation/causality primitives.
+- **Do not turn direct operations into FleetRuns merely for code reuse.** Direct and Fleet have different orchestration lifecycles. They share the EffectAttempt transition policy and commit/recovery guarantees, not one universal outer Run model.
+- **Do not introduce a generic Saga framework.** FleetRun and workflow recovery are already explicit durable domain state machines; generic saga registration adds indirection without making external Git/uv/filesystem effects transactional.
+- **Do not introduce a generic `StateProjection<T>` framework.** Named projection builders are the semantic owners and communicate domain meaning; generic projection hooks obscure which rule builds readiness/attention/provenance.
+- **Do not replace `ApplicationRuntime` with a DI registry/service locator.** Named composition functions may shorten the root while keeping every dependency statically visible. Hidden lookup is not simplification.
+- **Do not remove `ExecutionCommitBoundary` after atomic admission.** Atomic admission closes the pre-work race; the commit boundary closes the later stale-worker race after an adapter returns.
+- **Do not treat `direct_operation_attempts` as completed-result truth.** It is coordination/recovery evidence before canonical completion; the Journal remains the `OperationReport` SSOT.
+- **Do not add another safety manager or persist a safety snapshot.** One ephemeral Runtime Safety Cut feeds one audit/proof/repair assessment; durable admission authority is still the `durable_revision` CAS.
+- **Do not restore the Fleet proof/selection convergence retry loop.** `FleetAdmissionPlanner` reads safety evidence and durable Fleet state from one SQLite transaction; `FleetRunManager` performs one CAS admission attempt. A stale plan fails before admission rather than being hidden by an internal retry loop.
+- **Do not move execution/lease knowledge back into `LocalState`.** `DurableScopeMutationGuard` owns the combined “no active lease + no active FleetRun” rule for scope mutation.
+- **Do not inline update-result precedence back into `update.py`.** The effectful operation gathers `UpdateEvidence`; `update_outcome.py` is the pure authority for reason/verdict/return-code precedence.
+- **Do not restore a broad `api/routes/fleet.py`.** Keep the public URL hierarchy while implementation ownership stays split by Fleet resource.
+- **Do not force an unsupported ESLint major with `--legacy-peer-deps` or by assuming `overrides` rewrites peer metadata.** Keep the root ESLint version inside installed plugins’ declared peer ranges; the scoped jsx-a11y override binds resolution to that compatible root version without relaxing the rest of the graph.
 - **Do not add “untracked” API mutations.** One mutation model prevents simple-looking writes from becoming a second race-prone lifecycle.
 - **Do not persist FleetSnapshot/projection/checkpoint state as authority without measured need.** Journal/state facts remain SSOT. `JournalReadView` caching is revision-aware, process-local and disposable.
 - **Do not relax frontend barrels/import boundaries to reduce typing.** Discoverability is solved with feature roots, tooling and architecture explanations; weakening boundaries recreates cycle/public-surface drift.
@@ -324,7 +339,7 @@ This is intentionally **at-most-once automatic side-effect execution**, not a cl
 
 ## Evidence-based recovery and reconciliation
 
-Every effectful attempt captures a compact pre-effect `RepositoryStateFingerprint` (HEAD, branch/worktree state, `pyproject.toml` and `uv.lock` digests). The fingerprint is immutable provenance evidence attached to the attempt, never a second Fleet state SSOT. If the canonical Journal report is missing, `RepositoryReconciler` compares baseline and current evidence and classifies the outcome as `CONFIRMED_APPLIED`, `CONFIRMED_NOT_APPLIED`, `PARTIALLY_APPLIED`, or `INDETERMINATE`. Direct recovery transitions are persisted with a `state_revision` compare-and-set so concurrent recovery callers cannot overwrite each other.
+Every effectful attempt captures a compact pre-effect `RepositoryStateFingerprint` (HEAD, branch/worktree state, `pyproject.toml` and `uv.lock` digests). The fingerprint is immutable provenance evidence attached to the attempt, never a second Fleet state SSOT. If the canonical Journal report is missing, `RepositoryReconciler` compares baseline and current evidence and classifies the outcome as `CONFIRMED_APPLIED`, `CONFIRMED_NOT_APPLIED`, `PARTIALLY_APPLIED`, or `INDETERMINATE`. Direct recovery transitions are persisted with a per-attempt `record_version` compare-and-set so concurrent recovery callers cannot overwrite each other.
 
 `CONFIRMED_NOT_APPLIED` is retry-safe and automatically removes quarantine. `CONFIRMED_APPLIED` closes from canonical Journal evidence. `PARTIALLY_APPLIED` and `INDETERMINATE` remain quarantined until repository inspection and explicit acknowledgement. `OUTCOME_UNKNOWN` itself cannot be acknowledged: reconciliation must happen first. `SystemInvariantAuditor` is read-only and checks Journal/lease/run/workflow/direct-attempt relationships; `RepairPlan` only proposes explicit reconciliation/inspection actions and never executes a generic repair. Deterministic `FaultPoint` injection is available through explicit test/dev composition so process-death boundaries can be proven without changing production behavior.
 
@@ -334,7 +349,7 @@ The Recovery page and `/api/recovery` expose unresolved attempts, reconciliation
 
 Normal shutdown is not treated as a miniature crash. `ApplicationRuntime` stops the workflow scheduler first, quiesces new FleetRun submission, durably requests cancellation when the caller is not explicitly draining work to completion, waits for admitted workers to observe that state and release the SQLite lease, and only then closes. `RunExecutionSupervisor` is one-way (`ACCEPTING -> QUIESCING -> CLOSED`) and never cancels an admitted queued future or silently reopens after closure. `ApplicationRuntime` also rejects background restart once quiescing has begun.
 
-Direct capability execution uses the same pre-effect identity principle as Fleet repository attempts; `CapabilityExecutor` cannot be constructed with a bypass around the durable attempt ledger. Before execution, `DirectOperationAttemptStore` records the operation ID, repository, action, target, and explicit `CommandSafety`. The canonical `OperationReport` still belongs only to the Journal. On restart:
+Direct capability execution and Fleet repository execution now share one **EffectAttempt lifecycle**: claim is durable intent, the repository/cancellation fence must pass before effect-start, and only effect-started work can become outcome-unknown. The outer orchestration remains intentionally different: direct work is synchronous single-repository execution while FleetRun owns multi-target lifecycle. `CapabilityExecutor` cannot be constructed with a bypass around the direct durable attempt ledger. Before direct execution, `DirectOperationAttemptStore` records the operation ID, repository, action, target, and explicit `CommandSafety`. The canonical `OperationReport` still belongs only to the Journal. On restart:
 
 ```text
 CLAIMED direct attempt
@@ -356,9 +371,9 @@ Every `CapabilityDefinition` must choose `READ_ONLY`, `ENVIRONMENT_MUTATION`, or
 
 Phases 133–139 add one more fail-closed boundary above the atomic/crash-safe execution model: UV Fleet must prove that its durable state is internally consistent before it admits any new external effect.
 
-Startup therefore runs canonical Fleet/direct restart reconciliation first, then `SystemInvariantAuditor` produces a read-only invariant cut, and `RuntimeSafetyService` atomically records a `RuntimeSafetyProof`. The proof is a **revision-bound safety proof** carrying the exact durable state revision and Journal revision it verified. If another CLI/browser process changes durable state, the old proof is a **stale proof** and must be refreshed before any new effect is admitted.
+Startup therefore runs canonical Fleet/direct restart reconciliation first, then `SystemInvariantAuditor` reads one transactional **Runtime Safety Cut** containing the integrity-verified Journal, active lease, direct attempts, active workflows, and one `durable_revision`. `RuntimeSafetyService` derives the invariant audit, repair plan, and `RuntimeSafetyProof` from that single observation. The proof is a **revision-bound safety proof** carrying the exact durable revision and Journal revision it verified. If another CLI/browser process changes durable state after the cut closes, the old proof is a **stale proof** and must be refreshed before any new effect is admitted.
 
-Direct capability execution, FleetRun admission and manual workflow starts all go through `RuntimeSafetyService` before durable admission. Direct and workflow admission compare-and-set the proved durable revision inside SQLite. Fleet admission captures targets from that same revision and atomically commits **lease + RUN_ADMITTED** in one transaction, so there is no transient lease-without-run state and no target cut can be admitted after the proof becomes stale.
+Direct capability execution, FleetRun admission and manual workflow starts all go through `RuntimeSafetyService` before durable admission. Direct and workflow admission compare-and-set the proved `durable_revision` inside SQLite. Fleet safety evidence and durable Fleet state are captured by `FleetAdmissionPlanner` from the same SQLite transaction; target selection consumes that captured state, and Fleet admission atomically commits **lease + RUN_ADMITTED** in one CAS transaction. The transactional Runtime Safety Cut therefore removes torn multi-read auditing, but it deliberately does **not** replace admission CAS, the repository effect fence, or `ExecutionCommitBoundary`; those close later races.
 
 ```text
 startup
@@ -386,5 +401,5 @@ Managed background workers also preserve typed failure semantics. `WorkflowSched
 - **Fail-open startup:** never start mutations and merely log a failed invariant audit. Reads/recovery may remain available, but external effects fail closed.
 - **Automatic corruption repair:** Journal/hash/invariant corruption is evidence to inspect. Do not rewrite facts, force-release apparently live leases, or auto-heal unknown external effects during startup.
 - **Per-feature safety bypasses:** do not add `ignore_safety`, “simple mutation”, route-only checks, or independent feature health booleans. One runtime proof gates every external-effect admission path.
-- **Treating a stale proof as permanent truth:** Health/Recovery and admission re-prove the current state. A proof is valid only for its recorded durable revision; stale proof admission fails/retries before any claim. The proof is process-local admission evidence, not another durable SSOT.
+- **Treating a stale proof as permanent truth:** Health/Recovery and admission re-prove the current state. A proof is valid only for its recorded durable revision; stale admission fails before any claim and any later retry must create a fresh observation/proof. The proof is process-local admission evidence, not another durable SSOT.
 - **Silently resuming the scheduler after degraded startup:** require an explicit application restart after recovery before periodic background mutation resumes.

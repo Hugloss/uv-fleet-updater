@@ -10,11 +10,11 @@ class _StableAuditor:
     def __init__(self, database: LocalDatabase | None = None) -> None:
         self._database = database
 
-    def current_state_revision(self) -> int:
-        return self._database.state_revision() if self._database is not None else 0
+    def current_durable_revision(self) -> int:
+        return self._database.durable_revision() if self._database is not None else 0
 
     def audit(self) -> InvariantAudit:
-        return InvariantAudit(state_revision=self.current_state_revision(), journal_revision=0)
+        return InvariantAudit(durable_revision=self.current_durable_revision(), journal_revision=0)
 
 
 def proven_runtime_safety(database: LocalDatabase | None = None) -> RuntimeSafetyService:

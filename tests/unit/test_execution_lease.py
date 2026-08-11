@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from uv_fleet.runtime.state_revision import read_state_revision
+from uv_fleet.runtime.durable_revision import read_durable_revision
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.core.errors import ExecutionBusy
 from uv_fleet.runtime.execution.sqlite_lease import SQLiteExecutionLeaseStore
@@ -16,18 +16,18 @@ def test_execution_lease_serializes_independent_process_sessions(tmp_path: Path)
     first = SQLiteExecutionLeaseStore(first_database)
     second = SQLiteExecutionLeaseStore(second_database)
 
-    direct = first.acquire_direct(expected_state_revision=first_database.state_revision())
+    direct = first.acquire_direct(expected_durable_revision=first_database.durable_revision())
     with pytest.raises(ExecutionBusy, match="Direct execution"):
         second.acquire_fleet_with(
             "fleet-2",
-            expected_state_revision=second_database.state_revision(),
+            expected_durable_revision=second_database.durable_revision(),
             mutate=lambda _connection: None,
         )
 
     first.release(direct)
     fleet, _ = second.acquire_fleet_with(
         "fleet-2",
-        expected_state_revision=second_database.state_revision(),
+        expected_durable_revision=second_database.durable_revision(),
         mutate=lambda _connection: None,
     )
     second.release(fleet)
@@ -37,7 +37,7 @@ def test_scope_mutation_is_blocked_by_direct_execution_lease(tmp_path: Path) -> 
     database = LocalDatabase(tmp_path / "state.db")
     state = LocalState(database)
     leases = SQLiteExecutionLeaseStore(database)
-    lease = leases.acquire_direct(expected_state_revision=database.state_revision())
+    lease = leases.acquire_direct(expected_durable_revision=database.durable_revision())
 
     try:
         with pytest.raises(ExecutionBusy, match="Cannot change fleet scope"):
@@ -49,7 +49,7 @@ def test_scope_mutation_is_blocked_by_direct_execution_lease(tmp_path: Path) -> 
 def test_dead_owner_pid_allows_immediate_lease_recovery(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
     leases = SQLiteExecutionLeaseStore(database)
-    lease = leases.acquire_direct(expected_state_revision=database.state_revision())
+    lease = leases.acquire_direct(expected_durable_revision=database.durable_revision())
     with database.transaction(write=True, revisioned=False) as connection:
         connection.execute(
             "UPDATE execution_lease SET owner_pid = ? WHERE singleton = 1",
@@ -60,34 +60,34 @@ def test_dead_owner_pid_allows_immediate_lease_recovery(tmp_path: Path) -> None:
     replacement_store = SQLiteExecutionLeaseStore(replacement_database)
     replacement, _ = replacement_store.acquire_fleet_with(
         "fleet-recovered",
-        expected_state_revision=replacement_database.state_revision(),
+        expected_durable_revision=replacement_database.durable_revision(),
         mutate=lambda _connection: None,
     )
     assert replacement.fleet_run_id == "fleet-recovered"
     leases.release(lease)
 
 
-def test_execution_lease_ownership_transitions_advance_state_revision_but_heartbeat_does_not(tmp_path: Path) -> None:
+def test_execution_lease_ownership_transitions_advance_durable_revision_but_heartbeat_does_not(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
     leases = SQLiteExecutionLeaseStore(database)
 
     with database.transaction() as connection:
-        before = read_state_revision(connection)
+        before = read_durable_revision(connection)
 
     lease, _ = leases.acquire_fleet_with(
         "fleet-1",
-        expected_state_revision=before,
+        expected_durable_revision=before,
         mutate=lambda _connection: None,
     )
-    after_acquire = database.state_revision()
+    after_acquire = database.durable_revision()
     assert after_acquire == before + 1
     assert leases.cancellation_requested(lease) is False
     leases.heartbeat(lease)
-    assert database.state_revision() == after_acquire
+    assert database.durable_revision() == after_acquire
     leases.release(lease)
 
     with database.transaction() as connection:
-        after = read_state_revision(connection)
+        after = read_durable_revision(connection)
 
     assert after == before + 2
 
@@ -114,14 +114,14 @@ def test_expired_lease_recovery_is_deterministic_with_injected_clock(tmp_path: P
     environment = FakeLeaseEnvironment()
     policy = LeasePolicy(timeout=timedelta(seconds=5), heartbeat_interval_seconds=1.0)
     first = SQLiteExecutionLeaseStore(database, environment=environment, policy=policy)
-    abandoned = first.acquire_direct(expected_state_revision=database.state_revision())
+    abandoned = first.acquire_direct(expected_durable_revision=database.durable_revision())
 
     environment.current += timedelta(seconds=6)
     second_database = LocalDatabase(database.path)
     second = SQLiteExecutionLeaseStore(second_database, environment=environment, policy=policy)
     replacement, _ = second.acquire_fleet_with(
         "fleet-after-expiry",
-        expected_state_revision=second_database.state_revision(),
+        expected_durable_revision=second_database.durable_revision(),
         mutate=lambda _connection: None,
     )
 

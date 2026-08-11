@@ -33,7 +33,7 @@ const EMPTY_FLEET: FleetSnapshot = {
     generated_at: "2026-08-10T12:00:00Z",
     journal_revision: 1,
     snapshot_id: "service-free-fixture",
-    state_revision: 1,
+    durable_revision: 1,
   },
   repositories: [],
   summary: { discovered: 0, excluded: 0, included: 0, needs_attention: 0, ready_for_update: 0 },

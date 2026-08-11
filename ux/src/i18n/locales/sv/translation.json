@@ -372,7 +372,7 @@
     "policies": "Effektiva policyer",
     "planRun": "Senaste Planera-körning",
     "verifyRun": "Senaste Verifiera-körning",
-    "stateRevision": "State-revision",
+    "durableRevision": "Durable revision",
     "journalRevision": "Journalrevision"
   },
   "history": {

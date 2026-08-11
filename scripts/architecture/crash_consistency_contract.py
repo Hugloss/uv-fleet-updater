@@ -27,7 +27,7 @@ def check_crash_consistency_contract() -> list[Violation]:
     for required in (
         "claimed_operations",
         "does not match its durable claim",
-        "effect_started_repositories",
+        "effect_attempts",
         "def open_repository_attempts(",
     ):
         if required not in projection_text:
@@ -77,7 +77,7 @@ def check_crash_consistency_contract() -> list[Violation]:
     if "FleetRunRecovery(state.journal, execution).recover()" not in application.read_text(encoding="utf-8"):
         violations.append(Violation(application, "ApplicationRuntime must reconcile interrupted runs after execution composition"))
 
-    tests = ROOT / "tests" / "unit" / "test_phase98_104_crash_consistency.py"
+    tests = ROOT / "tests" / "unit" / "test_crash_consistency.py"
     if not tests.exists():
         violations.append(Violation(tests, "crash consistency regression suite is required"))
 

@@ -30,7 +30,7 @@ from uv_fleet.core.vocabulary.operation import CheckState
 from uv_fleet.core.vocabulary.operation import ValidationState
 from uv_fleet.core.vocabulary.operation import AuditState
 from uv_fleet.core.vocabulary.operation import DeferredCheck
-from uv_fleet.core.vocabulary.operation import DirectAttemptStatus
+from uv_fleet.core.vocabulary.operation import EffectAttemptStatus
 from uv_fleet.core.vocabulary.operation import ReconciliationOutcome
 from uv_fleet.core.vocabulary.run import FleetRunStatus
 from uv_fleet.core.vocabulary.run import FleetRunOutcome
@@ -89,7 +89,7 @@ __all__ = [
     "ValidationState",
     "AuditState",
     "DeferredCheck",
-    "DirectAttemptStatus",
+    "EffectAttemptStatus",
     "ReconciliationOutcome",
     "FleetRunStatus",
     "FleetRunOutcome",

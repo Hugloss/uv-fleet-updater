@@ -4,7 +4,7 @@ from uv_fleet.core.models.direct_attempt import DirectOperationAttempt
 from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.services.reconciliation import RepositoryReconciler
-from uv_fleet.core.vocabulary import DirectAttemptStatus
+from uv_fleet.core.vocabulary import EffectAttemptStatus
 
 
 class DirectOperationAttemptRecovery:
@@ -25,13 +25,13 @@ class DirectOperationAttemptRecovery:
             if self._journal.operation(attempt.operation_id) is not None:
                 self._attempts.complete(attempt.operation_id)
                 continue
-            if attempt.status is DirectAttemptStatus.CLAIMED:
+            if attempt.status is EffectAttemptStatus.CLAIMED:
                 self._attempts.confirm_not_applied(
                     attempt.operation_id,
                     note="Application ended before the durable effect-start boundary",
                 )
                 continue
-            if attempt.status is DirectAttemptStatus.EFFECT_STARTED:
+            if attempt.status is EffectAttemptStatus.EFFECT_STARTED:
                 attempt = self._attempts.mark_unknown(
                     attempt.operation_id,
                     note="Application ended after the effect-start boundary but before a canonical operation report was committed",
@@ -49,5 +49,5 @@ class DirectOperationAttemptRecovery:
         return self._attempts.finish_reconciliation(
             operation_id,
             result,
-            expected_revision=claimed.state_revision,
+            expected_revision=claimed.record_version,
         )

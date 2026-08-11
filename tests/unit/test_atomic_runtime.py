@@ -13,7 +13,7 @@ from tests.factories.operation_reports import make_operation_report
 from uv_fleet.core.errors import DirectEffectQuarantined, OperationNotFound, RuntimeQuiescing, StateConflict
 from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.ports.capability_adapter import CapabilityExecutionRequest
-from uv_fleet.core.vocabulary import CommandSafety, DirectAttemptStatus, OperationAction
+from uv_fleet.core.vocabulary import CommandSafety, EffectAttemptStatus, OperationAction
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
 from uv_fleet.runtime.execution import ExecutionCoordinator
@@ -89,7 +89,7 @@ def test_direct_attempt_recovery_quarantines_unknown_mutating_effect(tmp_path: P
     DirectOperationAttemptRecovery(attempts, journal).recover()
 
     recovered = attempts.get(attempt.operation_id)
-    assert recovered.status is DirectAttemptStatus.PARTIALLY_APPLIED
+    assert recovered.status is EffectAttemptStatus.PARTIALLY_APPLIED
     assert recovered.quarantines_repository
     with pytest.raises(DirectEffectQuarantined):
         attempts.begin(
@@ -119,7 +119,7 @@ def test_direct_attempt_recovery_quarantines_unknown_mutating_effect(tmp_path: P
         safety=CommandSafety.WORKTREE_MUTATION,
         baseline=baseline_for(repository),
     )
-    assert replacement.status is DirectAttemptStatus.CLAIMED
+    assert replacement.status is EffectAttemptStatus.CLAIMED
 
 
 def test_direct_attempt_recovery_self_heals_when_report_was_committed(tmp_path: Path) -> None:
@@ -146,7 +146,7 @@ def test_direct_attempt_recovery_self_heals_when_report_was_committed(tmp_path: 
     )
 
     DirectOperationAttemptRecovery(attempts, journal).recover()
-    assert attempts.get(attempt.operation_id).status is DirectAttemptStatus.COMPLETED
+    assert attempts.get(attempt.operation_id).status is EffectAttemptStatus.COMPLETED
     assert attempts.unresolved() == []
 
 
@@ -171,7 +171,7 @@ def test_direct_executor_uses_pre_effect_attempt_identity_and_completes_it(tmp_p
     operation_id = result.report.provenance.operation_id
     assert adapter.operation_ids == [operation_id]
     attempt = attempts.get(operation_id)
-    assert attempt.status is DirectAttemptStatus.COMPLETED
+    assert attempt.status is EffectAttemptStatus.COMPLETED
     assert journal.require_operation(operation_id) == result.report
 
 
@@ -242,7 +242,7 @@ def test_quiesced_manager_cancels_active_run_and_releases_lease(tmp_path: Path) 
     manager.shutdown(wait=True)
 
     assert manager.get(started.fleet_run_id).run.status is FleetRunStatus.CANCELLED
-    replacement = execution.reserve_direct(expected_state_revision=database.state_revision())
+    replacement = execution.reserve_direct(expected_durable_revision=database.durable_revision())
     execution.abandon(replacement)
 
 
@@ -317,7 +317,7 @@ def test_direct_attempt_transitions_are_idempotent_and_reject_rebinding(tmp_path
         attempts.acknowledge(attempt.operation_id, note="must reconcile first")
     (repository / "pyproject.toml").write_text("[project]\nname='changed'\n", encoding="utf-8")
     reconciled = DirectOperationAttemptRecovery(attempts, Journal(database)).reconcile(attempt.operation_id)
-    assert reconciled.status is DirectAttemptStatus.PARTIALLY_APPLIED
+    assert reconciled.status is EffectAttemptStatus.PARTIALLY_APPLIED
     acknowledged = attempts.acknowledge(attempt.operation_id, note="inspected")
     assert attempts.acknowledge(attempt.operation_id, note="again") == acknowledged
     with pytest.raises(StateConflict):

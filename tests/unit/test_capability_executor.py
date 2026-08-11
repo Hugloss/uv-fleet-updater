@@ -10,6 +10,7 @@ from uv_fleet.core.models.operation import OperationExecution, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
+from uv_fleet.core.capability_registry import resolve_capability_intent
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
@@ -69,7 +70,7 @@ def test_capability_executor_atomically_commits_fleet_result(tmp_path: Path) -> 
     execution, executor = _executor(database, journal)
     repository = tmp_path / "repo"
     identity = RepositoryIdentity(name=repository.name, path=repository)
-    ticket = execution.reserve_fleet_with("fleet-123", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    ticket = execution.reserve_fleet_with("fleet-123", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
     journal.admit_run("fleet-123", OperationAction.PLAN, [identity])
     journal.start_run("fleet-123")
     operation_id = journal.claim_repository("fleet-123", identity.repository_id, baseline=baseline_for(identity))
@@ -78,9 +79,9 @@ def test_capability_executor_atomically_commits_fleet_result(tmp_path: Path) -> 
     with execution.activate(ticket) as session:
         result = executor.run_fleet(
             repository,
-            OperationAction.PLAN,
+            resolve_capability_intent(OperationAction.PLAN),
             fleet_run_id="fleet-123",
-            target=None,
+            operation_id=operation_id,
             session=session,
             cancel_requested=session.cancel_requested,
         )

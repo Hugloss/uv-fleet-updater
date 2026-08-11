@@ -1,5 +1,27 @@
 # Changelog
 
+## 158.0.0 — Phases 153–158: Local Reproducibility & Admission Ownership
+
+- **Phase 153 — Strict Local Frontend Install:** keep the requested scoped `eslint-plugin-jsx-a11y -> eslint: "$eslint"` override, but make the graph genuinely peer-compatible under npm 10 by pinning `eslint` + `@eslint/js` to matching v9.39.5 while jsx-a11y 6.10.2 excludes ESLint v10. Keep `make setup`/`make locks` on ordinary strict npm behavior and reject global peer relaxation.
+- **Phase 154 — Single-Observation Fleet Admission:** add `FleetAdmissionPlanner`, read Runtime Safety Cut + durable Fleet state in one SQLite transaction, select targets from that captured state, and remove the `FleetRunManager` three-attempt proof/selection convergence loop. Preserve one CAS admission and atomic `lease + RUN_ADMITTED`.
+- **Phase 155 — Durable Scope Mutation Guard:** move the combined “no active execution lease + no active FleetRun” rule into `DurableScopeMutationGuard`; `LocalState` delegates mutation admission and no longer constructs execution coordination or interprets run lifecycle.
+- **Phase 156 — Evidence-Driven Update Outcome:** split update effects/evidence collection from one pure `UpdateEvidence -> UpdateOutcome` precedence policy, with focused branch tests and named policy test factory ownership.
+- **Phase 157 — Focused Fleet API Resources:** delete the broad `api/routes/fleet.py` module and split snapshot/runs/campaigns/command-center/security/migration routes while preserving all public `/api/fleet/...` URLs and generated contracts.
+- **Phase 158 — Governance Consolidation:** strengthen executable architecture contracts and README/AGENTS/ARCHITECTURE/SAFETY/DATAFLOW/CODE_TOUR/decision records around the new owners and explicitly reject the shortcuts that would recreate the removed coupling.
+
+Rejected: global npm peer relaxation or forcing unsupported peer majors, proof/selection convergence loops, long-lived admission transactions over filesystem discovery, execution/run knowledge inside `LocalState`, inline late update-result rewriting, a generic outcome/routing framework, restoration of the broad Fleet router, DI/service registries, and compatibility shims.
+
+## 152.0.0 — Phases 147–152: Canonical Ownership & Safety Simplification
+
+- **Phase 147 — Canonical Runtime Safety Cut:** replace the bounded multi-transaction stable-cut reconstruction with one ephemeral `RuntimeSafetyCut` read from a single SQLite transaction. `RuntimeSafetyAssessment` now carries proof/audit/repair provenance from that one observation. Rename the global safety epoch to `durable_revision` and per-row optimistic CAS fields to `record_version`; remove the old names without compatibility aliases. Admission CAS and atomic Fleet `lease + RUN_ADMITTED` remain mandatory.
+- **Phase 148 — Shared EffectAttempt Lifecycle:** introduce one domain transition policy for direct and Fleet repository effect attempts, including claim/effect-start/completion/uncertainty/reconciliation/quarantine/retry semantics. Preserve direct and Fleet as distinct outer orchestration models and keep canonical completed `OperationReport` truth in the Journal.
+- **Phase 149 — Reducer/Projection Authority:** Fleet repository-attempt projection delegates to the shared EffectAttempt lifecycle, while named projection builders become the sole semantic owners of derived Fleet read state. Pydantic models retain structural/local validation but no longer rebuild projections to validate builder output.
+- **Phase 150 — Resolved Capability Intent:** resolve `(action, target)` once into `ResolvedCapabilityIntent` at the execution boundary and carry that immutable meaning through target selection, Fleet admission, repository execution, and typed adapter resolution. Workflow capability safety validation moves out of global-composition-dependent Pydantic models into the workflow service boundary.
+- **Phase 151 — Workflow Transition & Explicit Composition:** add one pure workflow outcome transition owner driven by one `FleetRunDetail` observation. Split `ApplicationRuntime` construction into named, statically visible composition bundles without adding DI/service-locator indirection.
+- **Phase 152 — Resource Causality & Guardrails:** frontend mutations now invalidate typed `ReadResource`s and derive affected read scopes centrally while `ReadController` and `MutationController` remain separate. Historical phase-numbered regression files are renamed around current architecture concepts. Architecture checks and README/AGENTS/ARCHITECTURE/SAFETY/DATAFLOW/decision records now encode the new owners and rejected directions.
+
+Rejected: turning all direct work into FleetRuns, generic Saga/projection frameworks, DI/service registries, merging frontend read/write controllers, removing `ExecutionCommitBoundary` after atomic admission, treating attempt coordination as completed-result SSOT, persistent Journal projections without profiling evidence, another safety manager/durable safety snapshot, long-lived safety transactions over external work, or compatibility wrappers for the removed Phase 146 vocabulary.
+
 ## 146.0.0 — Phases 140–146: Revision-Bound Safety & Atomic Admission
 
 - **Phase 140 — Durable Safety Revision:** centralize the SQLite durable-state revision in `runtime/state_revision.py` and bind every `RuntimeSafetyProof` to both the exact state revision and Journal revision it proved.

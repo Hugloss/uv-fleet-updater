@@ -15,7 +15,6 @@ from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.provenance import RepositoryStateFingerprint
 from uv_fleet.core.models.reconciliation import RepositoryReconciliation
 from uv_fleet.core.models.repository import RepositoryIdentity
-from uv_fleet.core.capability_registry import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
 from uv_fleet.core.time import utc_now
 
@@ -159,11 +158,6 @@ class FleetRunState(BaseModel):
     failure: FleetRunFailure | None = None
 
     @model_validator(mode="after")
-    def validate_target_action(self) -> "FleetRunState":
-        validate_operation_intent(self.action, self.target)
-        return self
-
-    @model_validator(mode="after")
     def validate_time_order(self) -> "FleetRunState":
         if self.started_at is not None and self.started_at < self.accepted_at:
             raise ValueError("Fleet started_at cannot precede accepted_at")
@@ -175,44 +169,12 @@ class FleetRunState(BaseModel):
             raise ValueError("Fleet finished_at cannot precede accepted/started/cancel time")
         return self
 
-    @model_validator(mode="after")
-    def validate_status_projection(self) -> "FleetRunState":
-        if self.status is FleetRunStatus.QUEUED:
-            if any((self.started_at, self.cancel_requested_at, self.finished_at, self.failure)):
-                raise ValueError("Queued fleet run state cannot contain lifecycle terminal fields")
-            if self.progress.completed != 0:
-                raise ValueError("Queued fleet run state cannot contain completed work")
-        elif self.status is FleetRunStatus.RUNNING:
-            if self.started_at is None or any((self.cancel_requested_at, self.finished_at, self.failure)):
-                raise ValueError("Running fleet run state requires started_at only")
-        elif self.status is FleetRunStatus.CANCELLING:
-            if self.cancel_requested_at is None:
-                raise ValueError("Cancelling fleet run state requires a cancellation timestamp")
-            if self.finished_at is not None or self.failure is not None:
-                raise ValueError("Cancelling fleet run state cannot be terminal or failed")
-        elif self.status is FleetRunStatus.COMPLETED:
-            if self.started_at is None or self.finished_at is None or self.failure is not None:
-                raise ValueError("Completed fleet run state requires start/finish and no error")
-            if self.cancel_requested_at is not None:
-                raise ValueError("Completed fleet run state cannot contain a cancellation request")
-            if self.progress.completed != self.progress.total:
-                raise ValueError("Completed fleet run state requires every target to complete")
-        elif self.status is FleetRunStatus.CANCELLED:
-            if self.cancel_requested_at is None or self.finished_at is None:
-                raise ValueError("Cancelled fleet run state requires cancel/finish timestamps")
-            if self.failure is not None:
-                raise ValueError("Cancelled fleet run state cannot contain an error")
-        elif self.finished_at is None or self.failure is None:
-            raise ValueError("Failed fleet run state requires finished_at and error")
-        return self
 
     @model_validator(mode="after")
-    def validate_target_progress_lineage(self) -> "FleetRunState":
+    def validate_target_lineage(self) -> "FleetRunState":
         repository_ids = [target.repository_id for target in self.targets]
         if len(repository_ids) != len(set(repository_ids)):
             raise ValueError("Fleet run targets must contain unique repository identities")
-        if self.progress.total != len(self.targets):
-            raise ValueError("Fleet progress total must be derived from the immutable target list")
         return self
 
 
@@ -343,8 +305,6 @@ class FleetRunEvent(BaseModel):
             raise ValueError(
                 f"{self.event_type.value} event payload must contain exactly {sorted(required)}"
             )
-        if self.event_type is FleetRunEventType.RUN_ADMITTED and self.action is not None:
-            validate_operation_intent(self.action, self.target)
         if self.targets is not None:
             ids = [target.repository_id for target in self.targets]
             if len(ids) != len(set(ids)):

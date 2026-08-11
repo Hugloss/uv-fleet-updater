@@ -2,7 +2,7 @@ import type { FleetRunHistoryPage, FleetSnapshot } from "@/domain/api/models";
 
 export function fleetSnapshotRevision(snapshot: FleetSnapshot): string {
   const provenance = snapshot.provenance;
-  return `snapshot:${provenance.snapshot_id}:state:${provenance.state_revision}:journal:${provenance.journal_revision}`;
+  return `snapshot:${provenance.snapshot_id}:state:${provenance.durable_revision}:journal:${provenance.journal_revision}`;
 }
 
 export function historyPageRevision(page: FleetRunHistoryPage): string {

@@ -7,10 +7,11 @@ from uv_fleet.core.errors import (
     RuntimeQuiescing,
     WorkflowExecutionStale,
 )
-from uv_fleet.core.models.run import FleetRunDetail, fleet_run_outcome
+from uv_fleet.core.models.run import FleetRunDetail
+from uv_fleet.core.workflow_transitions import transition_workflow_after_run
 from uv_fleet.core.models.workflow import WorkflowExecution, WorkflowExecutionPlan, WorkflowFailure
 from uv_fleet.core.time import utc_now
-from uv_fleet.core.vocabulary import FleetRunOutcome, WorkflowExecutionStatus, WorkflowFailureStage
+from uv_fleet.core.vocabulary import WorkflowExecutionStatus, WorkflowFailureStage
 from uv_fleet.runtime.workflow_definitions import WorkflowDefinitionStore
 from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
 from uv_fleet.services.run_manager import FleetRunManager
@@ -24,10 +25,10 @@ class WorkflowExecutionEngine:
         self._executions = executions
         self._runs = runs
 
-    def start(self, workflow_id: str, *, expected_state_revision: int) -> WorkflowExecution:
+    def start(self, workflow_id: str, *, expected_durable_revision: int) -> WorkflowExecution:
         definition = self._definitions.get(workflow_id)
         return self.advance(
-            self._executions.begin(definition, expected_state_revision=expected_state_revision)
+            self._executions.begin(definition, expected_durable_revision=expected_durable_revision)
         )
 
     def advance(self, execution: WorkflowExecution) -> WorkflowExecution:
@@ -83,35 +84,24 @@ class WorkflowExecutionEngine:
         execution: WorkflowExecution,
         detail: FleetRunDetail,
     ) -> WorkflowExecution:
-        outcome = fleet_run_outcome(detail.run)
-        attention = execution.attention_count + detail.run.progress.needs_attention
-        if outcome is FleetRunOutcome.CANCELLED:
-            return self._finish(execution, WorkflowExecutionStatus.CANCELLED, attention)
-        if outcome is FleetRunOutcome.FAILED:
-            failure = detail.run.failure
-            workflow_failure = WorkflowFailure(
-                code=failure.code if failure else "FLEET_RUN_FAILED",
-                kind=failure.kind if failure else WorkflowFailure.from_exception(RuntimeError("Fleet run failed"), stage=WorkflowFailureStage.FLEET_RUN).kind,
-                retryable=failure.retryable if failure else False,
-                stage=WorkflowFailureStage.FLEET_RUN,
-                message=failure.message if failure else "Fleet run failed",
+        transition = transition_workflow_after_run(plan, execution, detail)
+        if transition.terminal:
+            return self._finish(
+                execution,
+                transition.status,
+                transition.attention_count,
+                transition.failure,
             )
-            return self._finish(execution, WorkflowExecutionStatus.FAILED, attention, workflow_failure)
-        if outcome is FleetRunOutcome.ATTENTION_REQUIRED and plan.stop_on_attention:
-            return self._finish(execution, WorkflowExecutionStatus.ATTENTION_REQUIRED, attention)
-        next_index = execution.step_index + 1
-        if next_index >= len(plan.steps):
-            status = WorkflowExecutionStatus.ATTENTION_REQUIRED if attention else WorkflowExecutionStatus.COMPLETED
-            return self._finish(execution, status, attention)
         return self._executions.save(
             execution.model_copy(
                 update={
-                    "step_index": next_index,
-                    "attention_count": attention,
-                    "status": WorkflowExecutionStatus.QUEUED,
+                    "step_index": transition.step_index,
+                    "attention_count": transition.attention_count,
+                    "status": transition.status,
                 }
             )
         )
+
 
     def _start_claimed_step(self, plan: WorkflowExecutionPlan, execution: WorkflowExecution) -> WorkflowExecution:
         if not self._current_step_is_claimed(execution):

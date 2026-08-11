@@ -64,7 +64,7 @@ function fleetSnapshot(id: string, ready: number): FleetSnapshot {
       generated_at: `2026-08-10T12:00:0${ready}Z`,
       journal_revision: ready + 1,
       snapshot_id: id,
-      state_revision: ready + 1,
+      durable_revision: ready + 1,
     },
     repositories: [],
     summary: { discovered: ready, excluded: 0, included: ready, needs_attention: 0, ready_for_update: ready },

@@ -190,6 +190,7 @@ def test_cancelled_recovery_stays_cancelled_not_failed(tmp_path: Path) -> None:
 def test_fleet_target_execution_passes_durable_attempt_identity_to_executor(tmp_path: Path) -> None:
     from uv_fleet.core.models.repository import RepositoryCatalogEntry
     from uv_fleet.core.vocabulary import FleetScope
+    from uv_fleet.core.capability_registry import resolve_capability_intent
     from uv_fleet.services.fleet_target_execution import FleetTargetExecution
 
     database = LocalDatabase(tmp_path / "attempt-forwarding.db")
@@ -199,19 +200,18 @@ def test_fleet_target_execution_passes_durable_attempt_identity_to_executor(tmp_
     entry = RepositoryCatalogEntry(repository=identity, scope=FleetScope.INCLUDED)
     journal.admit_run("fleet-forward", OperationAction.INIT, [identity])
     journal.start_run("fleet-forward")
-    ticket = execution.reserve_fleet_with("fleet-forward", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    ticket = execution.reserve_fleet_with("fleet-forward", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
     captured: list[str] = []
 
     class CapturingExecutor:
-        def run_fleet(self, repository, action, *, fleet_run_id, operation_id, target, session, cancel_requested):
-            del repository, action, fleet_run_id, target, session, cancel_requested
+        def run_fleet(self, repository, intent, *, fleet_run_id, operation_id, session, cancel_requested):
+            del repository, intent, fleet_run_id, session, cancel_requested
             captured.append(operation_id)
 
     with execution.activate(ticket) as session:
         FleetTargetExecution(CapturingExecutor(), journal).execute(  # type: ignore[arg-type]
             "fleet-forward",
-            OperationAction.INIT,
-            None,
+            resolve_capability_intent(OperationAction.INIT),
             [entry],
             session,
             parallel_safe=False,

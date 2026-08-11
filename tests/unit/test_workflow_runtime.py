@@ -91,7 +91,7 @@ def test_migration_plan_rejects_unsupported_source_with_typed_domain_error() -> 
         )
 
 
-def test_phase84_90_architecture_rules_are_registered() -> None:
+def test_workflow_runtime_architecture_rules_are_registered() -> None:
     from uv_fleet.services.architecture_rules import architecture_rule
 
     for rule_id in ("REL-001", "INT-001", "MIG-001", "ENG-001", "I18N-002", "ARCH-001", "WF-001"):
@@ -127,7 +127,7 @@ def test_workflow_advance_observes_active_fleet_run_once(tmp_path: Path) -> None
             ],
         )
     )
-    execution = executions.begin(definition, expected_state_revision=database.state_revision()).model_copy(
+    execution = executions.begin(definition, expected_durable_revision=database.durable_revision()).model_copy(
         update={
             "status": WorkflowExecutionStatus.RUNNING,
             "fleet_run_ids": ["fleet-observed-once"],

@@ -26,17 +26,17 @@ from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.workflow_definitions import WorkflowDefinitionStore
 from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
-from uv_fleet.services.fleet import FleetTargetSelection
+from uv_fleet.services.fleet_admission import FleetAdmissionPlan
 from uv_fleet.services.run_manager import FleetRunManager
 
 
-class _EmptyFleet:
+class _EmptyAdmission:
     def __init__(self, database: LocalDatabase) -> None:
         self._database = database
 
-    def target_selection(self, *args: object, **kwargs: object) -> FleetTargetSelection:
+    def plan(self, *args: object, **kwargs: object) -> FleetAdmissionPlan:
         del args, kwargs
-        return FleetTargetSelection(state_revision=self._database.state_revision(), targets=())
+        return FleetAdmissionPlan(durable_revision=self._database.durable_revision(), targets=())
 
 
 class _UnusedExecutor:
@@ -53,7 +53,7 @@ def test_workflow_definition_admits_only_one_active_execution_under_concurrency(
 
     def begin(_: int) -> str:
         try:
-            return executions.begin(definition, expected_state_revision=database.state_revision()).workflow_run_id
+            return executions.begin(definition, expected_durable_revision=database.durable_revision()).workflow_run_id
         except (WorkflowExecutionActive, RuntimeSafetyStale):
             return "busy"
 
@@ -71,7 +71,7 @@ def test_workflow_step_claim_is_deterministic_under_concurrent_admission(tmp_pat
     definitions = WorkflowDefinitionStore(database)
     executions = WorkflowExecutionStore(database)
     definition = definitions.create(WorkflowCreate(name="Atomic", steps=[WorkflowStep(action=OperationAction.INIT)]))
-    execution = executions.begin(definition, expected_state_revision=database.state_revision())
+    execution = executions.begin(definition, expected_durable_revision=database.durable_revision())
 
     with ThreadPoolExecutor(max_workers=12) as pool:
         claimed = list(pool.map(lambda _: executions.claim_current_step(execution), range(24)))
@@ -80,7 +80,7 @@ def test_workflow_step_claim_is_deterministic_under_concurrent_admission(tmp_pat
     assert {item.fleet_run_ids[0] for item in claimed} == {expected}
     stored = executions.get(execution.workflow_run_id)
     assert stored.fleet_run_ids == [expected]
-    assert stored.state_revision == 1
+    assert stored.record_version == 1
     assert stored.status is WorkflowExecutionStatus.RUNNING
 
 
@@ -89,12 +89,12 @@ def test_workflow_compare_and_set_rejects_stale_writer(tmp_path: Path) -> None:
     definitions = WorkflowDefinitionStore(database)
     executions = WorkflowExecutionStore(database)
     definition = definitions.create(WorkflowCreate(name="CAS", steps=[WorkflowStep(action=OperationAction.INIT)]))
-    execution = executions.begin(definition, expected_state_revision=database.state_revision())
+    execution = executions.begin(definition, expected_durable_revision=database.durable_revision())
     first = executions.get(execution.workflow_run_id)
     stale = executions.get(execution.workflow_run_id)
 
     saved = executions.save(first.model_copy(update={"attention_count": 1}))
-    assert saved.state_revision == 1
+    assert saved.record_version == 1
     with pytest.raises(WorkflowExecutionStale):
         executions.save(stale.model_copy(update={"attention_count": 2}))
     assert executions.get(execution.workflow_run_id).attention_count == 1
@@ -105,7 +105,7 @@ def test_workflow_execution_plan_is_immutable_after_definition_change_or_delete(
     definitions = WorkflowDefinitionStore(database)
     executions = WorkflowExecutionStore(database)
     definition = definitions.create(WorkflowCreate(name="Original", steps=[WorkflowStep(action=OperationAction.INIT)]))
-    execution = executions.begin(definition, expected_state_revision=database.state_revision())
+    execution = executions.begin(definition, expected_durable_revision=database.durable_revision())
 
     definitions.replace(definition.workflow_id, WorkflowCreate(name="Changed", steps=[WorkflowStep(action=OperationAction.VERIFY)]))
     definitions.delete(definition.workflow_id)
@@ -135,7 +135,7 @@ def test_fixed_fleet_run_identity_is_idempotent_after_first_admission(tmp_path: 
     database = LocalDatabase(tmp_path / "fixed-run.db")
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
-    manager = FleetRunManager(_EmptyFleet(database), _UnusedExecutor(), journal, execution, proven_runtime_safety(database))  # type: ignore[arg-type]
+    manager = FleetRunManager(_EmptyAdmission(database), _UnusedExecutor(), journal, execution)  # type: ignore[arg-type]
     try:
         first = manager.start(OperationAction.INIT, fleet_run_id="fleet-fixed")
         deadline = time.monotonic() + 2.0
@@ -173,7 +173,7 @@ def test_fixed_fleet_run_identity_rejects_different_operation_intent(tmp_path: P
     database = LocalDatabase(tmp_path / "fixed-run-conflict.db")
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
-    manager = FleetRunManager(_EmptyFleet(database), _UnusedExecutor(), journal, execution, proven_runtime_safety(database))  # type: ignore[arg-type]
+    manager = FleetRunManager(_EmptyAdmission(database), _UnusedExecutor(), journal, execution)  # type: ignore[arg-type]
     try:
         manager.start(OperationAction.INIT, fleet_run_id="fleet-fixed-conflict")
         manager.shutdown(wait=True)
@@ -188,11 +188,10 @@ def test_submission_failure_terminalizes_once_and_releases_lease(tmp_path: Path)
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
     manager = FleetRunManager(
-        _EmptyFleet(database),
+        _EmptyAdmission(database),
         _UnusedExecutor(),
         journal,
         execution,
-        proven_runtime_safety(database),
         supervisor=_RejectingSupervisor(),  # type: ignore[arg-type]
     )
 
@@ -207,7 +206,7 @@ def test_submission_failure_terminalizes_once_and_releases_lease(tmp_path: Path)
         FleetRunEventType.RUN_ADMITTED,
         FleetRunEventType.RUN_FAILED,
     ]
-    replacement = execution.reserve_direct(expected_state_revision=database.state_revision())
+    replacement = execution.reserve_direct(expected_durable_revision=database.durable_revision())
     execution.abandon(replacement)
 
 
@@ -256,7 +255,7 @@ def test_cancel_request_and_lease_flag_commit_or_rollback_together(tmp_path: Pat
     database = LocalDatabase(tmp_path / "cancel-atomic.db")
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
-    ticket = execution.reserve_fleet_with("fleet-cancel-atomic", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    ticket = execution.reserve_fleet_with("fleet-cancel-atomic", expected_durable_revision=database.durable_revision(), mutate=lambda _connection: None)[0]
     journal.admit_run("fleet-cancel-atomic", OperationAction.INIT, [])
     journal.start_run("fleet-cancel-atomic")
 
@@ -282,7 +281,7 @@ def test_cancel_after_lease_loss_serializes_directly_to_cancelled(tmp_path: Path
     database = LocalDatabase(tmp_path / "cancel-after-lease-loss.db")
     journal = Journal(database)
     execution = ExecutionCoordinator.for_database(database)
-    manager = FleetRunManager(_EmptyFleet(database), _UnusedExecutor(), journal, execution, proven_runtime_safety(database))  # type: ignore[arg-type]
+    manager = FleetRunManager(_EmptyAdmission(database), _UnusedExecutor(), journal, execution)  # type: ignore[arg-type]
     journal.admit_run("fleet-lost-lease", OperationAction.INIT, [])
     journal.start_run("fleet-lost-lease")
 

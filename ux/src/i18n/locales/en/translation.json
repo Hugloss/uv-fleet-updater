@@ -372,7 +372,7 @@
     "policies": "Effective policies",
     "planRun": "Latest Plan run",
     "verifyRun": "Latest Verify run",
-    "stateRevision": "State revision",
+    "durableRevision": "Durable revision",
     "journalRevision": "Journal revision"
   },
   "history": {

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 MIN_UV_VERSION = "0.12.3"
-OPERATION_SCHEMA_VERSION = 13
 DEFAULT_EXCLUSION_REASON = "Excluded by user"
 DEFAULT_FLEET_PARALLELISM = 4
 

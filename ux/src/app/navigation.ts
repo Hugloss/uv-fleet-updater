@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type AppPage = "fleet" | "history" | "tools" | "settings" | "help";
+export type AppPage = "fleet" | "history" | "recovery" | "tools" | "settings" | "help";
 
-const PAGES = new Set<AppPage>(["fleet", "history", "tools", "settings", "help"]);
+const PAGES = new Set<AppPage>(["fleet", "history", "recovery", "tools", "settings", "help"]);
 
 function pageFromHash(): AppPage {
   const value = window.location.hash.replace(/^#\/?/, "").split("?")[0];

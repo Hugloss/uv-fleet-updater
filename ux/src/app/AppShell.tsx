@@ -15,7 +15,7 @@ interface Props {
   children: ReactNode;
 }
 
-const STANDARD_NAV: AppPage[] = ["fleet", "history", "tools", "settings", "help"];
+const STANDARD_NAV: AppPage[] = ["fleet", "history", "recovery", "tools", "settings", "help"];
 
 export function AppShell({ page, experience, onNavigate, onRefresh, children }: Props) {
   const { t } = useTranslation();

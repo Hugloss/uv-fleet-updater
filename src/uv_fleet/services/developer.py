@@ -4,17 +4,6 @@ from pathlib import Path
 
 from uv_fleet import __version__
 
-REMOVED_PATHS = (
-    "src/uv_fleet/engine/uv-fleet-updater.sh",
-    "src/uv_fleet/engine/shell/",
-    "src/uv_fleet/engine/generated/state-vocabulary.json",
-    "src/uv_fleet/integrations/product_runner.py",
-    "src/uv_fleet/services/operations.py",
-    "tests/legacy-test.sh",
-    "mani/",
-    "ux/src/features/overview/hooks/useOverviewData.ts",
-)
-
 
 def architecture_report(root: Path | None = None) -> str:
     project_root = (root or Path(__file__).resolve().parents[3]).resolve()
@@ -22,18 +11,23 @@ def architecture_report(root: Path | None = None) -> str:
         f"UV Fleet {__version__}",
         "",
         "WRITE PATH",
-        "API -> FleetRunManager -> FleetService (admission/targets) -> CapabilityExecutor -> typed engine/adapters -> Journal",
+        "API/CLI -> ApplicationRuntime -> FleetRunManager/CapabilityExecutor -> typed adapter -> ExecutionCommitBoundary -> Journal",
         "",
         "READ PATH",
-        "SQLite -> LocalStateReadView -> JournalReadView -> core/projections/* -> FleetSnapshot -> FastAPI -> React page hooks",
+        "SQLite -> LocalStateReadView -> JournalReadView -> pure projections -> API -> React feature hooks",
+        "",
+        "CURRENT OWNERS",
+        "release identity: VERSION",
+        "durable coordination: LocalDatabase + Journal",
+        "execution ownership: runtime/execution + services/run_manager.py",
+        "recovery evidence: DirectOperationAttemptStore + RepositoryReconciler",
+        "frontend transport: httpTransport.ts + mutationTransport.ts",
         "",
         "GENERATED FILES",
         "ux/openapi.json",
-        "ux/src/api/generated/schema.d.ts",
-        "ux/src/api/generated/enums.ts",
-        "",
-        "REMOVED / INVALID PATHS",
-        *REMOVED_PATHS,
+        "ux/src/domain/api/generated/schema.d.ts",
+        "ux/src/domain/api/generated/enums.ts",
+        "ux/src/domain/api/generated/contracts.json",
         "",
         "LARGEST APPLICATION SOURCES",
     ]

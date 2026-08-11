@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from datetime import datetime
-from threading import Event, Thread
+from typing import TypeVar
 from uuid import uuid4
 
 from uv_fleet.core.errors import ExecutionBusy, OwnershipLost
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution.lease_contract import ExecutionKind, ExecutionLease, ExecutionTransaction, LeasePolicy, LeaseRow
 from uv_fleet.runtime.execution.lease_environment import LeaseEnvironment, SystemLeaseEnvironment
+from uv_fleet.runtime.state_revision import require_state_revision
 
 DEFAULT_LEASE_POLICY = LeasePolicy()
+T = TypeVar("T")
 
 
 class SQLiteExecutionLeaseStore:
@@ -28,15 +29,30 @@ class SQLiteExecutionLeaseStore:
         self._environment = environment or SystemLeaseEnvironment()
         self._policy = policy
 
-    def acquire_direct(self) -> ExecutionLease:
-        return self._acquire("DIRECT", None)
+    def acquire_direct(self, *, expected_state_revision: int) -> ExecutionLease:
+        lease = self._new_lease("DIRECT", None)
+        with self._database.transaction(write=True) as connection:
+            require_state_revision(connection, expected_state_revision)
+            self._insert_lease(connection, lease)
+        return lease
 
-    def acquire_fleet(self, fleet_run_id: str) -> ExecutionLease:
-        return self._acquire("FLEET", fleet_run_id)
+    def acquire_fleet_with(
+        self,
+        fleet_run_id: str,
+        *,
+        expected_state_revision: int,
+        mutate: Callable[[ExecutionTransaction], T],
+    ) -> tuple[ExecutionLease, T]:
+        lease = self._new_lease("FLEET", fleet_run_id)
+        with self._database.transaction(write=True) as connection:
+            require_state_revision(connection, expected_state_revision)
+            self._insert_lease(connection, lease)
+            result = mutate(connection)
+        return lease, result
 
     def heartbeat(self, lease: ExecutionLease) -> None:
         with self._database.transaction(write=True, revisioned=False) as connection:
-            row = self._active_lease_row(connection, remove_expired=True)
+            row = self._active_lease_row(connection, remove_expired=False)
             if row is None or str(row["lease_token"]) != lease.token:
                 raise OwnershipLost("Execution lease was lost or expired")
             connection.execute(
@@ -45,30 +61,49 @@ class SQLiteExecutionLeaseStore:
             )
 
     def release(self, lease: ExecutionLease) -> None:
-        with self._database.transaction(write=True, revisioned=False) as connection:
+        with self._database.transaction(write=True) as connection:
             connection.execute(
                 "DELETE FROM execution_lease WHERE singleton = 1 AND lease_token = ?",
                 (lease.token,),
             )
 
     def has_active_fleet(self, fleet_run_id: str) -> bool:
-        with self._database.transaction(write=True, revisioned=False) as connection:
-            row = self._active_lease_row(connection, remove_expired=True)
+        with self._database.transaction() as connection:
+            row = self._active_lease_row(connection, remove_expired=False)
             return (
                 row is not None
                 and str(row["kind"]) == "FLEET"
                 and row["fleet_run_id"] == fleet_run_id
             )
 
-    def request_cancel(self, fleet_run_id: str) -> None:
-        with self._database.transaction(write=True, revisioned=False) as connection:
+    def active_lease(self) -> ExecutionLease | None:
+        with self._database.transaction() as connection:
+            row = self._active_lease_row(connection, remove_expired=False)
+            if row is None:
+                return None
+            kind = str(row["kind"])
+            return ExecutionLease(
+                token=str(row["lease_token"]),
+                kind="FLEET" if kind == "FLEET" else "DIRECT",
+                fleet_run_id=str(row["fleet_run_id"]) if row["fleet_run_id"] is not None else None,
+            )
+
+    def request_cancel_with(
+        self,
+        fleet_run_id: str,
+        mutate: Callable[[ExecutionTransaction], T],
+    ) -> T:
+        """Atomically persist the execution cancel flag and its durable domain fact."""
+        with self._database.transaction(write=True) as connection:
             row = self._active_lease_row(connection, remove_expired=True)
             if row is None or str(row["kind"]) != "FLEET" or row["fleet_run_id"] != fleet_run_id:
                 raise OwnershipLost("Fleet run no longer owns an execution lease")
+            result = mutate(connection)
             connection.execute(
                 "UPDATE execution_lease SET cancel_requested_at = ? WHERE singleton = 1",
                 (self._environment.now().isoformat(),),
             )
+            return result
 
     def cancellation_requested(self, lease: ExecutionLease) -> bool:
         with self._database.transaction() as connection:
@@ -97,56 +132,34 @@ class SQLiteExecutionLeaseStore:
         suffix = f" {run}" if run else ""
         raise ExecutionBusy(f"Cannot change fleet scope while {owner} execution{suffix} is active")
 
-    @contextmanager
-    def keep_alive(self, lease: ExecutionLease) -> Iterator[Event]:
-        stop = Event()
-        lost = Event()
+    def _new_lease(self, kind: ExecutionKind, fleet_run_id: str | None) -> ExecutionLease:
+        return ExecutionLease(token=f"lease-{uuid4().hex}", kind=kind, fleet_run_id=fleet_run_id)
 
-        def beat() -> None:
-            while not stop.wait(self._policy.heartbeat_interval_seconds):
-                try:
-                    self.heartbeat(lease)
-                except Exception:
-                    # Any heartbeat failure makes ownership unsafe until a fresh assertion succeeds.
-                    lost.set()
-                    stop.set()
-
-        thread = Thread(target=beat, name=f"uv-fleet-lease-{lease.kind.lower()}", daemon=False)
-        thread.start()
-        try:
-            yield lost
-        finally:
-            stop.set()
-            thread.join(timeout=self._policy.heartbeat_interval_seconds + 1.0)
-
-    def _acquire(self, kind: ExecutionKind, fleet_run_id: str | None) -> ExecutionLease:
-        lease = ExecutionLease(token=f"lease-{uuid4().hex}", kind=kind, fleet_run_id=fleet_run_id)
+    def _insert_lease(self, connection: ExecutionTransaction, lease: ExecutionLease) -> None:
+        row = self._active_lease_row(connection, remove_expired=True)
+        if row is not None:
+            owner = str(row["kind"]).lower()
+            run = row["fleet_run_id"]
+            suffix = f" {run}" if run else ""
+            raise ExecutionBusy(f"{owner.capitalize()} execution{suffix} is already active")
         now = self._environment.now().isoformat()
-        with self._database.transaction(write=True, revisioned=False) as connection:
-            row = self._active_lease_row(connection, remove_expired=True)
-            if row is not None:
-                owner = str(row["kind"]).lower()
-                run = row["fleet_run_id"]
-                suffix = f" {run}" if run else ""
-                raise ExecutionBusy(f"{owner.capitalize()} execution{suffix} is already active")
-            connection.execute(
-                """
-                INSERT INTO execution_lease(
-                    singleton, lease_token, owner_session_id, owner_pid, kind,
-                    fleet_run_id, acquired_at, heartbeat_at
-                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    lease.token,
-                    self._database.session_id,
-                    self._environment.process_id(),
-                    kind,
-                    fleet_run_id,
-                    now,
-                    now,
-                ),
-            )
-        return lease
+        connection.execute(
+            """
+            INSERT INTO execution_lease(
+                singleton, lease_token, owner_session_id, owner_pid, kind,
+                fleet_run_id, acquired_at, heartbeat_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                lease.token,
+                self._database.session_id,
+                self._environment.process_id(),
+                lease.kind,
+                lease.fleet_run_id,
+                now,
+                now,
+            ),
+        )
 
     def _active_lease_row(
         self,

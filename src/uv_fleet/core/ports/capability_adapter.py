@@ -18,6 +18,7 @@ class CapabilityExecutionRequest:
     repository: Path
     action: OperationAction
     fleet_run_id: str | None
+    operation_id: str | None
     target: OperationTarget | None
     cancel_requested: Callable[[], bool] | None
 

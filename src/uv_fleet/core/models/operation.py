@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from uv_fleet.core.vocabulary import (
     AuditState,
@@ -38,7 +38,6 @@ from uv_fleet.core.models.recipe import UvRecipeResult
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.capability_registry import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
-from uv_fleet.core.policy import OPERATION_SCHEMA_VERSION
 
 
 class StrictModel(BaseModel):
@@ -132,7 +131,6 @@ class ValidationResult(StrictModel):
 class OperationReport(StrictModel):
     """Canonical machine result shared by engine, API, CLI, and UX."""
 
-    schema_version: int = OPERATION_SCHEMA_VERSION
     summary_kind: SummaryKind = SummaryKind.OPERATION
     provenance: OperationProvenance
     action: OperationAction
@@ -155,15 +153,6 @@ class OperationReport(StrictModel):
     recipe: UvRecipeResult | None = None
     migration: MigrationResult | None = None
     deferred_to_update: list[DeferredCheck] = Field(default_factory=list)
-
-    @field_validator("schema_version")
-    @classmethod
-    def validate_schema_version(cls, value: int) -> int:
-        if value != OPERATION_SCHEMA_VERSION:
-            raise ValueError(
-                f"Unsupported operation schema version {value}; expected {OPERATION_SCHEMA_VERSION}"
-            )
-        return value
 
     @model_validator(mode="after")
     def validate_target_action(self) -> "OperationReport":

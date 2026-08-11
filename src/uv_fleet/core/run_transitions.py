@@ -14,17 +14,17 @@ class RunTransition:
 
 
 RUN_TRANSITIONS: dict[FleetRunEventType, RunTransition] = {
-    FleetRunEventType.TARGETS_CAPTURED: RunTransition(
-        FleetRunEventType.TARGETS_CAPTURED,
-        frozenset({FleetRunStatus.QUEUED}),
-    ),
     FleetRunEventType.RUN_STARTED: RunTransition(
         FleetRunEventType.RUN_STARTED,
         frozenset({FleetRunStatus.QUEUED}),
         FleetRunStatus.RUNNING,
     ),
-    FleetRunEventType.REPOSITORY_STARTED: RunTransition(
-        FleetRunEventType.REPOSITORY_STARTED,
+    FleetRunEventType.REPOSITORY_CLAIMED: RunTransition(
+        FleetRunEventType.REPOSITORY_CLAIMED,
+        frozenset({FleetRunStatus.RUNNING}),
+    ),
+    FleetRunEventType.REPOSITORY_EFFECT_STARTED: RunTransition(
+        FleetRunEventType.REPOSITORY_EFFECT_STARTED,
         frozenset({FleetRunStatus.RUNNING}),
     ),
     FleetRunEventType.REPOSITORY_COMPLETED: RunTransition(
@@ -43,7 +43,7 @@ RUN_TRANSITIONS: dict[FleetRunEventType, RunTransition] = {
     ),
     FleetRunEventType.RUN_CANCELLED: RunTransition(
         FleetRunEventType.RUN_CANCELLED,
-        frozenset({FleetRunStatus.CANCELLING}),
+        frozenset({FleetRunStatus.QUEUED, FleetRunStatus.RUNNING, FleetRunStatus.CANCELLING}),
         FleetRunStatus.CANCELLED,
     ),
     FleetRunEventType.RUN_FAILED: RunTransition(
@@ -57,8 +57,8 @@ RUN_TRANSITIONS: dict[FleetRunEventType, RunTransition] = {
 def transition_for(status: FleetRunStatus, event_type: FleetRunEventType) -> RunTransition:
     if status.terminal:
         raise InvalidRunTransition("Fleet run event stream cannot continue after a terminal event")
-    if event_type is FleetRunEventType.RUN_QUEUED:
-        raise InvalidRunTransition("Fleet run event stream can contain only one RUN_QUEUED event")
+    if event_type is FleetRunEventType.RUN_ADMITTED:
+        raise InvalidRunTransition("Fleet run event stream can contain only one RUN_ADMITTED event")
     rule = RUN_TRANSITIONS[event_type]
     if status not in rule.allowed_from:
         allowed = ", ".join(sorted(item.value for item in rule.allowed_from))

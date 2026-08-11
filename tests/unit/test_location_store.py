@@ -1,7 +1,9 @@
 from pathlib import Path
 
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.state import LocalState
+from uv_fleet.services.run_recovery import FleetRunRecovery
 
 
 def test_locations_round_trip_in_sqlite(tmp_path: Path) -> None:
@@ -88,17 +90,18 @@ def test_application_restart_fails_interrupted_fleet_run(tmp_path: Path) -> None
     database_path = tmp_path / "state.db"
     first = LocalState(LocalDatabase(database_path))
     target = RepositoryIdentity(name="api", path=tmp_path / "api")
-    first.journal.create_run("run-interrupted", OperationAction.INIT)
-    first.journal.capture_targets("run-interrupted", [target])
+    first.journal.admit_run("run-interrupted", OperationAction.INIT, [target])
     first.journal.start_run("run-interrupted")
 
     restarted = LocalState(LocalDatabase(database_path))
-    restarted.recover_interrupted_run()
+    FleetRunRecovery(restarted.journal, ExecutionCoordinator.for_database(restarted.database)).recover()
     detail = restarted.journal.read_view().run_detail("run-interrupted")
 
     assert detail is not None
     assert detail.run.status is FleetRunStatus.FAILED
-    assert detail.run.error == "Application restarted before the fleet run reached a terminal state"
+    assert detail.run.failure is not None
+    assert detail.run.failure.code == "RUN_INTERRUPTED_BY_RESTART"
+    assert detail.run.failure.message == "Application restarted before any repository operation durably completed"
     assert restarted.journal.active_run() is None
 
 
@@ -111,14 +114,13 @@ def test_restart_does_not_fail_run_still_owned_by_live_execution_lease(tmp_path:
     database = LocalDatabase(database_path)
     first = LocalState(database)
     leases = SQLiteExecutionLeaseStore(database)
-    lease = leases.acquire_fleet("run-live")
+    lease = leases.acquire_fleet_with("run-live", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
     target = RepositoryIdentity(name="api", path=tmp_path / "api")
-    first.journal.create_run("run-live", OperationAction.INIT)
-    first.journal.capture_targets("run-live", [target])
+    first.journal.admit_run("run-live", OperationAction.INIT, [target])
     first.journal.start_run("run-live")
 
     restarted = LocalState(LocalDatabase(database_path))
-    restarted.recover_interrupted_run()
+    FleetRunRecovery(restarted.journal, ExecutionCoordinator.for_database(restarted.database)).recover()
     detail = restarted.journal.read_view().run_detail("run-live")
 
     assert detail is not None
@@ -133,13 +135,13 @@ def test_restart_finalizes_abandoned_cancellation_as_cancelled(tmp_path: Path) -
     database_path = tmp_path / "cancel-recovery.db"
     first = LocalState(LocalDatabase(database_path))
     target = RepositoryIdentity(name="api", path=tmp_path / "api")
-    first.journal.create_run("run-cancel", OperationAction.INIT)
-    first.journal.capture_targets("run-cancel", [target])
+    first.journal.admit_run("run-cancel", OperationAction.INIT, [target])
     first.journal.start_run("run-cancel")
-    first.journal.request_cancel("run-cancel")
+    with first.database.transaction(write=True) as connection:
+        first.journal.request_cancel_in(connection, "run-cancel")
 
     restarted = LocalState(LocalDatabase(database_path))
-    restarted.recover_interrupted_run()
+    FleetRunRecovery(restarted.journal, ExecutionCoordinator.for_database(restarted.database)).recover()
     detail = restarted.journal.read_view().run_detail("run-cancel")
 
     assert detail is not None

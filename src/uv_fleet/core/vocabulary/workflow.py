@@ -17,3 +17,9 @@ class WorkflowHealthChange(StrEnum):
     RESOLVED = "RESOLVED"
     IMPROVED = "IMPROVED"
     REGRESSED = "REGRESSED"
+
+
+class WorkflowFailureStage(StrEnum):
+    FLEET_RUN = "FLEET_RUN"
+    ADMISSION = "ADMISSION"
+    ADVANCE = "ADVANCE"

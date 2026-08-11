@@ -19,6 +19,7 @@ import "@/styles/runHistory.css";
 import "@/styles/toolsWorkspace.css";
 import "@/styles/settingsWorkspace.css";
 import "@/styles/helpWorkspace.css";
+import "@/styles/recoveryWorkspace.css";
 import "@/styles/responsive.css";
 import "@/styles/accessibility.css";
 

@@ -1,4 +1,4 @@
-.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types contracts generate check-generated test test-python test-ux coverage-python quality-check quality-raise check check-python check-ux build-release
+.PHONY: setup locks dev lint i18n-check format format-check typecheck architecture api-schema api-types contracts generate release-stamp check-generated test test-python test-ux coverage-python quality-check quality-raise check check-python check-ux build-release
 
 setup:
 	uv sync --group dev
@@ -41,6 +41,9 @@ api-types: api-schema
 contracts: api-types
 
 generate: contracts
+
+release-stamp:
+	uv run python scripts/stamp_release_version.py stamp
 
 check-generated:
 	uv run python scripts/check_generated.py

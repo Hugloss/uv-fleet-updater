@@ -1,15 +1,26 @@
 import re
+from collections.abc import Callable
 
 from uv_fleet.core.vocabulary import SystemHealthStatus, ToolHealthReason, ToolStatus
 from uv_fleet.core.models.tool_health import SystemHealth, ToolHealth
+from uv_fleet.core.models.background import BackgroundFailure
 from uv_fleet.core.policy import MIN_UV_VERSION
 from uv_fleet.engine.command import executable, run_command
+from uv_fleet.services.runtime_safety import RuntimeSafetyService
 
 MIN_UV_VERSION_PARTS = tuple(int(part) for part in MIN_UV_VERSION.split("."))
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 class SystemHealthService:
+    def __init__(
+        self,
+        runtime_safety: RuntimeSafetyService,
+        background_failures: Callable[[], list[BackgroundFailure]],
+    ) -> None:
+        self._runtime_safety = runtime_safety
+        self._background_failures = background_failures
+
     REQUIRED = ("git", "uv")
     OPTIONAL: tuple[str, ...] = ()
 
@@ -17,9 +28,15 @@ class SystemHealthService:
         tools = [self._inspect_tool(name, required=True) for name in self.REQUIRED]
         tools.extend(self._inspect_tool(name, required=False) for name in self.OPTIONAL)
         blocked = any(tool.required and tool.status is not ToolStatus.READY for tool in tools)
+        proof = self._runtime_safety.refresh()
+        background_failures = self._background_failures()
+        status = (
+            SystemHealthStatus.SETUP_REQUIRED
+            if blocked
+            else SystemHealthStatus.READY if proof.effects_allowed and not background_failures else SystemHealthStatus.DEGRADED
+        )
         return SystemHealth(
-            status=SystemHealthStatus.SETUP_REQUIRED if blocked else SystemHealthStatus.READY,
-            tools=tools,
+            status=status, tools=tools, runtime_safety=proof, background_failures=background_failures
         )
 
     def _inspect_tool(self, name: str, *, required: bool) -> ToolHealth:

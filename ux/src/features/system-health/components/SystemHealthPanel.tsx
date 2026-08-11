@@ -32,13 +32,16 @@ function reasonLabel(t: TFunction, tool: ToolHealth): string {
 export function SystemHealthPanel({ health }: SystemHealthPanelProps) {
   const { t } = useTranslation();
   if (health === null || health.status === SystemHealthStatus.READY) return null;
+  const runtimeBlocked = !health.runtime_safety.effects_allowed;
 
   return (
     <section className="notice notice--warning" aria-labelledby="system-health-title">
       <div>
         <h2 id="system-health-title">{t("systemHealth.title")}</h2>
-        <p>{t("systemHealth.description")}</p>
+        <p>{runtimeBlocked ? t("systemHealth.runtimeDescription") : t("systemHealth.description")}</p>
       </div>
+      {runtimeBlocked ? <div className="notice notice--warning"><strong>{t("systemHealth.runtimeTitle")}</strong><p>{t("systemHealth.runtimeBlocked")}</p><ul>{health.runtime_safety.findings.map((finding) => <li key={`${finding.code}:${finding.message}`}><code>{finding.code}</code> · {finding.message}</li>)}</ul></div> : null}
+      {health.background_failures.length > 0 ? <div className="notice notice--warning"><strong>{t("systemHealth.backgroundTitle")}</strong><ul>{health.background_failures.map((failure) => <li key={`${failure.code}:${failure.observed_at}`}><code>{failure.code}</code> · {failure.message}</li>)}</ul></div> : null}
       <div className="tool-list">
         {health.tools.map((tool) => (
           <div className="tool-row" key={tool.name}>

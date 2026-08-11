@@ -7,7 +7,7 @@
 - `git.py`: Git inspection/fingerprint helpers
 - `project.py`: project/policy inspection
 - `reporting.py`: canonical report/provenance builders
-- `operations/`: Init/Plan/Update/Verify/Prepare Review implementations
+- `operations/`: Init/Plan/Update/Verify/Prepare Review implementations plus focused `command_execution.py`, `readiness.py`, and `validation.py` owners
 - `runner.py`: action dispatch into those focused operations
 
-Do not add a shell or alternate compatibility engine. Tests should fake `CommandRunner`-level behavior or use temporary Git repositories.
+Do not add a shell or alternate compatibility engine. Tests should fake the narrow command owner used by the behavior under test or use temporary Git repositories. Do not create a new aggregate `common.py`/`utils.py` test seam.

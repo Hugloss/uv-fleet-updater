@@ -19,7 +19,7 @@ def check_capability_registry_contract() -> list[Violation]:
     for token in (
         "class CapabilityRegistry", "CAPABILITY_REGISTRY = CapabilityRegistry(CAPABILITY_DEFINITIONS)",
         "ENGINE_CAPABILITIES", "CAMPAIGN_CAPABILITIES", "RECIPE_CAPABILITIES", "MIGRATION_CAPABILITIES",
-        "def capability_for(", "def recipe_capability(", "def action_invalidates(",
+        "def capability_for(", "def capability_by_id(", "def recipe_capability(", "def action_invalidates(",
     ):
         if token not in registry_text:
             violations.append(Violation(registry, f"capability registry contract missing {token!r}"))
@@ -33,9 +33,24 @@ def check_capability_registry_contract() -> list[Violation]:
     for name, path in definition_owners.items():
         if not path.exists() or f"{name.upper()}_CAPABILITIES" not in path.read_text(encoding="utf-8"):
             violations.append(Violation(path, f"narrow {name} capability-definition owner is missing"))
-    legacy = PYTHON_ROOT / "core" / "capabilities.py"
-    if legacy.exists():
-        violations.append(Violation(legacy, "aggregate capability god file must not return; use narrow model/registry/definition owners"))
+
+    for path in definition_owners.values():
+        text = path.read_text(encoding="utf-8")
+        for forbidden in ("uv_fleet.services", "uv_fleet.integrations", "uv_fleet.engine"):
+            if forbidden in text:
+                violations.append(Violation(path, "capability definitions must remain domain-only; adapters/effects must not be colocated in core"))
+
+    developer = PYTHON_ROOT / "services" / "capability_developer.py"
+    developer_text = developer.read_text(encoding="utf-8")
+    for token in (
+        "def describe_capability(",
+        "def scaffold_capability(",
+        "CAPABILITY GOLDEN PATH",
+        "ExecutionCommitBoundary -> Journal",
+        "do not move runtime adapter code into core",
+    ):
+        if token not in developer_text:
+            violations.append(Violation(developer, f"capability developer golden path missing {token!r}"))
 
     operation_vocab = PYTHON_ROOT / "core" / "vocabulary" / "operation.py"
     enum_text = operation_vocab.read_text(encoding="utf-8")

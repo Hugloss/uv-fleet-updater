@@ -28,7 +28,7 @@ class CapabilityInfo(BaseModel):
     parallel_safe: bool
     requires_uv_project: bool
     requires_ready_init: bool
-    safety: CommandSafety | None = None
+    safety: CommandSafety
     recipe: UvRecipeId | None = None
     user_configurable: bool = False
     produces_security_findings: bool = False

@@ -8,13 +8,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from uv_fleet.core.errors import DatabaseSchemaMismatch
-from uv_fleet.runtime.exclusions import (
-    advance_state_revision,
-    default_state_database,
-    ensure_exclusion_schema,
-)
+from uv_fleet.runtime.exclusions import default_state_database, ensure_exclusion_schema
+from uv_fleet.runtime.state_revision import advance_state_revision, ensure_state_revision_schema, read_state_revision
 
-DATABASE_SCHEMA_VERSION = 4
+DATABASE_SCHEMA_VERSION = 1
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS locations (
@@ -55,6 +52,28 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     )
 );
 
+
+CREATE TABLE IF NOT EXISTS direct_operation_attempts (
+    operation_id TEXT PRIMARY KEY,
+    repository_id TEXT NOT NULL,
+    repository_path TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_json TEXT,
+    safety TEXT NOT NULL CHECK (safety IN ('READ_ONLY', 'ENVIRONMENT_MUTATION', 'WORKTREE_MUTATION')),
+    status TEXT NOT NULL CHECK (status IN (
+        'CLAIMED', 'EFFECT_STARTED', 'COMPLETED', 'OUTCOME_UNKNOWN', 'RECONCILING',
+        'CONFIRMED_NOT_APPLIED', 'PARTIALLY_APPLIED', 'INDETERMINATE', 'ACKNOWLEDGED'
+    )),
+    baseline_json TEXT NOT NULL,
+    reconciliation_json TEXT,
+    state_revision INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    resolved_at TEXT,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS direct_attempt_repository_order
+    ON direct_operation_attempts(repository_id, started_at DESC);
+
 CREATE TABLE IF NOT EXISTS workflow_definitions (
     workflow_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -69,14 +88,16 @@ CREATE TABLE IF NOT EXISTS workflow_definitions (
 
 CREATE TABLE IF NOT EXISTS workflow_executions (
     workflow_run_id TEXT PRIMARY KEY,
-    workflow_id TEXT NOT NULL REFERENCES workflow_definitions(workflow_id) ON DELETE CASCADE,
+    workflow_id TEXT NOT NULL,
+    plan_json TEXT NOT NULL,
     status TEXT NOT NULL,
     step_index INTEGER NOT NULL,
     fleet_run_ids_json TEXT NOT NULL,
     attention_count INTEGER NOT NULL DEFAULT 0,
-    error TEXT,
+    failure_json TEXT,
     started_at TEXT NOT NULL,
-    finished_at TEXT
+    finished_at TEXT,
+    state_revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS workflow_execution_order
     ON workflow_executions(workflow_id, started_at DESC);
@@ -117,6 +138,10 @@ class LocalDatabase:
         finally:
             connection.close()
 
+    def state_revision(self) -> int:
+        with self.transaction() as connection:
+            return read_state_revision(connection)
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=30.0, isolation_level=None)
         connection.row_factory = sqlite3.Row
@@ -133,10 +158,11 @@ class LocalDatabase:
             version = int(connection.execute("PRAGMA user_version").fetchone()[0])
             if version not in {0, DATABASE_SCHEMA_VERSION}:
                 raise DatabaseSchemaMismatch(
-                    f"Unsupported UV Fleet database schema {version}; "
-                    f"expected {DATABASE_SCHEMA_VERSION}"
+                    f"Unsupported pre-live database schema {version}; "
+                    f"expected {DATABASE_SCHEMA_VERSION}. Delete the local UV Fleet database and restart."
                 )
             connection.executescript(_SCHEMA_SQL)
+            ensure_state_revision_schema(connection)
             ensure_exclusion_schema(connection)
             connection.execute(f"PRAGMA user_version = {DATABASE_SCHEMA_VERSION}")
             connection.commit()

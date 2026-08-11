@@ -38,6 +38,12 @@ class CapabilityRegistry:
     def definitions(self) -> tuple[CapabilityDefinition, ...]:
         return self._definitions
 
+    def by_id(self, capability_id: str) -> CapabilityDefinition:
+        matches = [item for item in self._definitions if item.capability_id == capability_id]
+        if len(matches) != 1:
+            raise CapabilityUnavailable(f"Unknown capability: {capability_id}")
+        return matches[0]
+
     def public_info(self, *, fleet_only: bool = False) -> list[CapabilityInfo]:
         return [
             item.public_info()
@@ -92,6 +98,10 @@ def capability_definitions() -> tuple[CapabilityDefinition, ...]:
 
 def capability_info(*, fleet_only: bool = False) -> list[CapabilityInfo]:
     return CAPABILITY_REGISTRY.public_info(fleet_only=fleet_only)
+
+
+def capability_by_id(capability_id: str) -> CapabilityDefinition:
+    return CAPABILITY_REGISTRY.by_id(capability_id)
 
 
 def recipe_capability_definitions(*, configurable: bool | None = None) -> list[CapabilityDefinition]:

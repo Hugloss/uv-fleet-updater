@@ -34,7 +34,7 @@ def check_provenance_contract() -> list[Violation]:
     if "fleet_run_id" not in FleetRunEvent.model_fields or "run_id" in FleetRunEvent.model_fields:
         violations.append(Violation(run_path, "FleetRunEvent must expose explicit fleet_run_id and no ambiguous run_id"))
 
-    view_path = PYTHON_ROOT / "runtime" / "journal_projection_context.py"
+    view_path = PYTHON_ROOT / "runtime" / "journal_view.py"
     if "repository_id(repository)" not in view_path.read_text(encoding="utf-8"):
         violations.append(Violation(view_path, "JournalReadView must key repository queries through canonical repository_id"))
 

@@ -1,18 +1,34 @@
 # Read path
 
-Always capture one durable read cut first:
+Read truth starts from one transactionally pinned durable cut:
 
-```python
-view = local_state.read_view()
+```text
+SQLite transaction
+  -> LocalStateReadView
+  -> JournalReadView
+       -> verify canonical Journal hash chain when a new cut is required
+       -> build private repository/run indexes
+       -> fold each run once
+       -> optionally reuse this verified immutable view while the cache key is unchanged
+  -> core/projections/*
+  -> FleetSnapshot / product read model
+  -> API
+  -> frontend ReadResource
 ```
 
-Use the contained `JournalReadView`, which owns one request-local `JournalProjectionContext`, and pure `core/projections/` functions to derive current state. The projection context indexes the pinned event cut and folds each run once; it is derived memory, never durable truth. Do not query the mutable journal repeatedly or refold the same run while assembling one response.
+`JournalReadView` is the only contributor-facing Journal read abstraction. The former public `JournalProjectionContext` was removed because it added a conceptual hop without separate authority.
 
-Projection ownership:
+The process-local read cache is **not** another source of truth. It is keyed by journal revision/head hash plus database/WAL file signature and is invalidated by every Journal append. Any detected file change causes a full decode/hash verification before another view can be cached.
 
-- `projections/explanation.py` — operation/guidance explanations
-- `projections/repository.py` — readiness and repository view
-- `projections/attention.py` — active attention groups
-- `projections/review.py` — review readiness
-- `projections/provenance.py` — snapshot source lineage
-- `projections/fleet.py` — summary and final fleet snapshot
+Do not:
+
+- query the mutable Journal repeatedly while assembling one response;
+- persist readiness/attention/FleetSnapshot as a second truth source;
+- let a projection mutate durable state;
+- add persistent checkpoints before profiling real replay cost.
+
+Measure current cold/warm behavior with:
+
+```bash
+uv run uv-fleet dev projection-profile --samples 10
+```

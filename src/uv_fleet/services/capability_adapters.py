@@ -25,6 +25,7 @@ class EngineCapabilityAdapter:
             request.repository,
             request.action,
             fleet_run_id=request.fleet_run_id,
+            operation_id=request.operation_id,
             target=target,
             cancel_requested=request.cancel_requested,
         )
@@ -41,6 +42,7 @@ class RecipeCapabilityAdapter:
             request.repository,
             request.target,
             fleet_run_id=request.fleet_run_id,
+            operation_id=request.operation_id,
             cancel_requested=request.cancel_requested,
         )
 
@@ -56,6 +58,7 @@ class MigrationCapabilityAdapter:
             request.repository,
             request.target,
             fleet_run_id=request.fleet_run_id,
+            operation_id=request.operation_id,
             cancel_requested=request.cancel_requested,
         )
 
@@ -69,6 +72,7 @@ class CampaignCapabilityAdapter:
             request.repository,
             request.action,
             fleet_run_id=request.fleet_run_id,
+            operation_id=request.operation_id,
             target=request.target,
             cancel_requested=request.cancel_requested,
         )

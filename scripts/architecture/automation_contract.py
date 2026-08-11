@@ -31,9 +31,10 @@ def check_automation_campaign_contract() -> list[Violation]:
             violations.append(Violation(workflow_model, f"workflow capability/safety contract missing {token!r}"))
 
     workflow_service = PYTHON_ROOT / "services" / "workflows.py"
-    workflow_text = workflow_service.read_text(encoding="utf-8")
+    workflow_execution = PYTHON_ROOT / "services" / "workflow_execution.py"
+    workflow_text = workflow_service.read_text(encoding="utf-8") + workflow_execution.read_text(encoding="utf-8")
     if "self._runs.start(" not in workflow_text:
-        violations.append(Violation(workflow_service, "saved workflows must execute through FleetRunManager"))
+        violations.append(Violation(workflow_execution, "saved workflows must execute through FleetRunManager"))
     for forbidden in ("subprocess", "run_command(", "os.system", "shell=True"):
         if forbidden in workflow_text:
             violations.append(Violation(workflow_service, "workflow scheduler must not execute commands outside fleet runs"))
@@ -59,14 +60,23 @@ def check_automation_campaign_contract() -> list[Violation]:
 
     campaign_runner = PYTHON_ROOT / "integrations" / "campaigns.py"
     campaign_runner_text = campaign_runner.read_text(encoding="utf-8")
+    focused_campaigns = (
+        PYTHON_ROOT / "integrations" / "python_campaign.py",
+        PYTHON_ROOT / "integrations" / "dependency_group_campaign.py",
+        PYTHON_ROOT / "integrations" / "review_preparation.py",
+        PYTHON_ROOT / "integrations" / "campaign_reporting.py",
+    )
+    campaign_implementation_text = "\n".join(path.read_text(encoding="utf-8") for path in focused_campaigns)
     for token in (
         '"--upgrade-group"',
         '"python", "pin"',
         '"--python"',
         "OperationReport(",
     ):
-        if token not in campaign_runner_text:
-            violations.append(Violation(campaign_runner, f"UV-native campaign adapter missing {token!r}"))
+        if token not in campaign_implementation_text:
+            violations.append(Violation(campaign_runner, f"focused UV-native campaign implementation missing {token!r}"))
+    if len(campaign_runner_text.splitlines()) > 90:
+        violations.append(Violation(campaign_runner, "CampaignRunner must remain a thin dispatcher across focused campaign owners"))
 
     campaign_service = PYTHON_ROOT / "services" / "campaigns.py"
     campaign_service_text = campaign_service.read_text(encoding="utf-8")

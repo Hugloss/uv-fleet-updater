@@ -6,13 +6,11 @@ from pydantic import ValidationError
 from uv_fleet.core.models.operation import OperationAction, OperationReport
 from uv_fleet.core.models.provenance import create_operation_provenance
 from uv_fleet.core.models.repository import RepositoryIdentity
-from uv_fleet.core.policy import OPERATION_SCHEMA_VERSION
 
 
 def base_report() -> dict[str, object]:
     repository = RepositoryIdentity(name="repo", path=Path("/tmp/repo"))
     return {
-        "schema_version": OPERATION_SCHEMA_VERSION,
         "action": OperationAction.INIT,
         "provenance": create_operation_provenance(repository, fleet_run_id="fleet-test"),
         "repository": repository,

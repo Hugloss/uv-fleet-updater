@@ -137,7 +137,11 @@
       "UV_VERSION_UNSUPPORTED": "The installed uv version is older than the minimum supported version.",
       "NONE": "Ready"
     },
-    "technicalDetail": "Technical detail"
+    "technicalDetail": "Technical detail",
+    "runtimeTitle": "Runtime safety proof",
+    "runtimeDescription": "UV Fleet detected an unsafe durable-state invariant. Read and Recovery surfaces remain available, but external effects are blocked.",
+    "runtimeBlocked": "Resolve the invariant findings before starting direct, Fleet, or workflow mutations. Periodic workflows resume after an application restart.",
+    "backgroundTitle": "Managed background failure"
   },
   "errors": {
     "title": "Something needs attention",
@@ -158,7 +162,8 @@
     "groupCampaign": "Could not inspect the dependency-group campaign.",
     "workflow": "The workflow operation could not be completed.",
     "staleWrite": "The local state changed before this write completed. Refresh and try again.",
-    "refreshRequired": "The write was saved, but the refreshed state could not be loaded. Refresh to confirm the canonical state."
+    "refreshRequired": "The write was saved, but the refreshed state could not be loaded. Refresh to confirm the canonical state.",
+    "recovery": "Recovery state could not be loaded."
   },
   "common": {
     "notAvailable": "—",
@@ -433,7 +438,9 @@
     "changedFiles": "Changed files",
     "pageTitle": "Run history",
     "pageDescription": "Open past runs when you need to inspect what happened. The Fleet page always shows the current workflow.",
-    "backToRuns": "Back to run list"
+    "backToRuns": "Back to run list",
+    "recoveryAttempts": "Repository attempts requiring inspection",
+    "inspectBeforeRetry": "Inspect these repositories before starting replacement work; UV Fleet will not replay an uncertain attempt automatically."
   },
   "attention": {
     "eyebrow": "Attention",
@@ -554,7 +561,8 @@
     "enableNotifications": "Enable notifications",
     "notificationTitle": "UV Fleet health changed",
     "notificationBody": "{{name}}: {{change}}",
-    "runOnStart": "Run when app starts"
+    "runOnStart": "Run when app starts",
+    "failure": "{{code}} · {{message}}"
   },
   "shell": {
     "localApp": "Local app",
@@ -564,7 +572,8 @@
       "history": "History",
       "tools": "Tools",
       "settings": "Settings",
-      "help": "Help"
+      "help": "Help",
+      "recovery": "Recovery"
     }
   },
   "fleetHome": {
@@ -822,7 +831,35 @@
       "message": "The rest of UV Fleet is still available. Retry this workspace or navigate elsewhere."
     },
     "reloadApp": "Reload app",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "eyebrow": "Recovery & integrity",
+    "title": "Recovery",
+    "description": "Inspect uncertain external effects and verify that UV Fleet’s durable invariants still hold.",
+    "summaryTitle": "Recovery status",
+    "summaryDescription": "UV Fleet gathers evidence before permitting replacement mutations. Uncertain work remains quarantined until the outcome is safe to classify.",
+    "uncertainCount": "uncertain attempts",
+    "findingCount": "invariant findings",
+    "healthy": "Healthy",
+    "needsAttention": "Needs attention",
+    "attemptsTitle": "Repository reconciliation",
+    "attemptsDescription": "Each attempt compares its durable pre-effect baseline, current repository state, and canonical Journal report.",
+    "noAttempts": "No unresolved direct-operation attempts.",
+    "baselineHead": "Baseline HEAD",
+    "currentHead": "Current HEAD",
+    "noReconciliation": "No reconciliation result has been recorded yet.",
+    "reconcile": "Reconcile evidence",
+    "acknowledge": "Acknowledge after inspection",
+    "manualInspectionNote": "Repository inspected manually after evidence review.",
+    "invariantsTitle": "System invariants",
+    "invariantsDescription": "Read-only checks verify cross-store execution, lease, Journal, workflow, and recovery consistency.",
+    "noFindings": "All checked invariants hold.",
+    "repairPlanTitle": "Safe next actions",
+    "repairPlanDescription": "These are read-only recommendations from the invariant audit. UV Fleet does not execute a generic repair automatically.",
+    "noRepairActions": "No repair actions are currently proposed.",
+    "confirmationRequired": "Manual confirmation required",
+    "noConfirmationRequired": "No confirmation required",
+    "runtimeSafe": "Mutations proven safe",
+    "runtimeBlocked": "Mutations blocked"
   },
   "readState": {
     "refreshing": "Refreshing the latest data…",

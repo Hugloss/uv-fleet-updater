@@ -49,6 +49,7 @@ class CapabilityDefinition:
     label: str
     description: str
     runner_kind: CapabilityRunnerKind
+    safety: CommandSafety
     target_kind: CapabilityTargetKind = CapabilityTargetKind.NONE
     selector: CapabilityTargetSelector = CapabilityTargetSelector.INCLUDED
     prerequisites: tuple[CapabilityPrerequisite, ...] = ()
@@ -57,7 +58,6 @@ class CapabilityDefinition:
     parallel_safe: bool = False
     requires_uv_project: bool = True
     requires_ready_init: bool = False
-    safety: CommandSafety | None = None
     recipe: UvRecipeId | None = None
     user_configurable: bool = False
     produces_security_findings: bool = False

@@ -22,6 +22,8 @@ def run(repository: Path, *args: str, timeout: float = 30.0, cancel_requested: C
 
 
 def is_repository(repository: Path, cancel_requested: Cancel = None) -> bool:
+    if not repository.is_dir():
+        return False
     return run(repository, "rev-parse", "--is-inside-work-tree", cancel_requested=cancel_requested).returncode == 0
 
 

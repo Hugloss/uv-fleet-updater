@@ -4,10 +4,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.factories.repository_state import baseline_for
+
 from uv_fleet.cli import main as cli_main
 from uv_fleet.core.identity import canonical_repository_path, repository_id
 from uv_fleet.core.models.repository import RepositoryIdentity
-from uv_fleet.core.vocabulary import OperationAction
+from uv_fleet.core.models.run import FleetRunFailure
+from uv_fleet.core.errors import ErrorKind
+from uv_fleet.core.vocabulary import FleetRunFailureStage, FleetRunTerminalIntent, OperationAction
 from uv_fleet.runtime.execution import ExecutionCoordinator
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution.sqlite_lease import SQLiteExecutionLeaseStore
@@ -27,13 +31,13 @@ def test_repository_identity_is_stable_for_equivalent_canonical_paths(tmp_path: 
 def test_execution_coordinator_releases_lease_when_worker_raises(tmp_path: Path) -> None:
     database = LocalDatabase(tmp_path / "state.db")
     coordinator = ExecutionCoordinator(SQLiteExecutionLeaseStore(database))
-    ticket = coordinator.reserve_direct()
+    ticket = coordinator.reserve_direct(expected_state_revision=database.state_revision())
 
     with pytest.raises(RuntimeError, match="boom"):
         with coordinator.activate(ticket):
             raise RuntimeError("boom")
 
-    replacement = coordinator.reserve_direct()
+    replacement = coordinator.reserve_direct(expected_state_revision=database.state_revision())
     coordinator.abandon(replacement)
 
 
@@ -41,7 +45,7 @@ def test_execution_session_treats_lost_sqlite_lease_as_cancellation(tmp_path: Pa
     database = LocalDatabase(tmp_path / "state.db")
     leases = SQLiteExecutionLeaseStore(database)
     coordinator = ExecutionCoordinator(leases)
-    ticket = coordinator.reserve_fleet("fleet-test")
+    ticket = coordinator.reserve_fleet_with("fleet-test", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
 
     with coordinator.activate(ticket) as session:
         with database.transaction(write=True, revisioned=False) as connection:
@@ -58,15 +62,24 @@ def test_dev_explain_run_traces_durable_lifecycle(
     journal = Journal(database)
     repository = RepositoryIdentity(name="api", path=tmp_path / "api")
 
-    journal.create_run("fleet-trace", OperationAction.INIT)
-    journal.capture_targets("fleet-trace", [repository])
+    journal.admit_run("fleet-trace", OperationAction.INIT, [repository])
     journal.start_run("fleet-trace")
-    journal.start_repository("fleet-trace", repository.repository_id)
-    journal.fail_run("fleet-trace", "fixture failure")
+    operation_id = journal.claim_repository("fleet-trace", repository.repository_id, baseline=baseline_for(repository))
+    journal.start_repository_effect("fleet-trace", repository.repository_id, operation_id)
+    journal.terminalize_run(
+        "fleet-trace",
+        FleetRunTerminalIntent.FAIL,
+        FleetRunFailure(
+            code="FIXTURE_FAILURE",
+            kind=ErrorKind.INTERNAL,
+            stage=FleetRunFailureStage.EXECUTION,
+            message="fixture failure",
+        ),
+    )
 
     assert cli_main(["dev", "explain-run", "fleet-trace"]) == 0
     output = capsys.readouterr().out
     assert "Run: fleet-trace" in output
     assert "Capability: init" in output
-    assert "RUN_QUEUED" in output
+    assert "RUN_ADMITTED" in output
     assert "RUN_FAILED" in output

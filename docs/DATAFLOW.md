@@ -45,3 +45,9 @@ UI action
 ```
 
 There is no feature-level backend provider integration and no parallel mutation path. Reads may run concurrently; writes are serialized by rejecting overlap at the shared mutation boundary.
+
+## Runtime safety admission dataflow
+
+Before any new external effect is admitted, restart reconciliation feeds a read-only system invariant audit. The result is recorded as one process-local `RuntimeSafetyProof`. `CapabilityExecutor`, `FleetRunManager`, and `WorkflowService` all consume the same `RuntimeSafetyGate` before their own admission steps. A degraded proof never changes Journal facts by itself; it only closes mutation admission while preserving read/recovery dataflow.
+
+Health and Recovery re-run the auditor and refresh this gate. There is no durable safety shadow state and no feature-local override.

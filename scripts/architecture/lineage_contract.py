@@ -18,9 +18,9 @@ def check_run_lineage_contract() -> list[Violation]:
     transition_text = (PYTHON_ROOT / "core" / "run_transitions.py").read_text(encoding="utf-8")
     model_text = model_path.read_text(encoding="utf-8")
 
-    capture_parameters = inspect.signature(Journal.capture_targets).parameters
-    if tuple(capture_parameters) != ("self", "fleet_run_id", "targets"):
-        violations.append(Violation(journal_path, "target capture must accept only run identity and immutable targets"))
+    admit_parameters = inspect.signature(Journal.admit_run).parameters
+    if tuple(admit_parameters) != ("self", "fleet_run_id", "action", "targets", "target"):
+        violations.append(Violation(journal_path, "run admission must atomically bind run identity, intent and immutable targets"))
     if hasattr(Journal, "repository_completed"):
         violations.append(Violation(journal_path, "fleet completion must be atomic with operation commit, never a separate API"))
 
@@ -44,8 +44,8 @@ def check_run_lineage_contract() -> list[Violation]:
         "Fleet run event sequences must be contiguous and start at 1",
         "Fleet run event timestamps must be nondecreasing",
         "Fleet run event stream cannot continue after a terminal event",
-        "Fleet run targets can be captured exactly once while queued",
-        "Repository completion has no matching start event",
+        "Fleet run event stream must begin with RUN_ADMITTED carrying action and targets",
+        "Repository completion has no matching effect-start event",
         "Fleet run cannot complete before every captured target completes",
         "Operation report fleet_run_id does not match the owning fleet run",
         "Operation report action does not match the owning fleet run",
@@ -57,7 +57,7 @@ def check_run_lineage_contract() -> list[Violation]:
     for required in (
         "class FleetRunEvent",
         "validate_event_payload",
-        "TARGETS_CAPTURED event targets must be unique",
+        "RUN_ADMITTED event targets must be unique",
         "validate_status_projection",
         "validate_target_progress_lineage",
         "validate_operation_lineage",

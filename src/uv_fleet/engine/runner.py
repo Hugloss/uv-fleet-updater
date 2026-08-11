@@ -26,6 +26,7 @@ class EngineRunner:
         action: OperationAction,
         *,
         fleet_run_id: str | None = None,
+        operation_id: str | None = None,
         target: DependencyTarget | None = None,
         cancel_requested: Callable[[], bool] | None = None,
     ) -> OperationExecution:
@@ -34,7 +35,7 @@ class EngineRunner:
             repository=resolved,
             identity=RepositoryIdentity(name=resolved.name, path=resolved),
             action=action,
-            operation_id=new_operation_id(),
+            operation_id=operation_id or new_operation_id(),
             fleet_run_id=fleet_run_id,
             target=target,
             timeout_seconds=self._timeout_seconds,

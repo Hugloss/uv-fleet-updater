@@ -8,17 +8,16 @@ from types import MappingProxyType
 from typing import Mapping
 
 from uv_fleet.core.errors import DurableStateBusy
-from uv_fleet.core.vocabulary import FleetRunStatus
 from uv_fleet.runtime.exclusions import (
     DEFAULT_REASON,
     delete_exclusion,
     read_exclusions,
-    read_state_revision,
     write_exclusion,
 )
 from uv_fleet.runtime.database import LocalDatabase
+from uv_fleet.runtime.state_revision import read_state_revision
 from uv_fleet.runtime.execution import ExecutionCoordinator
-from uv_fleet.runtime.journal import Journal, read_journal_view
+from uv_fleet.runtime.journal import Journal
 from uv_fleet.runtime.journal_view import JournalReadView
 
 
@@ -39,20 +38,6 @@ class LocalState:
         self.database = database
         self.journal = Journal(database)
 
-    def recover_interrupted_run(self) -> None:
-        active = self.journal.active_run()
-        if active is None:
-            return
-        if ExecutionCoordinator.for_database(self.database).has_active_fleet(active.fleet_run_id):
-            return
-        if active.status is FleetRunStatus.CANCELLING:
-            self.journal.cancel_run(active.fleet_run_id)
-            return
-        self.journal.fail_run(
-            active.fleet_run_id,
-            "Application restarted before the fleet run reached a terminal state",
-        )
-
     def read_view(self) -> LocalStateReadView:
         with self.database.transaction() as connection:
             state_revision = read_state_revision(connection)
@@ -63,7 +48,7 @@ class LocalState:
                 )
                 for record in read_exclusions(connection)
             }
-            journal = read_journal_view(connection, self.database.session_id)
+            journal = self.journal.read_view_from_connection(connection)
             return LocalStateReadView(
                 state_revision=state_revision,
                 locations=locations,
@@ -112,7 +97,7 @@ class LocalState:
 
     def _require_idle(self, connection: sqlite3.Connection) -> None:
         ExecutionCoordinator.for_database(self.database).assert_idle(connection)
-        active = read_journal_view(connection, self.database.session_id).active_run()
+        active = self.journal.read_view_from_connection(connection).active_run()
         if active is not None:
             raise DurableStateBusy(
                 f"Cannot change durable fleet state while run {active.fleet_run_id} is active"

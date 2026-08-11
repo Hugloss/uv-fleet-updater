@@ -6,6 +6,7 @@ const INVALIDATIONS: Readonly<Record<MutationScope, readonly ReadScope[]>> = {
   locations: ["locations", "fleet", "health", "migration-preview"],
   repositories: ["fleet", "fleet-security", "dependency-campaign", "python-campaign", "dependency-group-campaign"],
   workflows: ["workflows"],
+  recovery: ["recovery", "history-list", "history-list-more", "history-detail"],
 };
 
 export function readScopesInvalidatedByMutation(scope: MutationScope): readonly ReadScope[] {

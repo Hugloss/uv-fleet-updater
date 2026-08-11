@@ -137,7 +137,11 @@
       "UV_VERSION_UNSUPPORTED": "Den installerade uv-versionen är äldre än den lägsta version som stöds.",
       "NONE": "Redo"
     },
-    "technicalDetail": "Teknisk detalj"
+    "technicalDetail": "Teknisk detalj",
+    "runtimeTitle": "Säkerhetsbevis för körningen",
+    "runtimeDescription": "UV Fleet upptäckte ett osäkert invariant i det beständiga tillståndet. Läsning och återställning är tillgängliga, men externa ändringar blockeras.",
+    "runtimeBlocked": "Åtgärda invariantfynden innan direkta, Fleet- eller workflow-ändringar startas. Periodiska workflows återupptas efter omstart av applikationen.",
+    "backgroundTitle": "Fel i hanterad bakgrundskörning"
   },
   "errors": {
     "title": "Något behöver åtgärdas",
@@ -158,7 +162,8 @@
     "groupCampaign": "Kunde inte analysera beroendegruppskampanjen.",
     "workflow": "Workflow-åtgärden kunde inte slutföras.",
     "staleWrite": "Det lokala tillståndet ändrades innan skrivningen slutfördes. Uppdatera och försök igen.",
-    "refreshRequired": "Skrivningen sparades, men det uppdaterade tillståndet kunde inte läsas in. Uppdatera för att bekräfta det kanoniska tillståndet."
+    "refreshRequired": "Skrivningen sparades, men det uppdaterade tillståndet kunde inte läsas in. Uppdatera för att bekräfta det kanoniska tillståndet.",
+    "recovery": "Återställningsläget kunde inte läsas in."
   },
   "common": {
     "notAvailable": "—",
@@ -433,7 +438,9 @@
     "changedFiles": "Ändrade filer",
     "pageTitle": "Körningshistorik",
     "pageDescription": "Öppna tidigare körningar när du behöver se vad som hände. Fleet-sidan visar alltid det aktuella arbetsflödet.",
-    "backToRuns": "Tillbaka till körningslistan"
+    "backToRuns": "Tillbaka till körningslistan",
+    "recoveryAttempts": "Repo-försök som måste granskas",
+    "inspectBeforeRetry": "Granska dessa repon innan du startar ersättningsarbete; UV Fleet kör inte om ett osäkert försök automatiskt."
   },
   "attention": {
     "eyebrow": "Åtgärder",
@@ -554,7 +561,8 @@
     "enableNotifications": "Aktivera notiser",
     "notificationTitle": "UV Fleet-hälsan ändrades",
     "notificationBody": "{{name}}: {{change}}",
-    "runOnStart": "Kör när appen startar"
+    "runOnStart": "Kör när appen startar",
+    "failure": "{{code}} · {{message}}"
   },
   "shell": {
     "localApp": "Lokal app",
@@ -564,7 +572,8 @@
       "history": "Historik",
       "tools": "Verktyg",
       "settings": "Inställningar",
-      "help": "Hjälp"
+      "help": "Hjälp",
+      "recovery": "Återställning"
     }
   },
   "fleetHome": {
@@ -822,7 +831,35 @@
       "message": "Resten av UV Fleet är fortfarande tillgängligt. Försök igen eller gå till en annan sida."
     },
     "reloadApp": "Ladda om appen",
-    "tryAgain": "Försök igen"
+    "tryAgain": "Försök igen",
+    "eyebrow": "Återställning och integritet",
+    "title": "Återställning",
+    "description": "Granska osäkra externa effekter och verifiera att UV Fleets beständiga invariants fortfarande håller.",
+    "summaryTitle": "Återställningsstatus",
+    "summaryDescription": "UV Fleet samlar bevis innan ersättande mutationer tillåts. Osäkert arbete förblir spärrat tills utfallet kan klassificeras säkert.",
+    "uncertainCount": "osäkra försök",
+    "findingCount": "invariantfynd",
+    "healthy": "Friskt",
+    "needsAttention": "Behöver åtgärd",
+    "attemptsTitle": "Repository-avstämning",
+    "attemptsDescription": "Varje försök jämför sin beständiga baslinje före effekt, repositoryts aktuella läge och den kanoniska Journal-rapporten.",
+    "noAttempts": "Inga olösta direkta operationsförsök.",
+    "baselineHead": "Baslinje-HEAD",
+    "currentHead": "Aktuellt HEAD",
+    "noReconciliation": "Inget avstämningsresultat har registrerats ännu.",
+    "reconcile": "Stäm av bevis",
+    "acknowledge": "Bekräfta efter granskning",
+    "manualInspectionNote": "Repository granskat manuellt efter bevisanalys.",
+    "invariantsTitle": "Systeminvariants",
+    "invariantsDescription": "Skrivskyddade kontroller verifierar konsistens mellan exekvering, lease, Journal, workflow och återställning.",
+    "noFindings": "Alla kontrollerade invariants håller.",
+    "repairPlanTitle": "Säkra nästa åtgärder",
+    "repairPlanDescription": "Detta är skrivskyddade rekommendationer från invariantkontrollen. UV Fleet kör inte någon generell reparation automatiskt.",
+    "noRepairActions": "Inga reparationsåtgärder föreslås just nu.",
+    "confirmationRequired": "Manuell bekräftelse krävs",
+    "noConfirmationRequired": "Ingen bekräftelse krävs",
+    "runtimeSafe": "Ändringar bevisat säkra",
+    "runtimeBlocked": "Ändringar blockerade"
   },
   "readState": {
     "refreshing": "Hämtar senaste data…",

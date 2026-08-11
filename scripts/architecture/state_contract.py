@@ -136,3 +136,9 @@ def check_typed_state_contract() -> list[Violation]:
     violations.extend(check_nullable_value_contract())
     violations.extend(check_machine_value_sentinels())
     return violations
+
+ARCHITECTURE_HELPERS = {
+    "check_local_state_semantics",
+    "check_nullable_value_contract",
+    "check_machine_value_sentinels",
+}

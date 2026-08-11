@@ -6,8 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from uv_fleet import __version__
-from uv_fleet.api.routes import capabilities, filesystem, fleet, health, locations, privacy, repositories, workflows
-from uv_fleet.api.dependencies import run_execution_supervisor, workflow_scheduler
+from uv_fleet.api.routes import capabilities, filesystem, fleet, health, locations, privacy, recovery, repositories, workflows
+from uv_fleet.api.dependencies import application
 from uv_fleet.api.errors import (
     common_error_responses,
     domain_exception_handler,
@@ -22,13 +22,12 @@ from uv_fleet.api.ui import mount_built_ui
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    scheduler = workflow_scheduler()
-    scheduler.start()
+    runtime = application()
+    runtime.start_background()
     try:
         yield
     finally:
-        scheduler.stop()
-        run_execution_supervisor().shutdown(wait=False)
+        runtime.shutdown(wait_for_runs=False)
 
 
 def create_app() -> FastAPI:
@@ -58,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(repositories.router, prefix="/api", responses=common_error_responses())
     app.include_router(fleet.router, prefix="/api", responses=common_error_responses())
     app.include_router(workflows.router, prefix="/api", responses=common_error_responses())
+    app.include_router(recovery.router, prefix="/api", responses=common_error_responses())
     mount_built_ui(app)
     return app
 

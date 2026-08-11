@@ -65,7 +65,26 @@ export function RunDetail({ detail, summary, actionsDisabled, onRunAgain }: RunD
         {run.target ? <div><dt>{t("history.target")}</dt><dd>{targetLabel(run.target)}</dd></div> : null}
       </dl>
 
-      {run.error ? <div className="history-alert"><strong>{t("history.runError")}</strong><span>{run.error}</span></div> : null}
+      {run.failure ? (
+        <div className="history-alert">
+          <strong>{t("history.runError")}</strong>
+          <span>{run.failure.message}</span>
+          <small>{run.failure.code} · {run.failure.stage}</small>
+          {(run.failure.attempts ?? []).length > 0 ? (
+            <>
+              <strong>{t("history.recoveryAttempts")}</strong>
+              <ul>
+                {(run.failure.attempts ?? []).map((attempt) => (
+                  <li key={attempt.operation_id}>
+                    <code>{attempt.repository_id}</code> · <code>{attempt.operation_id}</code>
+                  </li>
+                ))}
+              </ul>
+              <small>{t("history.inspectBeforeRetry")}</small>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {run.action !== OperationActionValue.PREPARE_REVIEW && run.action !== OperationActionValue.ADOPT_UV ? (
         <div className="run-detail-actions">

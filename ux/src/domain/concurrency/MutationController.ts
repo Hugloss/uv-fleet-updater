@@ -1,7 +1,7 @@
 import { CausalityClock, type CausalityRevision } from "@/domain/concurrency/CausalityClock";
 import { ConcurrencyGeneration } from "@/domain/concurrency/ConcurrencyGeneration";
 
-export type MutationScope = "fleet-run" | "locations" | "repositories" | "workflows";
+export type MutationScope = "fleet-run" | "locations" | "repositories" | "workflows" | "recovery";
 
 export interface MutationToken {
   readonly id: number;

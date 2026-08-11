@@ -1,6 +1,8 @@
 # Code tour
 
-UV Fleet separates **admission**, **fleet lifecycle**, **one-repository execution**, **facts**, and **read models**.
+UV Fleet separates **process composition**, **admission**, **fleet lifecycle**, **one-repository execution**, **facts**, and **read models**.
+
+`src/uv_fleet/application.py::ApplicationRuntime` is the only process composition root. FastAPI dependency functions resolve its fields; stateful CLI commands build the same runtime and close it. Developer architecture/capability introspection remains state-free.
 
 ## Write path
 
@@ -21,9 +23,11 @@ core/capability_registry.py      registry composition/resolution
   ↓
 runtime/execution/run_supervisor.py  owned background task lifecycle
   ↓
-services/capability_executor.py  typed adapter + owner re-check + commit
+services/capability_executor.py  typed adapter resolution + execution
   ↓
-engine / recipe / campaign / migration adapter
+engine / recipe / focused campaign / migration adapter
+  ↓
+runtime/execution/commit_boundary.py owner re-check + guarded commit
   ↓
 runtime/journal.py               immutable fact commit
 ```
@@ -36,9 +40,11 @@ Ownership:
 - FleetService: capture the durable state cut and delegate admission;
 - FleetTargetSelector/FleetCapabilityAdmission: which repositories may run and why;
 - Capability Registry: one immutable definition for metadata, runner, selector, prerequisites and invalidation policy;
-- CapabilityExecutor: invoke one typed adapter, re-prove execution ownership, then commit its report;
-- engine/adapters: external Git/uv effects;
-- Journal: immutable durable operation/run facts.
+- CapabilityExecutor: invoke one typed adapter and pass its result to the guarded commit boundary;
+- ExecutionCommitBoundary: re-prove execution ownership immediately before the Journal commit;
+- engine/adapters: external Git/uv effects; `CampaignRunner` is only a thin router to focused Python/group/review owners;
+- Journal: immutable durable operation/run facts; failed asynchronous runs persist `FleetRunFailure`, not an exception string.
+- WorkflowScheduler: runtime-owned non-daemon periodic worker; WorkflowService contains no threading lifecycle.
 
 ## Read path
 
@@ -48,9 +54,7 @@ SQLite
 LocalStateReadView
   ↓
 JournalReadView
-  ↓ request-local indexed/folded cut
-JournalProjectionContext
-  ↓
+  ↓ integrity-verified immutable cut with private indexes/folds
 core/projections/*
   ↓
 FleetSnapshot / product projections
@@ -58,13 +62,15 @@ FleetSnapshot / product projections
 FastAPI
   ↓
 ApiClientProvider + runtime contracts
+  -> createApiClient endpoint map
+  -> httpTransport / mutationTransport policy owners
   ↓
 focused feature hooks
   ↓
 app page composition
 ```
 
-A projection is not another store. It is a pure answer derived from one pinned database cut.
+A projection is not another store. It is a pure answer derived from one pinned database cut. `JournalReadView` may reuse a previously verified immutable cut only while its revision/head/file signature remains current.
 
 ## Where should my change go?
 

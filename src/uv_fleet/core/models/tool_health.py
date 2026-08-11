@@ -1,6 +1,8 @@
 from pydantic import BaseModel
 
 from uv_fleet.core.vocabulary import SystemHealthStatus, ToolHealthReason, ToolStatus
+from uv_fleet.core.models.runtime_safety import RuntimeSafetyProof
+from uv_fleet.core.models.background import BackgroundFailure
 
 
 class ToolHealth(BaseModel):
@@ -15,3 +17,5 @@ class ToolHealth(BaseModel):
 class SystemHealth(BaseModel):
     status: SystemHealthStatus
     tools: list[ToolHealth]
+    runtime_safety: RuntimeSafetyProof
+    background_failures: list[BackgroundFailure]

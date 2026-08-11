@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tests.helpers import make_operation_report
+from tests.factories.operation_reports import make_operation_report
 from uv_fleet.core.identity import stable_id
 from uv_fleet.core.vocabulary import (
     IndexPolicy,

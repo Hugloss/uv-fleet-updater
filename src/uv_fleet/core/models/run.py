@@ -2,14 +2,18 @@ from __future__ import annotations
 
 from pydantic import AwareDatetime, BaseModel, Field, computed_field, model_validator
 
+from uv_fleet.core.errors import ErrorKind, FleetDomainError
 from uv_fleet.core.vocabulary import (
     FleetRunEventType,
+    FleetRunFailureStage,
     FleetRunOutcome,
     FleetRunStatus,
     OperationAction,
     Verdict,
 )
 from uv_fleet.core.models.operation import OperationReport
+from uv_fleet.core.models.provenance import RepositoryStateFingerprint
+from uv_fleet.core.models.reconciliation import RepositoryReconciliation
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.capability_registry import validate_operation_intent
 from uv_fleet.core.models.target import OperationTarget
@@ -37,6 +41,108 @@ class FleetRunProgress(BaseModel):
         return self
 
 
+class RepositoryAttemptReference(BaseModel):
+    """Durable identity and evidence for one repository attempt needing recovery inspection."""
+
+    repository_id: str = Field(min_length=1)
+    operation_id: str = Field(min_length=1)
+    baseline: RepositoryStateFingerprint
+    reconciliation: RepositoryReconciliation | None = None
+
+
+class FleetRunFailure(BaseModel):
+    """Structured durable failure fact for asynchronous fleet-run terminalization."""
+
+    code: str = Field(min_length=1)
+    kind: ErrorKind
+    retryable: bool = False
+    stage: FleetRunFailureStage
+    message: str = Field(min_length=1)
+    attempts: list[RepositoryAttemptReference] = Field(default_factory=list)
+
+    @classmethod
+    def from_exception(
+        cls,
+        error: BaseException,
+        *,
+        stage: FleetRunFailureStage,
+    ) -> "FleetRunFailure":
+        if isinstance(error, FleetDomainError):
+            return cls(
+                code=error.code,
+                kind=error.kind,
+                retryable=error.retryable,
+                stage=stage,
+                message=str(error) or error.code,
+            )
+        return cls(
+            code="UNEXPECTED_RUN_FAILURE",
+            kind=ErrorKind.INTERNAL,
+            retryable=False,
+            stage=stage,
+            message=str(error) or error.__class__.__name__,
+        )
+
+    @classmethod
+    def recovery(cls, message: str) -> "FleetRunFailure":
+        return cls(
+            code="RUN_INTERRUPTED_BY_RESTART",
+            kind=ErrorKind.CONFLICT,
+            retryable=True,
+            stage=FleetRunFailureStage.RECOVERY,
+            message=message,
+        )
+
+    @classmethod
+    def uncertain_repository_effects(
+        cls,
+        attempts: list[RepositoryAttemptReference],
+    ) -> "FleetRunFailure":
+        count = len(attempts)
+        noun = "attempt" if count == 1 else "attempts"
+        return cls(
+            code="REPOSITORY_EFFECT_OUTCOME_UNKNOWN",
+            kind=ErrorKind.CONFLICT,
+            retryable=False,
+            stage=FleetRunFailureStage.RECOVERY,
+            message=(
+                f"Application restarted with {count} repository {noun} that started but did not "
+                "durably commit a result; automatic replay is blocked until the repositories are inspected"
+            ),
+            attempts=attempts,
+        )
+
+    @classmethod
+    def partial_recovery(cls, *, completed: int, total: int) -> "FleetRunFailure":
+        return cls(
+            code="RUN_PARTIALLY_COMMITTED_BY_RESTART",
+            kind=ErrorKind.CONFLICT,
+            retryable=False,
+            stage=FleetRunFailureStage.RECOVERY,
+            message=(
+                f"Application restarted after {completed} of {total} repository operations were "
+                "durably committed; automatic whole-run replay is blocked to avoid repeating effects"
+            ),
+        )
+
+    @classmethod
+    def confirmed_not_applied(
+        cls,
+        attempts: list[RepositoryAttemptReference],
+    ) -> "FleetRunFailure":
+        return cls(
+            code="REPOSITORY_EFFECT_CONFIRMED_NOT_APPLIED",
+            kind=ErrorKind.CONFLICT,
+            retryable=True,
+            stage=FleetRunFailureStage.RECOVERY,
+            message=(
+                "Restart reconciliation confirmed that the interrupted repository effect was not "
+                "applied; a replacement run may be started safely"
+            ),
+            attempts=attempts,
+        )
+
+
 class FleetRunState(BaseModel):
     """Read model projected from one canonical fleet-run event stream."""
 
@@ -50,7 +156,7 @@ class FleetRunState(BaseModel):
     cancel_requested_at: AwareDatetime | None = None
     finished_at: AwareDatetime | None = None
     progress: FleetRunProgress
-    error: str | None = None
+    failure: FleetRunFailure | None = None
 
     @model_validator(mode="after")
     def validate_target_action(self) -> "FleetRunState":
@@ -72,20 +178,20 @@ class FleetRunState(BaseModel):
     @model_validator(mode="after")
     def validate_status_projection(self) -> "FleetRunState":
         if self.status is FleetRunStatus.QUEUED:
-            if any((self.started_at, self.cancel_requested_at, self.finished_at, self.error)):
+            if any((self.started_at, self.cancel_requested_at, self.finished_at, self.failure)):
                 raise ValueError("Queued fleet run state cannot contain lifecycle terminal fields")
             if self.progress.completed != 0:
                 raise ValueError("Queued fleet run state cannot contain completed work")
         elif self.status is FleetRunStatus.RUNNING:
-            if self.started_at is None or any((self.cancel_requested_at, self.finished_at, self.error)):
+            if self.started_at is None or any((self.cancel_requested_at, self.finished_at, self.failure)):
                 raise ValueError("Running fleet run state requires started_at only")
         elif self.status is FleetRunStatus.CANCELLING:
             if self.cancel_requested_at is None:
                 raise ValueError("Cancelling fleet run state requires a cancellation timestamp")
-            if self.finished_at is not None or self.error is not None:
+            if self.finished_at is not None or self.failure is not None:
                 raise ValueError("Cancelling fleet run state cannot be terminal or failed")
         elif self.status is FleetRunStatus.COMPLETED:
-            if self.started_at is None or self.finished_at is None or self.error is not None:
+            if self.started_at is None or self.finished_at is None or self.failure is not None:
                 raise ValueError("Completed fleet run state requires start/finish and no error")
             if self.cancel_requested_at is not None:
                 raise ValueError("Completed fleet run state cannot contain a cancellation request")
@@ -94,9 +200,9 @@ class FleetRunState(BaseModel):
         elif self.status is FleetRunStatus.CANCELLED:
             if self.cancel_requested_at is None or self.finished_at is None:
                 raise ValueError("Cancelled fleet run state requires cancel/finish timestamps")
-            if self.error is not None:
+            if self.failure is not None:
                 raise ValueError("Cancelled fleet run state cannot contain an error")
-        elif self.finished_at is None or self.error is None:
+        elif self.finished_at is None or self.failure is None:
             raise ValueError("Failed fleet run state requires finished_at and error")
         return self
 
@@ -166,7 +272,7 @@ class FleetRunDetail(BaseModel):
 class FleetRunHistoryItem(BaseModel):
     """Compact durable-history projection; full operation reports stay in FleetRunDetail."""
 
-    queued_revision: int = Field(ge=1)
+    admitted_revision: int = Field(ge=1)
     run: FleetRunState
 
     @computed_field
@@ -184,7 +290,7 @@ class FleetRunHistoryPage(BaseModel):
 
     @model_validator(mode="after")
     def validate_history_order(self) -> "FleetRunHistoryPage":
-        revisions = [item.queued_revision for item in self.items]
+        revisions = [item.admitted_revision for item in self.items]
         if revisions != sorted(revisions, reverse=True) or len(revisions) != len(set(revisions)):
             raise ValueError("Fleet run history items must have unique descending queued revisions")
         if any(revision > self.journal_revision for revision in revisions):
@@ -207,7 +313,8 @@ class FleetRunEvent(BaseModel):
     targets: list[RepositoryIdentity] | None = None
     repository_id: str | None = None
     operation_id: str | None = None
-    error: str | None = None
+    baseline: RepositoryStateFingerprint | None = None
+    failure: FleetRunFailure | None = None
 
     @model_validator(mode="after")
     def validate_event_payload(self) -> "FleetRunEvent":
@@ -217,32 +324,31 @@ class FleetRunEvent(BaseModel):
             "targets": self.targets is not None,
             "repository_id": self.repository_id is not None,
             "operation_id": self.operation_id is not None,
-            "error": self.error is not None,
+            "baseline": self.baseline is not None,
+            "failure": self.failure is not None,
         }
         required = {
-            FleetRunEventType.RUN_QUEUED: {"action"} | ({"target"} if self.target is not None else set()),
-            FleetRunEventType.TARGETS_CAPTURED: {"targets"},
+            FleetRunEventType.RUN_ADMITTED: {"action", "targets"} | ({"target"} if self.target is not None else set()),
             FleetRunEventType.RUN_STARTED: set(),
-            FleetRunEventType.REPOSITORY_STARTED: {"repository_id"},
+            FleetRunEventType.REPOSITORY_CLAIMED: {"repository_id", "operation_id", "baseline"},
+            FleetRunEventType.REPOSITORY_EFFECT_STARTED: {"repository_id", "operation_id"},
             FleetRunEventType.REPOSITORY_COMPLETED: {"operation_id"},
             FleetRunEventType.RUN_CANCEL_REQUESTED: set(),
             FleetRunEventType.RUN_COMPLETED: set(),
             FleetRunEventType.RUN_CANCELLED: set(),
-            FleetRunEventType.RUN_FAILED: {"error"},
+            FleetRunEventType.RUN_FAILED: {"failure"},
         }[self.event_type]
         actual = {name for name, exists in present.items() if exists}
         if actual != required:
             raise ValueError(
                 f"{self.event_type.value} event payload must contain exactly {sorted(required)}"
             )
-        if self.event_type is FleetRunEventType.RUN_QUEUED and self.action is not None:
+        if self.event_type is FleetRunEventType.RUN_ADMITTED and self.action is not None:
             validate_operation_intent(self.action, self.target)
-        if self.error is not None and not self.error.strip():
-            raise ValueError("RUN_FAILED event error cannot be empty")
         if self.targets is not None:
             ids = [target.repository_id for target in self.targets]
             if len(ids) != len(set(ids)):
-                raise ValueError("TARGETS_CAPTURED event targets must be unique")
+                raise ValueError("RUN_ADMITTED event targets must be unique")
         return self
 
 

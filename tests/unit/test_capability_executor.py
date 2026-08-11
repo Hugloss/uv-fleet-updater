@@ -1,6 +1,9 @@
+from tests.factories.runtime_safety import proven_runtime_safety
 from pathlib import Path
 
 import pytest
+
+from tests.factories.repository_state import baseline_for
 
 from uv_fleet.core.models.explanation import ReasonCode
 from uv_fleet.core.models.operation import OperationExecution, OperationReport
@@ -9,9 +12,10 @@ from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.vocabulary import ExecutionStatus, OperationAction, Verdict
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.execution import ExecutionCoordinator
+from uv_fleet.runtime.direct_attempts import DirectOperationAttemptStore
 from uv_fleet.runtime.journal import Journal
 from uv_fleet.services.capability_executor import CapabilityExecutor
-from tests.support import FixedCapabilityAdapterResolver, RunnerAdapterStub
+from tests.fakes.capability_adapters import FixedCapabilityAdapterResolver, RunnerAdapterStub
 
 
 class FakeRunner:
@@ -40,7 +44,7 @@ class FakeRunner:
 def _executor(database: LocalDatabase, journal: Journal) -> tuple[ExecutionCoordinator, CapabilityExecutor]:
     execution = ExecutionCoordinator.for_database(database)
     adapter = RunnerAdapterStub(FakeRunner())
-    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter))
+    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter), direct_attempts=DirectOperationAttemptStore(database), runtime_safety=proven_runtime_safety(database))
     return execution, executor
 
 
@@ -65,11 +69,11 @@ def test_capability_executor_atomically_commits_fleet_result(tmp_path: Path) -> 
     execution, executor = _executor(database, journal)
     repository = tmp_path / "repo"
     identity = RepositoryIdentity(name=repository.name, path=repository)
-    ticket = execution.reserve_fleet("fleet-123")
-    journal.create_run("fleet-123", OperationAction.PLAN)
-    journal.capture_targets("fleet-123", [identity])
+    ticket = execution.reserve_fleet_with("fleet-123", expected_state_revision=database.state_revision(), mutate=lambda _connection: None)[0]
+    journal.admit_run("fleet-123", OperationAction.PLAN, [identity])
     journal.start_run("fleet-123")
-    journal.start_repository("fleet-123", identity.repository_id)
+    operation_id = journal.claim_repository("fleet-123", identity.repository_id, baseline=baseline_for(identity))
+    journal.start_repository_effect("fleet-123", identity.repository_id, operation_id)
 
     with execution.activate(ticket) as session:
         result = executor.run_fleet(
@@ -113,7 +117,7 @@ def test_executor_rechecks_lease_after_adapter_before_journal_commit(tmp_path: P
             return OperationExecution(returncode=0, stdout="ok", stderr="", report=report)
 
     adapter = LeaseDestroyingAdapter()
-    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter))
+    executor = CapabilityExecutor(journal, execution, FixedCapabilityAdapterResolver(adapter), direct_attempts=DirectOperationAttemptStore(database), runtime_safety=proven_runtime_safety(database))
 
     with pytest.raises(OwnershipLost):
         executor.run_direct(tmp_path / "repo", OperationAction.PLAN)

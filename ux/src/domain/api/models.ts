@@ -58,3 +58,10 @@ export type FleetRepository = components["schemas"]["FleetRepository"];
 export type FleetSummary = components["schemas"]["FleetSummary"];
 export type FleetSnapshot = components["schemas"]["FleetSnapshot"];
 export type RepositoryCatalogEntry = components["schemas"]["RepositoryCatalogEntry"];
+
+export type ReconciliationOutcome = components["schemas"]["ReconciliationOutcome"];
+export type RepositoryReconciliation = components["schemas"]["RepositoryReconciliation"];
+export type DirectOperationAttempt = components["schemas"]["DirectOperationAttempt"];
+export type InvariantAudit = components["schemas"]["InvariantAudit"];
+export type RepairPlan = components["schemas"]["RepairPlan"];
+export type RecoveryStatus = components["schemas"]["RecoveryStatus"];

@@ -6,7 +6,7 @@ from uv_fleet.core.time import utc_now
 from uv_fleet.core.vocabulary import AuditState, CheckState, ExecutionStatus, FleetScope, ValidationState, Verdict
 from uv_fleet.engine.context import OperationContext
 from uv_fleet.engine.git import fingerprint
-from uv_fleet.engine.operations.common import validate_repository
+from uv_fleet.engine.operations.validation import validate_repository
 from uv_fleet.engine.project import policy_snapshot
 from uv_fleet.engine.reporting import execution, provenance
 

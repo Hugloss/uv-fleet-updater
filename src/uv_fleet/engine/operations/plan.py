@@ -16,7 +16,7 @@ from uv_fleet.core.vocabulary import (
 )
 from uv_fleet.engine.context import OperationContext
 from uv_fleet.engine.git import fingerprint, worktree_state
-from uv_fleet.engine.operations.common import command
+from uv_fleet.engine.operations.command_execution import run_operation_command
 from uv_fleet.engine.project import policy_snapshot
 from uv_fleet.engine.reporting import execution, provenance
 
@@ -29,7 +29,7 @@ def run(context: OperationContext):
     if isinstance(context.target, DependencyTarget):
         argv = ["uv", "lock", "--upgrade-package", context.target.package]
     argv.append("--dry-run")
-    result = command(
+    result = run_operation_command(
         context.repository,
         *argv,
         timeout=context.timeout_seconds,

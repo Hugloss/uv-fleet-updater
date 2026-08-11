@@ -23,6 +23,8 @@ import type {
   WorkflowCreate,
   WorkflowDefinition,
   WorkflowExecution,
+  RecoveryStatus,
+  DirectOperationAttempt,
 } from "@/domain/api/models";
 import type { WriteCommandResult } from "@/domain/mutations/WriteCommandResult";
 
@@ -64,4 +66,7 @@ export interface ApiClient {
   browse(path?: string, options?: ReadRequestOptions): Promise<BrowseResult>;
   addLocation(path: string): Promise<WriteCommandResult<LocationsResponse>>;
   removeLocation(path: string): Promise<WriteCommandResult<LocationsResponse>>;
+  recoveryStatus(options?: ReadRequestOptions): Promise<RecoveryStatus>;
+  reconcileDirectAttempt(operationId: string): Promise<WriteCommandResult<DirectOperationAttempt>>;
+  acknowledgeDirectAttempt(operationId: string, note: string): Promise<WriteCommandResult<DirectOperationAttempt>>;
 }

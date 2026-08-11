@@ -18,7 +18,8 @@ export type ReadScope =
   | "python-campaign"
   | "dependency-group-campaign"
   | "fleet-run-events"
-  | "fleet-run-detail";
+  | "fleet-run-detail"
+  | "recovery";
 
 export interface ReadToken {
   readonly id: number;

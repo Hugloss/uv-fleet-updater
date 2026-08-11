@@ -1,6 +1,8 @@
 from uv_fleet.core.vocabulary.system import ToolStatus
 from uv_fleet.core.vocabulary.system import ToolHealthReason
 from uv_fleet.core.vocabulary.system import SystemHealthStatus
+from uv_fleet.core.vocabulary.system import RuntimeSafetyStatus
+from uv_fleet.core.vocabulary.system import BackgroundFailureStage
 from uv_fleet.core.vocabulary.recipe import UvRecipeId
 from uv_fleet.core.vocabulary.recipe import CommandSafety
 from uv_fleet.core.vocabulary.migration import MigrationMode
@@ -9,6 +11,7 @@ from uv_fleet.core.vocabulary.migration import MigrationReadiness
 from uv_fleet.core.vocabulary.campaign import PythonCampaignMode
 from uv_fleet.core.vocabulary.workflow import WorkflowExecutionStatus
 from uv_fleet.core.vocabulary.workflow import WorkflowHealthChange
+from uv_fleet.core.vocabulary.workflow import WorkflowFailureStage
 from uv_fleet.core.vocabulary.fleet import FleetScope
 from uv_fleet.core.vocabulary.fleet import FleetVerdict
 from uv_fleet.core.vocabulary.fleet import ResultFreshness
@@ -27,9 +30,13 @@ from uv_fleet.core.vocabulary.operation import CheckState
 from uv_fleet.core.vocabulary.operation import ValidationState
 from uv_fleet.core.vocabulary.operation import AuditState
 from uv_fleet.core.vocabulary.operation import DeferredCheck
+from uv_fleet.core.vocabulary.operation import DirectAttemptStatus
+from uv_fleet.core.vocabulary.operation import ReconciliationOutcome
 from uv_fleet.core.vocabulary.run import FleetRunStatus
 from uv_fleet.core.vocabulary.run import FleetRunOutcome
 from uv_fleet.core.vocabulary.run import FleetRunEventType
+from uv_fleet.core.vocabulary.run import FleetRunFailureStage
+from uv_fleet.core.vocabulary.run import FleetRunTerminalIntent
 from uv_fleet.core.vocabulary.readiness import ReadinessCheckState
 from uv_fleet.core.vocabulary.readiness import LockPresenceState
 from uv_fleet.core.vocabulary.readiness import PythonPinReadiness
@@ -53,6 +60,8 @@ __all__ = [
     "ToolStatus",
     "ToolHealthReason",
     "SystemHealthStatus",
+    "RuntimeSafetyStatus",
+    "BackgroundFailureStage",
     "UvRecipeId",
     "CommandSafety",
     "MigrationMode",
@@ -61,6 +70,7 @@ __all__ = [
     "PythonCampaignMode",
     "WorkflowExecutionStatus",
     "WorkflowHealthChange",
+    "WorkflowFailureStage",
     "FleetScope",
     "FleetVerdict",
     "ResultFreshness",
@@ -79,9 +89,13 @@ __all__ = [
     "ValidationState",
     "AuditState",
     "DeferredCheck",
+    "DirectAttemptStatus",
+    "ReconciliationOutcome",
     "FleetRunStatus",
     "FleetRunOutcome",
     "FleetRunEventType",
+    "FleetRunFailureStage",
+    "FleetRunTerminalIntent",
     "ReadinessCheckState",
     "LockPresenceState",
     "PythonPinReadiness",

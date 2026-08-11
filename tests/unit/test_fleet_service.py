@@ -1,5 +1,5 @@
 from __future__ import annotations
-from tests.support import fleet_stack
+from tests.factories.runtime_stack import fleet_stack
 
 import time
 from pathlib import Path

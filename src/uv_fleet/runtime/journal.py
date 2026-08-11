@@ -1,29 +1,26 @@
 from __future__ import annotations
 
 import sqlite3
+
+from uv_fleet.core.identity import repository_attempt_operation_id
 from pathlib import Path
 
-from uv_fleet.core.errors import JournalConflict
-from uv_fleet.core.vocabulary import FleetRunEventType, OperationAction
+from uv_fleet.core.errors import InvalidRunTransition, JournalConflict
+from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, FleetRunTerminalIntent, OperationAction
 from uv_fleet.core.models.operation import OperationReport
+from uv_fleet.core.models.provenance import RepositoryStateFingerprint
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget
-from uv_fleet.core.models.run import FleetRunEvent, FleetRunEventBatch, FleetRunState
+from uv_fleet.core.models.run import FleetRunEvent, FleetRunEventBatch, FleetRunFailure, FleetRunState
 from uv_fleet.core.run_projection import project_fleet_run
-from uv_fleet.core.time import utc_now
 from uv_fleet.runtime.database import LocalDatabase
-from uv_fleet.runtime.journal_facts import (
-    JournalEntry,
-)
-from uv_fleet.runtime.journal_codec import GENESIS_HASH, JournalFactCodec
-from uv_fleet.runtime.journal_projection_context import JournalProjectionContext
-from uv_fleet.runtime.journal_view import (
-    CurrentOperation,
-    JournalReadView,
-    active_run_state,
-    events,
+from uv_fleet.runtime.journal_view import CurrentOperation, JournalReadView
+from uv_fleet.runtime.journal_store import JournalFactStore
+from uv_fleet.runtime.journal_projection import (
+    active_run as active_run_state,
     operation,
-    project,
+    project_run as project,
+    run_events as events,
 )
 
 
@@ -32,21 +29,30 @@ class Journal:
 
     def __init__(self, database: LocalDatabase) -> None:
         self._database = database
+        self._facts = JournalFactStore(database)
 
     def read_view(self) -> JournalReadView:
         with self._database.transaction() as connection:
-            return read_journal_view(connection, self._database.session_id)
+            return self.read_view_from_connection(connection)
+
+    def read_view_from_connection(self, connection: sqlite3.Connection) -> JournalReadView:
+        return self._facts.read_view(connection)
 
     def commit_operation(self, report: OperationReport) -> None:
         canonical = report.model_copy(deep=True)
         operation_id = canonical.provenance.operation_id
         with self._database.transaction(write=True) as connection:
-            entries = load_entries(connection)
-            if operation(entries, operation_id) is not None:
-                raise JournalConflict(f"Operation already exists in journal: {operation_id}")
+            entries = self._facts.load_entries(connection)
+            existing = operation(entries, operation_id)
+            if existing is not None:
+                if existing == canonical:
+                    return
+                raise JournalConflict(
+                    f"Operation identity {operation_id} is already bound to another report"
+                )
             fleet_run_id = canonical.provenance.fleet_run_id
             if fleet_run_id is None:
-                self._append(connection, report=canonical)
+                self._facts.append(connection, report=canonical)
                 return
             run_events = events(entries, fleet_run_id)
             candidate = FleetRunEvent(
@@ -62,7 +68,7 @@ class Journal:
                 return operation(entries, candidate_id)
 
             project_fleet_run([*run_events, candidate], resolver)
-            self._append(connection, report=canonical, event=candidate)
+            self._facts.append(connection, report=canonical, event=candidate)
 
     def operation(self, operation_id: str) -> OperationReport | None:
         return self.read_view().operation(operation_id)
@@ -83,58 +89,126 @@ class Journal:
     ) -> list[OperationReport]:
         return self.read_view().history(repository, action=action)
 
-    def create_run(
-        self, fleet_run_id: str, action: OperationAction, target: OperationTarget | None = None
+    def admit_run(
+        self,
+        fleet_run_id: str,
+        action: OperationAction,
+        targets: list[RepositoryIdentity],
+        target: OperationTarget | None = None,
     ) -> FleetRunState:
+        """Commit run identity, operation intent and immutable targets as one durable fact."""
         with self._database.transaction(write=True) as connection:
-            entries = load_entries(connection)
-            active = active_run_state(entries)
-            if active is not None:
-                raise JournalConflict(
-                    f"Fleet run {active.fleet_run_id} ({active.action.value}) is already "
-                    f"{active.status.value.lower()}"
-                )
-            if events(entries, fleet_run_id, required=False):
-                raise JournalConflict(f"Fleet run already exists: {fleet_run_id}")
-            event = FleetRunEvent(
-                sequence=1,
-                fleet_run_id=fleet_run_id,
-                event_type=FleetRunEventType.RUN_QUEUED,
-                action=action,
-                target=target,
-            )
-            state = project(entries, [event])
-            self._append(connection, event=event)
-            return state
+            return self.admit_run_in(connection, fleet_run_id, action, targets, target)
 
-    def capture_targets(self, fleet_run_id: str, targets: list[RepositoryIdentity]) -> FleetRunState:
-        return self._append_run_event(
-            fleet_run_id,
-            FleetRunEventType.TARGETS_CAPTURED,
+    def admit_run_in(
+        self,
+        connection: sqlite3.Connection,
+        fleet_run_id: str,
+        action: OperationAction,
+        targets: list[RepositoryIdentity],
+        target: OperationTarget | None = None,
+    ) -> FleetRunState:
+        """Admit a FleetRun inside the caller's atomic execution-admission transaction."""
+        entries = self._facts.load_entries(connection)
+        active = active_run_state(entries)
+        if active is not None:
+            raise JournalConflict(
+                f"Fleet run {active.fleet_run_id} ({active.action.value}) is already "
+                f"{active.status.value.lower()}"
+            )
+        if events(entries, fleet_run_id, required=False):
+            raise JournalConflict(f"Fleet run already exists: {fleet_run_id}")
+        admitted = FleetRunEvent(
+            sequence=1,
+            fleet_run_id=fleet_run_id,
+            event_type=FleetRunEventType.RUN_ADMITTED,
+            action=action,
+            target=target,
             targets=targets,
         )
+        state = project(entries, [admitted])
+        self._facts.append(connection, event=admitted)
+        return state
 
     def start_run(self, fleet_run_id: str) -> FleetRunState:
         return self._append_run_event(fleet_run_id, FleetRunEventType.RUN_STARTED)
 
-    def start_repository(self, fleet_run_id: str, repository_id: str) -> None:
+    def claim_repository(
+        self,
+        fleet_run_id: str,
+        repository_id: str,
+        *,
+        baseline: RepositoryStateFingerprint,
+    ) -> str:
+        """Durably bind repository, operation identity and baseline before any external effect."""
+        operation_id = repository_attempt_operation_id(fleet_run_id, repository_id)
         self._append_run_event(
             fleet_run_id,
-            FleetRunEventType.REPOSITORY_STARTED,
+            FleetRunEventType.REPOSITORY_CLAIMED,
             repository_id=repository_id,
+            operation_id=operation_id,
+            baseline=baseline,
+        )
+        return operation_id
+
+    def start_repository_effect(
+        self,
+        fleet_run_id: str,
+        repository_id: str,
+        operation_id: str,
+    ) -> FleetRunState:
+        """Cross the durable effect boundary only after cancellation/state preconditions pass."""
+        return self._append_run_event(
+            fleet_run_id,
+            FleetRunEventType.REPOSITORY_EFFECT_STARTED,
+            repository_id=repository_id,
+            operation_id=operation_id,
         )
 
-    def request_cancel(self, fleet_run_id: str) -> FleetRunState:
-        return self._append_run_event(fleet_run_id, FleetRunEventType.RUN_CANCEL_REQUESTED)
+    def request_cancel_in(
+        self, connection: sqlite3.Connection, fleet_run_id: str
+    ) -> FleetRunState:
+        """Append the durable cancel request inside a caller-owned atomic transaction."""
+        return self._append_run_event_in(
+            connection, fleet_run_id, FleetRunEventType.RUN_CANCEL_REQUESTED
+        )
 
-    def complete_run(self, fleet_run_id: str) -> FleetRunState:
-        return self._append_run_event(fleet_run_id, FleetRunEventType.RUN_COMPLETED)
-
-    def cancel_run(self, fleet_run_id: str) -> FleetRunState:
-        return self._append_run_event(fleet_run_id, FleetRunEventType.RUN_CANCELLED)
-
-    def fail_run(self, fleet_run_id: str, error: str) -> FleetRunState:
-        return self._append_run_event(fleet_run_id, FleetRunEventType.RUN_FAILED, error=error)
+    def terminalize_run(
+        self,
+        fleet_run_id: str,
+        intent: FleetRunTerminalIntent,
+        failure: FleetRunFailure | None = None,
+    ) -> FleetRunState:
+        """Serialize competing completion/cancellation/failure intents in one Journal transaction."""
+        with self._database.transaction(write=True) as connection:
+            entries = self._facts.load_entries(connection)
+            run_events = events(entries, fleet_run_id)
+            state = project(entries, run_events)
+            if state.status.terminal:
+                return state
+            if state.status is FleetRunStatus.CANCELLING:
+                event_type = FleetRunEventType.RUN_CANCELLED
+                payload: dict[str, object] = {}
+            elif intent is FleetRunTerminalIntent.COMPLETE:
+                event_type = FleetRunEventType.RUN_COMPLETED
+                payload = {}
+            elif intent is FleetRunTerminalIntent.CANCEL:
+                event_type = FleetRunEventType.RUN_CANCELLED
+                payload = {}
+            else:
+                if failure is None:
+                    raise InvalidRunTransition("Failed terminalization requires a structured failure")
+                event_type = FleetRunEventType.RUN_FAILED
+                payload = {"failure": failure}
+            candidate = FleetRunEvent(
+                sequence=len(run_events) + 1,
+                fleet_run_id=fleet_run_id,
+                event_type=event_type,
+                **payload,
+            )
+            terminal = project(entries, [*run_events, candidate])
+            self._facts.append(connection, event=candidate)
+            return terminal
 
     def active_run(self) -> FleetRunState | None:
         return self.read_view().active_run()
@@ -149,88 +223,23 @@ class Journal:
         **payload: object,
     ) -> FleetRunState:
         with self._database.transaction(write=True) as connection:
-            entries = load_entries(connection)
-            run_events = events(entries, fleet_run_id)
-            candidate = FleetRunEvent(
-                sequence=len(run_events) + 1,
-                fleet_run_id=fleet_run_id,
-                event_type=event_type,
-                **payload,
-            )
-            state = project(entries, [*run_events, candidate])
-            self._append(connection, event=candidate)
-            return state
+            return self._append_run_event_in(connection, fleet_run_id, event_type, **payload)
 
-    def _append(
+    def _append_run_event_in(
         self,
         connection: sqlite3.Connection,
-        *,
-        report: OperationReport | None = None,
-        event: FleetRunEvent | None = None,
-    ) -> None:
-        encoded = JournalFactCodec.encode(report=report, event=event)
-        row = connection.execute(
-            "SELECT fact_hash FROM journal_entries ORDER BY revision DESC LIMIT 1"
-        ).fetchone()
-        previous_hash = str(row["fact_hash"]) if row is not None else GENESIS_HASH
-        committed_at = utc_now().isoformat()
-        fact_hash = JournalFactCodec.hash_fact(
-            previous_hash=previous_hash,
-            session_id=self._database.session_id,
-            encoded=encoded,
-            committed_at=committed_at,
+        fleet_run_id: str,
+        event_type: FleetRunEventType,
+        **payload: object,
+    ) -> FleetRunState:
+        entries = self._facts.load_entries(connection)
+        run_events = events(entries, fleet_run_id)
+        candidate = FleetRunEvent(
+            sequence=len(run_events) + 1,
+            fleet_run_id=fleet_run_id,
+            event_type=event_type,
+            **payload,
         )
-        connection.execute(
-            """
-            INSERT INTO journal_entries(
-                session_id, kind, report_json, event_json, committed_at, previous_hash, fact_hash
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                self._database.session_id,
-                encoded.kind.value,
-                encoded.report_json,
-                encoded.event_json,
-                committed_at,
-                previous_hash,
-                fact_hash,
-            ),
-        )
-
-
-def load_entries(connection: sqlite3.Connection) -> list[JournalEntry]:
-    rows = connection.execute(
-        """
-        SELECT revision, session_id, kind, report_json, event_json,
-               committed_at, previous_hash, fact_hash
-        FROM journal_entries
-        ORDER BY revision
-        """
-    ).fetchall()
-    result: list[JournalEntry] = []
-    expected_previous_hash = GENESIS_HASH
-    for row in rows:
-        revision = int(row["revision"])
-        fact_hash = str(row["fact_hash"])
-        result.append(
-            JournalFactCodec.decode(
-                revision=revision,
-                session_id=str(row["session_id"]),
-                kind=str(row["kind"]),
-                report_json=str(row["report_json"]) if row["report_json"] is not None else None,
-                event_json=str(row["event_json"]) if row["event_json"] is not None else None,
-                committed_at=str(row["committed_at"]),
-                previous_hash=str(row["previous_hash"]),
-                fact_hash=fact_hash,
-                expected_previous_hash=expected_previous_hash,
-            )
-        )
-        expected_previous_hash = fact_hash
-    return result
-
-
-def read_journal_view(connection: sqlite3.Connection, session_id: str) -> JournalReadView:
-    entries = tuple(load_entries(connection))
-    revision = entries[-1].revision if entries else 0
-    projection = JournalProjectionContext.build(entries, session_id)
-    return JournalReadView(revision=revision, session_id=session_id, _projection=projection)
+        state = project(entries, [*run_events, candidate])
+        self._facts.append(connection, event=candidate)
+        return state

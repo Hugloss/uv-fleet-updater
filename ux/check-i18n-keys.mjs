@@ -30,6 +30,22 @@ const referenceName = localeNames[0];
 const reference = localeKeys.get(referenceName);
 const failures = [];
 
+const contracts = JSON.parse(fs.readFileSync(path.join(SRC, "domain", "api", "generated", "contracts.json"), "utf8"));
+const reasonCodes = contracts.ReasonCode?.enum ?? [];
+const explanationFields = ["what", "reason", "impact", "nextAction"];
+if (!Array.isArray(reasonCodes) || reasonCodes.length === 0) {
+  failures.push("generated API contracts expose no ReasonCode enum for explanation parity");
+} else {
+  for (const code of reasonCodes) {
+    for (const field of explanationFields) {
+      const key = `explanations.${code}.${field}`;
+      for (const [name, keys] of localeKeys) {
+        if (!keys.has(key)) failures.push(`${name}: missing ReasonCode explanation key ${key}`);
+      }
+    }
+  }
+}
+
 for (const [name, keys] of localeKeys) {
   for (const key of reference) if (!keys.has(key)) failures.push(`${name}: missing locale key ${key}`);
   for (const key of keys) if (!reference.has(key)) failures.push(`${name}: extra locale key ${key}`);

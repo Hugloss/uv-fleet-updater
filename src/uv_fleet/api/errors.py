@@ -8,32 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from uv_fleet.api.correlation import request_id
-from uv_fleet.core.errors import (
-    CapabilityUnavailable,
-    DatabaseSchemaMismatch,
-    DurableStateBusy,
-    ExecutionBusy,
-    FilesystemBrowseError,
-    FleetDomainError,
-    InvalidRequest,
-    InvalidRunTransition,
-    JournalCorruption,
-    JournalConflict,
-    LeaseLost,
-    LocationNotDirectory,
-    OperationCancelled,
-    OperationNotFound,
-    OperationSuperseded,
-    RepositoryNotManaged,
-    ResourceNotFound,
-    RunNotFound,
-    SecurityRunNotFound,
-    StateConflict,
-    StateMetadataMissing,
-    TargetSelectionError,
-    WorkflowExecutionActive,
-    WorkflowNotFound,
-)
+from uv_fleet.core.errors import ErrorKind, FleetDomainError
 
 
 class ApiErrorResponse(BaseModel):
@@ -50,6 +25,7 @@ def common_error_responses() -> dict[int | str, dict[str, object]]:
         404: {"model": ApiErrorResponse, "description": "Resource not found"},
         409: {"model": ApiErrorResponse, "description": "Current state conflicts with the request"},
         422: {"model": ApiErrorResponse, "description": "Request validation failed"},
+        500: {"model": ApiErrorResponse, "description": "Internal domain failure"},
     }
 
 
@@ -89,47 +65,12 @@ async def domain_exception_handler(request: Request, exc: FleetDomainError) -> J
 
 
 def _domain_status(exc: FleetDomainError) -> int:
-    if isinstance(
-        exc,
-        (
-            ResourceNotFound,
-            RunNotFound,
-            OperationNotFound,
-            RepositoryNotManaged,
-            WorkflowNotFound,
-            SecurityRunNotFound,
-        ),
-    ):
-        return 404
-    if isinstance(exc, (CapabilityUnavailable, InvalidRequest, LocationNotDirectory, FilesystemBrowseError)):
-        return 400
-    if isinstance(
-        exc,
-        (
-            StateConflict,
-            DurableStateBusy,
-            WorkflowExecutionActive,
-            InvalidRunTransition,
-            JournalConflict,
-            ExecutionBusy,
-    FilesystemBrowseError,
-            LeaseLost,
-            OperationCancelled,
-            OperationSuperseded,
-            TargetSelectionError,
-        ),
-    ):
-        return 409
-    if isinstance(exc, (JournalCorruption, DatabaseSchemaMismatch, StateMetadataMissing)):
-        return 500
-    return 400
-
-
-def problem(code: str, message: str, *, status_code: int, retryable: bool = False) -> HTTPException:
-    return HTTPException(
-        status_code=status_code,
-        detail=ApiErrorResponse(code=code, message=message, retryable=retryable).model_dump(mode="json"),
-    )
+    return {
+        ErrorKind.INVALID_REQUEST: 400,
+        ErrorKind.NOT_FOUND: 404,
+        ErrorKind.CONFLICT: 409,
+        ErrorKind.INTERNAL: 500,
+    }[exc.kind]
 
 
 def _status_code(status_code: int) -> str:

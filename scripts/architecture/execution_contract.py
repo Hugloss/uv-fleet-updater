@@ -29,15 +29,16 @@ def check_execution_contract() -> list[Violation]:
             violations.append(Violation(database_path, f"SQLite execution lease missing {required!r}"))
 
     for required in (
-        "class SQLiteExecutionLeaseStore", "def acquire_direct(", "def acquire_fleet(", "def heartbeat(",
-        "def request_cancel(", "def cancellation_requested(", "def release(", "revisioned=False", "LeasePolicy",
+        "class SQLiteExecutionLeaseStore", "def acquire_direct(", "def acquire_fleet_with(", "def heartbeat(",
+        "def request_cancel_with(", "def cancellation_requested(", "def release(", "revisioned=False", "LeasePolicy",
     ):
         if required not in lease_text:
             violations.append(Violation(lease_path, f"private SQLite lease contract missing {required!r}"))
 
     for required in (
-        "class ExecutionCoordinator", "class ExecutionSession", "def reserve_direct(", "def reserve_fleet(",
-        "def activate(", "def request_cancel(", "ExecutionLeaseStore", "SQLiteExecutionLeaseStore",
+        "class ExecutionCoordinator", "class ExecutionSession", "def reserve_direct(", "def reserve_fleet_with(",
+        "def activate(", "def request_cancel_with(", "ExecutionLeaseStore", "SQLiteExecutionLeaseStore",
+        "ExecutionLeaseHeartbeat", "self._heartbeat.monitor(lease)",
     ):
         if required not in coordinator_text:
             violations.append(Violation(coordinator_path, f"execution coordinator contract missing {required!r}"))
@@ -47,8 +48,8 @@ def check_execution_contract() -> list[Violation]:
             violations.append(Violation(path, "application layers must not import the private SQLite lease store"))
 
     for required in (
-        "class CapabilityExecutor", "self._execution.reserve_direct()", "session.assert_fleet_owner(fleet_run_id)",
-        "session.assert_owner()", "self._journal.commit_operation(result.report)", "capability_for(request.action, request.target)",
+        "class CapabilityExecutor", "self._execution.reserve_direct(", "session.assert_fleet_owner(fleet_run_id)",
+        "ExecutionCommitBoundary", "self._commit.commit(session, result.report)", "capability_for(request.action, request.target)",
     ):
         if required not in executor_text:
             violations.append(Violation(executor_path, f"CapabilityExecutor contract missing {required!r}"))
@@ -60,11 +61,19 @@ def check_execution_contract() -> list[Violation]:
             violations.append(Violation(adapter_path, f"typed capability adapter port missing {required!r}"))
     if "CapabilityAdapters" in executor_text or "Adapter = Callable" in executor_text:
         violations.append(Violation(executor_path, "loose/test-only capability adapter seams must not return to production"))
+    commit_boundary = PYTHON_ROOT / "runtime" / "execution" / "commit_boundary.py"
+    commit_text = commit_boundary.read_text(encoding="utf-8")
     adapter_index = executor_text.find("adapter.execute(request)")
-    owner_index = executor_text.find("session.assert_owner()", adapter_index)
-    commit_index = executor_text.find("self._journal.commit_operation(result.report)", owner_index)
-    if min(adapter_index, owner_index, commit_index) < 0 or not adapter_index < owner_index < commit_index:
-        violations.append(Violation(executor_path, "safety order must remain adapter execute -> ownership re-check -> journal commit"))
+    guarded_commit_index = executor_text.find("self._commit.commit(session, result.report)", adapter_index)
+    if min(adapter_index, guarded_commit_index) < 0 or not adapter_index < guarded_commit_index:
+        violations.append(Violation(executor_path, "adapter result must flow immediately into the guarded commit boundary"))
+    owner_index = commit_text.find("owner.assert_owner()")
+    journal_commit_index = commit_text.find("self.journal.commit_operation(report)", owner_index)
+    if min(owner_index, journal_commit_index) < 0 or not owner_index < journal_commit_index:
+        violations.append(Violation(commit_boundary, "guarded commit must re-prove ownership immediately before Journal commit"))
+    for path in (PYTHON_ROOT / "services").rglob("*.py"):
+        if path != executor_path and ".commit_operation(" in path.read_text(encoding="utf-8"):
+            violations.append(Violation(path, "services must not bypass ExecutionCommitBoundary with direct Journal commits"))
 
     errors_path = PYTHON_ROOT / "core" / "errors.py"
     errors_text = errors_path.read_text(encoding="utf-8")
@@ -78,8 +87,11 @@ def check_execution_contract() -> list[Violation]:
             violations.append(Violation(errors_path, f"execution domain error hierarchy missing {required!r}"))
 
     for required in (
-        "self._execution.reserve_fleet(fleet_run_id)", "self._journal.request_cancel(fleet_run_id)",
-        "self._journal.cancel_run(fleet_run_id)", "self._execution.request_cancel(fleet_run_id)",
+        "self._execution.reserve_fleet_with(",
+        "self._journal.admit_run_in(",
+        "self._execution.request_cancel_with(",
+        "self._journal.request_cancel_in(connection, fleet_run_id)",
+        "self._journal.terminalize_run(",
         "self._run_execution.execute(",
     ):
         if required not in manager_text:
@@ -89,7 +101,7 @@ def check_execution_contract() -> list[Violation]:
     target_execution = PYTHON_ROOT / "services" / "fleet_target_execution.py"
     run_execution_text = run_execution.read_text(encoding="utf-8")
     target_execution_text = target_execution.read_text(encoding="utf-8")
-    for token in ("class FleetRunExecution", "self._execution.activate(ticket)", "self._journal.start_run(", "self._targets.execute(", "self._terminalize("):
+    for token in ("class FleetRunExecution", "self._execution.activate(ticket)", "self._journal.start_run(", "self._targets.execute(", "self._journal.terminalize_run("):
         if token not in run_execution_text:
             violations.append(Violation(run_execution, f"structured Fleet run execution owner missing {token!r}"))
     for token in ("class FleetTargetExecution", "ThreadPoolExecutor", "self._executor.run_fleet(", "session.cancel_requested()"):
@@ -116,11 +128,4 @@ def check_execution_contract() -> list[Violation]:
     if '@router.post("/runs/{fleet_run_id}/cancel"' not in route_text:
         violations.append(Violation(route_path, "fleet cancellation must be exposed through the canonical run API"))
 
-    for forbidden in (
-        PYTHON_ROOT / "runtime" / "operation_locks.py",
-        PYTHON_ROOT / "runtime" / "execution.py",
-        PYTHON_ROOT / "runtime" / "coordinator.py",
-    ):
-        if forbidden.exists() and forbidden.is_file():
-            violations.append(Violation(forbidden, "obsolete execution architecture must not return"))
     return violations

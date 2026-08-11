@@ -1,5 +1,5 @@
 from __future__ import annotations
-from tests.support import fleet_stack
+from tests.factories.runtime_stack import fleet_stack
 
 import time
 from collections.abc import Callable
@@ -173,5 +173,5 @@ def test_manager_cancels_running_fleet_and_releases_execution_lease(tmp_path: Pa
         FleetRunEventType.RUN_CANCEL_REQUESTED,
         FleetRunEventType.RUN_CANCELLED,
     ]
-    replacement = execution.reserve_direct()
+    replacement = execution.reserve_direct(expected_state_revision=database.state_revision())
     execution.abandon(replacement)

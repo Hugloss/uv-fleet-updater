@@ -179,6 +179,52 @@
         "title": "AutoFixAction",
         "type": "string"
       },
+      "BackgroundFailure": {
+        "additionalProperties": false,
+        "description": "Typed process-local failure record for managed background workers.",
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/BackgroundFailureStage"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "stage",
+          "message"
+        ],
+        "title": "BackgroundFailure",
+        "type": "object"
+      },
+      "BackgroundFailureStage": {
+        "enum": [
+          "WORKFLOW_SCHEDULER"
+        ],
+        "title": "BackgroundFailureStage",
+        "type": "string"
+      },
       "BrowseResponse": {
         "properties": {
           "directories": {
@@ -267,14 +313,7 @@
             "type": "boolean"
           },
           "safety": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CommandSafety"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CommandSafety"
           },
           "target_kind": {
             "$ref": "#/components/schemas/CapabilityTargetKind"
@@ -294,7 +333,8 @@
           "fleet_supported",
           "parallel_safe",
           "requires_uv_project",
-          "requires_ready_init"
+          "requires_ready_init",
+          "safety"
         ],
         "title": "CapabilityInfo",
         "type": "object"
@@ -755,6 +795,156 @@
         "title": "DiagnosticEvidence",
         "type": "object"
       },
+      "DirectAttemptStatus": {
+        "enum": [
+          "CLAIMED",
+          "EFFECT_STARTED",
+          "COMPLETED",
+          "OUTCOME_UNKNOWN",
+          "RECONCILING",
+          "CONFIRMED_NOT_APPLIED",
+          "PARTIALLY_APPLIED",
+          "INDETERMINATE",
+          "ACKNOWLEDGED"
+        ],
+        "title": "DirectAttemptStatus",
+        "type": "string"
+      },
+      "DirectOperationAttempt": {
+        "additionalProperties": false,
+        "description": "Durable pre-effect claim and recovery state for one direct operation.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/OperationAction"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/RepositoryStateFingerprint"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryReconciliation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_id": {
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "repository_path": {
+            "format": "path",
+            "title": "Repository Path",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "safety": {
+            "$ref": "#/components/schemas/CommandSafety"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state_revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "State Revision",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DirectAttemptStatus"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "dependency": "#/components/schemas/DependencyTarget",
+                    "dependency_group": "#/components/schemas/DependencyGroupTarget",
+                    "migration": "#/components/schemas/MigrationTarget",
+                    "python": "#/components/schemas/PythonTarget",
+                    "recipe": "#/components/schemas/UvRecipeTarget"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DependencyTarget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DependencyGroupTarget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PythonTarget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UvRecipeTarget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MigrationTarget"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "operation_id",
+          "repository_id",
+          "repository_path",
+          "action",
+          "safety",
+          "status",
+          "baseline",
+          "started_at"
+        ],
+        "title": "DirectOperationAttempt",
+        "type": "object"
+      },
+      "ErrorKind": {
+        "description": "Transport-independent semantic category for expected domain failures.",
+        "enum": [
+          "INVALID_REQUEST",
+          "NOT_FOUND",
+          "CONFLICT",
+          "INTERNAL"
+        ],
+        "title": "ErrorKind",
+        "type": "string"
+      },
       "ExcludeRepositoryRequest": {
         "properties": {
           "reason": {
@@ -1051,19 +1241,28 @@
               }
             ]
           },
-          "error": {
+          "baseline": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RepositoryStateFingerprint"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error"
+            ]
           },
           "event_type": {
             "$ref": "#/components/schemas/FleetRunEventType"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetRunFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fleet_run_id": {
             "title": "Fleet Run Id",
@@ -1189,10 +1388,10 @@
       },
       "FleetRunEventType": {
         "enum": [
-          "RUN_QUEUED",
-          "TARGETS_CAPTURED",
+          "RUN_ADMITTED",
           "RUN_STARTED",
-          "REPOSITORY_STARTED",
+          "REPOSITORY_CLAIMED",
+          "REPOSITORY_EFFECT_STARTED",
           "REPOSITORY_COMPLETED",
           "RUN_CANCEL_REQUESTED",
           "RUN_COMPLETED",
@@ -1202,24 +1401,74 @@
         "title": "FleetRunEventType",
         "type": "string"
       },
+      "FleetRunFailure": {
+        "description": "Structured durable failure fact for asynchronous fleet-run terminalization.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryAttemptReference"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "code": {
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/FleetRunFailureStage"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "stage",
+          "message"
+        ],
+        "title": "FleetRunFailure",
+        "type": "object"
+      },
+      "FleetRunFailureStage": {
+        "enum": [
+          "SUBMISSION",
+          "EXECUTION",
+          "RECOVERY"
+        ],
+        "title": "FleetRunFailureStage",
+        "type": "string"
+      },
       "FleetRunHistoryItem": {
         "description": "Compact durable-history projection; full operation reports stay in FleetRunDetail.",
         "properties": {
+          "admitted_revision": {
+            "minimum": 1.0,
+            "title": "Admitted Revision",
+            "type": "integer"
+          },
           "outcome": {
             "$ref": "#/components/schemas/FleetRunOutcome",
             "readOnly": true
-          },
-          "queued_revision": {
-            "minimum": 1.0,
-            "title": "Queued Revision",
-            "type": "integer"
           },
           "run": {
             "$ref": "#/components/schemas/FleetRunState"
           }
         },
         "required": [
-          "queued_revision",
+          "admitted_revision",
           "run",
           "outcome"
         ],
@@ -1392,16 +1641,15 @@
             ],
             "title": "Cancel Requested At"
           },
-          "error": {
+          "failure": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/FleetRunFailure"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error"
+            ]
           },
           "finished_at": {
             "anyOf": [
@@ -2054,6 +2302,102 @@
         "title": "IndexPolicy",
         "type": "string"
       },
+      "InvariantAudit": {
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/InvariantFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "healthy": {
+            "readOnly": true,
+            "title": "Healthy",
+            "type": "boolean"
+          },
+          "journal_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Revision"
+          },
+          "state_revision": {
+            "minimum": 0.0,
+            "title": "State Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state_revision",
+          "healthy"
+        ],
+        "title": "InvariantAudit",
+        "type": "object"
+      },
+      "InvariantFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "repair_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Kind"
+          },
+          "repair_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Target"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/InvariantSeverity"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "InvariantFinding",
+        "type": "object"
+      },
+      "InvariantSeverity": {
+        "enum": [
+          "INFO",
+          "WARNING",
+          "ERROR"
+        ],
+        "title": "InvariantSeverity",
+        "type": "string"
+      },
       "InvariantState": {
         "enum": [
           "NOT_RUN",
@@ -2510,11 +2854,6 @@
           "repository_verdict": {
             "$ref": "#/components/schemas/Verdict",
             "default": "UNKNOWN"
-          },
-          "schema_version": {
-            "default": 13,
-            "title": "Schema Version",
-            "type": "integer"
           },
           "scope": {
             "$ref": "#/components/schemas/FleetScope",
@@ -3301,6 +3640,57 @@
         "title": "RecipeFleetStatus",
         "type": "object"
       },
+      "ReconciliationOutcome": {
+        "enum": [
+          "CONFIRMED_APPLIED",
+          "CONFIRMED_NOT_APPLIED",
+          "PARTIALLY_APPLIED",
+          "INDETERMINATE"
+        ],
+        "title": "ReconciliationOutcome",
+        "type": "string"
+      },
+      "RecoveryAcknowledgeRequest": {
+        "properties": {
+          "note": {
+            "default": "Inspected manually",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "RecoveryAcknowledgeRequest",
+        "type": "object"
+      },
+      "RecoveryStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "invariants": {
+            "$ref": "#/components/schemas/InvariantAudit"
+          },
+          "repair_plan": {
+            "$ref": "#/components/schemas/RepairPlan"
+          },
+          "runtime_safety": {
+            "$ref": "#/components/schemas/RuntimeSafetyProof"
+          },
+          "unresolved_direct_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/DirectOperationAttempt"
+            },
+            "title": "Unresolved Direct Attempts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invariants",
+          "repair_plan",
+          "runtime_safety"
+        ],
+        "title": "RecoveryStatus",
+        "type": "object"
+      },
       "RemoteState": {
         "enum": [
           "NOT_CHECKED",
@@ -3317,6 +3707,99 @@
         ],
         "title": "RemoteState",
         "type": "string"
+      },
+      "RepairAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "destructive": {
+            "default": false,
+            "title": "Destructive",
+            "type": "boolean"
+          },
+          "explanation": {
+            "minLength": 1,
+            "title": "Explanation",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "default": true,
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "target": {
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "target",
+          "explanation"
+        ],
+        "title": "RepairAction",
+        "type": "object"
+      },
+      "RepairPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/RepairAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/InvariantFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          }
+        },
+        "title": "RepairPlan",
+        "type": "object"
+      },
+      "RepositoryAttemptReference": {
+        "description": "Durable identity and evidence for one repository attempt needing recovery inspection.",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/RepositoryStateFingerprint"
+          },
+          "operation_id": {
+            "minLength": 1,
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryReconciliation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_id": {
+            "minLength": 1,
+            "title": "Repository Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "operation_id",
+          "baseline"
+        ],
+        "title": "RepositoryAttemptReference",
+        "type": "object"
       },
       "RepositoryCatalogEntry": {
         "description": "Discovery + scope only. Readiness and Git facts come from operation results.",
@@ -3426,6 +3909,50 @@
           "path"
         ],
         "title": "RepositoryIdentity",
+        "type": "object"
+      },
+      "RepositoryReconciliation": {
+        "additionalProperties": false,
+        "description": "Evidence-based classification of one uncertain external repository effect.",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/RepositoryStateFingerprint"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryStateFingerprint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "journal_report_present": {
+            "default": false,
+            "title": "Journal Report Present",
+            "type": "boolean"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ReconciliationOutcome"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "reconciled_at": {
+            "format": "date-time",
+            "title": "Reconciled At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "baseline"
+        ],
+        "title": "RepositoryReconciliation",
         "type": "object"
       },
       "RepositoryStateFingerprint": {
@@ -3597,6 +4124,70 @@
         "title": "RiskLevel",
         "type": "string"
       },
+      "RuntimeSafetyProof": {
+        "additionalProperties": false,
+        "description": "Immutable proof describing whether external-effect admission is currently safe.",
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "effects_allowed": {
+            "readOnly": true,
+            "title": "Effects Allowed",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/InvariantFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "journal_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Revision"
+          },
+          "state_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Revision"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RuntimeSafetyStatus"
+          }
+        },
+        "required": [
+          "status",
+          "effects_allowed"
+        ],
+        "title": "RuntimeSafetyProof",
+        "type": "object"
+      },
+      "RuntimeSafetyStatus": {
+        "enum": [
+          "UNPROVEN",
+          "PROVEN_SAFE",
+          "DEGRADED"
+        ],
+        "title": "RuntimeSafetyStatus",
+        "type": "string"
+      },
       "SafeGitPreparationState": {
         "enum": [
           "NONE",
@@ -3747,6 +4338,16 @@
       },
       "SystemHealth": {
         "properties": {
+          "background_failures": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundFailure"
+            },
+            "title": "Background Failures",
+            "type": "array"
+          },
+          "runtime_safety": {
+            "$ref": "#/components/schemas/RuntimeSafetyProof"
+          },
           "status": {
             "$ref": "#/components/schemas/SystemHealthStatus"
           },
@@ -3760,7 +4361,9 @@
         },
         "required": [
           "status",
-          "tools"
+          "tools",
+          "runtime_safety",
+          "background_failures"
         ],
         "title": "SystemHealth",
         "type": "object"
@@ -3768,7 +4371,8 @@
       "SystemHealthStatus": {
         "enum": [
           "READY",
-          "SETUP_REQUIRED"
+          "SETUP_REQUIRED",
+          "DEGRADED"
         ],
         "title": "SystemHealthStatus",
         "type": "string"
@@ -4303,16 +4907,15 @@
             "title": "Attention Count",
             "type": "integer"
           },
-          "error": {
+          "failure": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/WorkflowFailure"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error"
+            ]
           },
           "finished_at": {
             "anyOf": [
@@ -4333,10 +4936,19 @@
             "title": "Fleet Run Ids",
             "type": "array"
           },
+          "plan": {
+            "$ref": "#/components/schemas/WorkflowExecutionPlan"
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",
             "type": "string"
+          },
+          "state_revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "State Revision",
+            "type": "integer"
           },
           "status": {
             "$ref": "#/components/schemas/WorkflowExecutionStatus"
@@ -4358,11 +4970,47 @@
         "required": [
           "workflow_run_id",
           "workflow_id",
+          "plan",
           "status",
           "step_index",
           "started_at"
         ],
         "title": "WorkflowExecution",
+        "type": "object"
+      },
+      "WorkflowExecutionPlan": {
+        "description": "Immutable executable snapshot captured when a workflow run begins.",
+        "properties": {
+          "definition_updated_at": {
+            "format": "date-time",
+            "title": "Definition Updated At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "stop_on_attention": {
+            "title": "Stop On Attention",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "stop_on_attention",
+          "steps",
+          "definition_updated_at"
+        ],
+        "title": "WorkflowExecutionPlan",
         "type": "object"
       },
       "WorkflowExecutionStatus": {
@@ -4375,6 +5023,46 @@
           "CANCELLED"
         ],
         "title": "WorkflowExecutionStatus",
+        "type": "string"
+      },
+      "WorkflowFailure": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/WorkflowFailureStage"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "stage",
+          "message"
+        ],
+        "title": "WorkflowFailure",
+        "type": "object"
+      },
+      "WorkflowFailureStage": {
+        "enum": [
+          "FLEET_RUN",
+          "ADMISSION",
+          "ADVANCE"
+        ],
+        "title": "WorkflowFailureStage",
         "type": "string"
       },
       "WorkflowHealthChange": {
@@ -4517,7 +5205,7 @@
   },
   "info": {
     "title": "UV Fleet API",
-    "version": "64.0.0"
+    "version": "146.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4579,6 +5267,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Capabilities",
@@ -4658,6 +5356,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Browse",
@@ -4719,6 +5427,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Snapshot",
@@ -4780,6 +5498,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Adopt Uv Preview",
@@ -4852,6 +5580,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Dependency Campaign Preview",
@@ -4924,6 +5662,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Dependency Group Campaign Preview",
@@ -5006,6 +5754,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Python Campaign Preview",
@@ -5067,6 +5825,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Fleet Command Center",
@@ -5159,6 +5927,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Fleet Run History",
@@ -5228,6 +6006,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Start Fleet Run",
@@ -5300,6 +6088,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Get Fleet Run",
@@ -5372,6 +6170,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Cancel Fleet Run",
@@ -5455,6 +6263,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Fleet Run Events",
@@ -5516,6 +6334,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Fleet Security",
@@ -5588,6 +6416,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Fleet Sbom",
@@ -5649,6 +6487,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Health",
@@ -5720,6 +6568,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Remove Location",
@@ -5779,6 +6637,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "List Locations",
@@ -5848,6 +6716,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Add Location",
@@ -5909,11 +6787,266 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Privacy Status",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/recovery": {
+      "get": {
+        "operationId": "recovery_status_api_recovery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Current state conflicts with the request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
+          }
+        },
+        "summary": "Recovery Status",
+        "tags": [
+          "recovery"
+        ]
+      }
+    },
+    "/api/recovery/direct-attempts/{operation_id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_direct_attempt_api_recovery_direct_attempts__operation_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryAcknowledgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectOperationAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Current state conflicts with the request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
+          }
+        },
+        "summary": "Acknowledge Direct Attempt",
+        "tags": [
+          "recovery"
+        ]
+      }
+    },
+    "/api/recovery/direct-attempts/{operation_id}/reconcile": {
+      "post": {
+        "operationId": "reconcile_direct_attempt_api_recovery_direct_attempts__operation_id__reconcile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectOperationAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Current state conflicts with the request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
+          }
+        },
+        "summary": "Reconcile Direct Attempt",
+        "tags": [
+          "recovery"
         ]
       }
     },
@@ -5974,6 +7107,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Repositories",
@@ -6045,6 +7188,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Exclude Repository",
@@ -6110,6 +7263,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Exclusions",
@@ -6181,6 +7344,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Include Repository",
@@ -6242,6 +7415,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Catalog",
@@ -6311,6 +7494,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Create",
@@ -6372,6 +7565,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Daily Health Template",
@@ -6437,6 +7640,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Delete",
@@ -6517,6 +7730,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Replace",
@@ -6589,6 +7812,16 @@
               }
             },
             "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Internal domain failure"
           }
         },
         "summary": "Start",

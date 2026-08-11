@@ -3,7 +3,7 @@
 ## Durable facts
 
 - `LocalDatabase` is the single application database.
-- `Journal` is the only writer of operation and fleet-run facts.
+- `Journal` is the only writer of operation and fleet-run facts; facts remain append-only and hash-linked.
 - `OperationReport.reason_code` is the historical machine reason.
 - fleet events reference operation IDs instead of copying verdict/reason/policy fields.
 - captured fleet targets are immutable.
@@ -14,6 +14,8 @@
 - readiness derives only from the current Init report + freshness.
 - attention/review/summary/provenance are pure projections.
 - one snapshot must derive from one pinned `LocalStateReadView`.
+- `JournalReadView` is the only contributor-facing Journal read cut; its private indexes/cache are disposable derived state.
+- a cached read view is reusable only while its verified journal head and database/WAL signature remain current.
 
 ## Identity and policy
 
@@ -25,5 +27,7 @@
 ## Runtime coordination
 
 - SQLite execution lease coordinates concurrent processes but is not business-state truth.
+- `ExecutionCommitBoundary` revalidates lease ownership immediately before adapter results enter the Journal.
+- `ExecutionLeaseHeartbeat` belongs to execution lifecycle; `SQLiteExecutionLeaseStore` owns synchronous persistence only.
 - lease heartbeats/cancel flags do not advance durable state revision.
 - lifecycle truth remains the journal event stream.

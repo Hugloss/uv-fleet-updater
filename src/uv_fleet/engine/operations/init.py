@@ -16,7 +16,7 @@ from uv_fleet.core.vocabulary import (
 )
 from uv_fleet.engine.context import OperationContext
 from uv_fleet.engine.git import fingerprint, root
-from uv_fleet.engine.operations.common import readiness
+from uv_fleet.engine.operations.readiness import readiness
 from uv_fleet.engine.project import policy_snapshot
 from uv_fleet.engine.reporting import execution, provenance
 

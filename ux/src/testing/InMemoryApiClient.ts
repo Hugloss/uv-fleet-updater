@@ -1,11 +1,13 @@
 import type { ApiClient, ReadRequestOptions } from "@/domain/api/ApiClient";
-import { SystemHealthStatus } from "@/domain/api/generated/enums";
+import { RuntimeSafetyStatus, SystemHealthStatus } from "@/domain/api/generated/enums";
 import type {
   BrowseResult,
   FleetSnapshot,
   LocationsResponse,
   PrivacyStatus,
   SystemHealth,
+  RecoveryStatus,
+  DirectOperationAttempt,
 } from "@/domain/api/models";
 import type { WriteCommandResult } from "@/domain/mutations/WriteCommandResult";
 
@@ -37,7 +39,12 @@ const EMPTY_FLEET: FleetSnapshot = {
   summary: { discovered: 0, excluded: 0, included: 0, needs_attention: 0, ready_for_update: 0 },
 };
 
-const HEALTH: SystemHealth = { status: SystemHealthStatus.READY, tools: [] };
+const HEALTH: SystemHealth = {
+  status: SystemHealthStatus.READY,
+  tools: [],
+  background_failures: [],
+  runtime_safety: { status: RuntimeSafetyStatus.PROVEN_SAFE, checked_at: "2026-08-10T12:00:00Z", findings: [], effects_allowed: true },
+};
 const PRIVACY: PrivacyStatus = {
   local_database_file: "/tmp/uv-fleet-fixture.db",
   local_database_storage: true,
@@ -115,6 +122,9 @@ export class InMemoryApiClient implements ApiClient {
   cancelFleetRun(): Promise<never> { return unsupported("cancelFleetRun"); }
   excludeRepository(): Promise<never> { return unsupported("excludeRepository"); }
   includeRepository(): Promise<never> { return unsupported("includeRepository"); }
+  recoveryStatus(): Promise<RecoveryStatus> { return unsupported("recoveryStatus"); }
+  reconcileDirectAttempt(): Promise<WriteCommandResult<DirectOperationAttempt>> { return unsupported("reconcileDirectAttempt"); }
+  acknowledgeDirectAttempt(): Promise<WriteCommandResult<DirectOperationAttempt>> { return unsupported("acknowledgeDirectAttempt"); }
 
   async locations(options?: ReadRequestOptions): Promise<LocationsResponse> {
     await interruptibleDelay(0, options?.signal);

@@ -20,7 +20,8 @@ from uv_fleet.core.vocabulary import (
 )
 from uv_fleet.engine.context import OperationContext
 from uv_fleet.engine.git import changed_files, fingerprint, head
-from uv_fleet.engine.operations.common import command, validate_repository
+from uv_fleet.engine.operations.command_execution import run_operation_command
+from uv_fleet.engine.operations.validation import validate_repository
 from uv_fleet.engine.project import policy_snapshot
 from uv_fleet.engine.reporting import execution, provenance
 
@@ -33,7 +34,7 @@ def run(context: OperationContext):
     old_lock = lock_path.read_bytes() if lock_path.is_file() else None
     before_head = head(context.repository, context.cancel_requested)
     argv = _update_argv(context)
-    resolved = command(
+    resolved = run_operation_command(
         context.repository, *argv, timeout=context.timeout_seconds, cancel_requested=context.cancel_requested
     )
     if resolved.returncode != 0:

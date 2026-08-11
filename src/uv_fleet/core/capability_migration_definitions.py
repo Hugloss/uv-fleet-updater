@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uv_fleet.core.capability_model import CapabilityDefinition, CapabilityRunnerKind, CapabilityTargetSelector
 from uv_fleet.core.models.capability import CapabilityTargetKind
-from uv_fleet.core.vocabulary import OperationAction
+from uv_fleet.core.vocabulary import CommandSafety, OperationAction
 
 _ADOPT_INVALIDATES = frozenset({
     OperationAction.INIT,
@@ -24,5 +24,6 @@ MIGRATION_CAPABILITIES: tuple[CapabilityDefinition, ...] = (
         parallel_safe=False,
         requires_uv_project=False,
         invalidates=_ADOPT_INVALIDATES,
+        safety=CommandSafety.WORKTREE_MUTATION,
     ),
 )

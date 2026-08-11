@@ -91,7 +91,7 @@ def check_product_workflow_contract() -> list[Violation]:
         (migration_service, "preview_from(self, state: LocalStateReadView)", "migration preview must use a pinned durable state cut"),
         (capability_executor, "capability_for(request.action, request.target)", "capability execution must resolve through the capability registry"),
         (capability_executor, "self._adapters.resolve(capability)", "capability execution must dispatch through the typed adapter resolver"),
-        (capability_executor, "self._journal.commit_operation(result.report)", "CapabilityExecutor must commit the canonical operation report"),
+        (capability_executor, "self._commit.commit(session, result.report)", "CapabilityExecutor must use the guarded canonical operation commit boundary"),
     ):
         if token not in path.read_text(encoding="utf-8"):
             violations.append(Violation(path, message))

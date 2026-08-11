@@ -1,25 +1,26 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
-import shutil
 
+from uv_fleet.core.errors import MigrationPreconditionFailed
 from uv_fleet.core.identity import new_operation_id
-from uv_fleet.core.vocabulary import ExecutionStatus, FleetScope, MigrationReadiness, MigrationSource, OperationAction, Verdict
+from uv_fleet.core.migration_detection import detect_migration_candidate
 from uv_fleet.core.models.explanation import ReasonCode
-from uv_fleet.core.models.migration import MigrationResult
-from uv_fleet.core.models.operation import OperationExecution, OperationReport
-from uv_fleet.core.models.provenance import OperationProvenance
+from uv_fleet.core.models.operation import OperationExecution
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import MigrationTarget
-from uv_fleet.engine.errors import OperationCancelledError
 from uv_fleet.core.time import utc_now
-from uv_fleet.engine.command import CommandCancelledError, run_command
-from uv_fleet.core.migration_detection import detect_migration_candidate
+from uv_fleet.core.vocabulary import MigrationReadiness, MigrationSource, Verdict
+from uv_fleet.integrations.migration_execution import execute_migration_plan
+from uv_fleet.integrations.migration_git import changed_files, publish_migration_commit
+from uv_fleet.integrations.migration_plan import automatic_migration_plan
+from uv_fleet.integrations.migration_reporting import build_migration_execution
 
 
 class MigrationRunner:
-    """Apply only migration shapes classified SAFE_AUTOMATIC by the canonical detector."""
+    """Coordinate one safe automatic Adopt UV migration from canonical plan to local review commit."""
 
     def run(
         self,
@@ -27,131 +28,97 @@ class MigrationRunner:
         target: MigrationTarget,
         *,
         fleet_run_id: str | None = None,
+        operation_id: str | None = None,
         cancel_requested: Callable[[], bool] | None = None,
     ) -> OperationExecution:
         repository = repository.expanduser().resolve()
         identity = RepositoryIdentity(name=repository.name, path=repository)
         candidate = detect_migration_candidate(repository)
         if candidate.readiness is not MigrationReadiness.SAFE_AUTOMATIC:
-            raise ValueError(f"Repository is not safe for automatic Adopt UV migration: {candidate.readiness.value}")
-        before = _changed_files(repository, cancel_requested)
-        if before:
-            raise ValueError("Adopt UV requires a clean Git worktree")
-        operation_id = new_operation_id()
-        started_at = utc_now()
-        argv_steps = _steps(candidate.source, repository)
-        venv = repository / ".venv"
-        venv_existed = venv.exists()
-        outputs: list[str] = []
-        try:
-            for argv in argv_steps:
-                result = run_command(*argv, cwd=repository, timeout=3600.0, cancel_requested=cancel_requested)
-                outputs.append(result.stdout or result.stderr)
-                if result.returncode != 0:
-                    return self._report(identity, target, candidate.source, operation_id, fleet_run_id, started_at, Verdict.FAILED, ReasonCode.OPERATION_FAILED, outputs, [], None, None)
-        except CommandCancelledError as exc:
-            raise OperationCancelledError(str(exc)) from exc
-        finally:
-            if not venv_existed and venv.exists():
-                shutil.rmtree(venv, ignore_errors=True)
-        changed = _changed_files(repository, cancel_requested)
-        allowed = {"uv.lock"} if candidate.source is MigrationSource.PYPROJECT else {"pyproject.toml", "uv.lock"}
-        unexpected = [item for item in changed if item not in allowed]
-        if unexpected or not changed:
-            return self._report(
-                identity, target, candidate.source, operation_id, fleet_run_id, started_at, Verdict.FAILED,
-                ReasonCode.UNEXPECTED_FILE_CHANGES if unexpected else ReasonCode.OPERATION_FAILED, outputs, changed, None, None
+            raise MigrationPreconditionFailed(
+                f"Repository is not safe for automatic Adopt UV migration: {candidate.readiness.value}"
             )
-        branch = f"chore/uv-fleet/adopt-uv-{operation_id.split('-')[-1][:8]}"
-        try:
-            for argv in (["git", "switch", "-c", branch], ["git", "add", *changed], ["git", "diff", "--cached", "--check"], ["git", "commit", "-m", "chore: adopt uv"]):
-                result = run_command(*argv, cwd=repository, timeout=120.0, cancel_requested=cancel_requested)
-                outputs.append(result.stdout or result.stderr)
-                if result.returncode != 0:
-                    return self._report(identity, target, candidate.source, operation_id, fleet_run_id, started_at, Verdict.FAILED, ReasonCode.OPERATION_FAILED, outputs, changed, branch, None)
-            commit_result = run_command("git", "rev-parse", "HEAD", cwd=repository, timeout=30.0, cancel_requested=cancel_requested)
-            commit = commit_result.stdout.strip() if commit_result.returncode == 0 else None
-        except CommandCancelledError as exc:
-            raise OperationCancelledError(str(exc)) from exc
-        return self._report(
-            identity,
-            target,
+        if changed_files(repository, cancel_requested):
+            raise MigrationPreconditionFailed("Adopt UV requires a clean Git worktree")
+
+        plan = automatic_migration_plan(
             candidate.source,
-            operation_id,
-            fleet_run_id,
-            started_at,
-            Verdict.UPDATED,
-            ReasonCode.MIGRATION_APPLIED,
-            outputs,
-            changed,
-            branch,
-            commit,
+            has_compiled_requirements=(repository / "requirements.txt").exists(),
+        )
+        operation_id = operation_id or new_operation_id()
+        started_at = utc_now()
+        steps = execute_migration_plan(repository, plan, cancel_requested)
+        outputs = list(steps.output)
+        if not steps.succeeded:
+            return self._failed(
+                identity, target, candidate.source, operation_id, fleet_run_id,
+                started_at, outputs, [], plan.validation_steps, ReasonCode.OPERATION_FAILED,
+            )
+
+        changed = changed_files(repository, cancel_requested)
+        unexpected = sorted(set(changed) - plan.allowed_changed_files)
+        if unexpected or not changed:
+            reason = ReasonCode.UNEXPECTED_FILE_CHANGES if unexpected else ReasonCode.OPERATION_FAILED
+            return self._failed(
+                identity, target, candidate.source, operation_id, fleet_run_id,
+                started_at, outputs, changed, plan.validation_steps, reason,
+            )
+
+        published = publish_migration_commit(
+            repository,
+            operation_id=operation_id,
+            changed=changed,
+            cancel_requested=cancel_requested,
+        )
+        outputs.extend(published.output)
+        if published.commit is None:
+            return self._failed(
+                identity, target, candidate.source, operation_id, fleet_run_id,
+                started_at, outputs, changed, plan.validation_steps, ReasonCode.OPERATION_FAILED,
+                branch=published.branch,
+            )
+        return build_migration_execution(
+            identity=identity,
+            target=target,
+            source=candidate.source,
+            operation_id=operation_id,
+            fleet_run_id=fleet_run_id,
+            started_at=started_at,
+            verdict=Verdict.UPDATED,
+            reason=ReasonCode.MIGRATION_APPLIED,
+            outputs=outputs,
+            changed=changed,
+            validation_steps=plan.validation_steps,
+            branch=published.branch,
+            commit=published.commit,
         )
 
     @staticmethod
-    def _report(
+    def _failed(
         identity: RepositoryIdentity,
         target: MigrationTarget,
         source: MigrationSource,
         operation_id: str,
         fleet_run_id: str | None,
-        started_at,
-        verdict: Verdict,
-        reason: ReasonCode,
+        started_at: datetime,
         outputs: list[str],
         changed: list[str],
-        branch: str | None,
-        commit: str | None,
+        validation_steps: tuple[str, ...],
+        reason: ReasonCode,
+        *,
+        branch: str | None = None,
     ) -> OperationExecution:
-        report = OperationReport(
-            action=OperationAction.ADOPT_UV,
+        return build_migration_execution(
+            identity=identity,
             target=target,
-            provenance=OperationProvenance(
-                operation_id=operation_id,
-                fleet_run_id=fleet_run_id,
-                started_at=started_at,
-                finished_at=utc_now(),
-                repository_id=identity.repository_id,
-                before=None,
-                after=None,
-            ),
-            repository=identity,
-            execution_status=ExecutionStatus.COMPLETED if verdict.successful else ExecutionStatus.FAILED,
-            repository_verdict=verdict,
-            reason_code=reason,
-            scope=FleetScope.INCLUDED,
-            migration=MigrationResult(
-                source=source,
-                readiness=MigrationReadiness.SAFE_AUTOMATIC,
-                created_files=[name for name in changed if name in {"pyproject.toml", "uv.lock"}],
-                changed_files=changed,
-                validation_steps=["uv lock --check", "uv sync --locked", "git diff --cached --check"],
-                branch=branch,
-                commit=commit,
-            ),
+            source=source,
+            operation_id=operation_id,
+            fleet_run_id=fleet_run_id,
+            started_at=started_at,
+            verdict=Verdict.FAILED,
+            reason=reason,
+            outputs=outputs,
+            changed=changed,
+            validation_steps=validation_steps,
+            branch=branch,
         )
-        output = "\n".join(part for part in outputs if part)
-        return OperationExecution(returncode=0 if verdict.successful else 1, stdout=output, stderr="", report=report)
-
-
-def _steps(source: MigrationSource, repository: Path) -> list[list[str]]:
-    if source is MigrationSource.PYPROJECT:
-        return [["uv", "lock"], ["uv", "lock", "--check"], ["uv", "sync", "--locked"]]
-    if source is MigrationSource.PIP_TOOLS:
-        steps = [["uv", "init", "--bare", "--no-workspace", "--no-pin-python", "--author-from", "none"]]
-        add = ["uv", "add", "-r", "requirements.in"]
-        if (repository / "requirements.txt").exists():
-            add += ["-c", "requirements.txt"]
-        steps += [add, ["uv", "lock", "--check"], ["uv", "sync", "--locked"]]
-        return steps
-    raise ValueError(f"Unsupported automatic migration source: {source.value}")
-
-
-def _changed_files(repository: Path, cancel_requested: Callable[[], bool] | None) -> list[str]:
-    try:
-        result = run_command("git", "status", "--porcelain", cwd=repository, timeout=30.0, cancel_requested=cancel_requested)
-    except CommandCancelledError as exc:
-        raise OperationCancelledError(str(exc)) from exc
-    if result.returncode != 0:
-        raise ValueError("Adopt UV requires a Git repository")
-    return sorted(line[3:].strip() for line in result.stdout.splitlines() if len(line) >= 4)

@@ -30,4 +30,5 @@ class FleetOperationCommitted:
     event: FleetRunEvent
 
 
-JournalEntry = OperationCommitted | RunEventCommitted | FleetOperationCommitted
+OperationFact = OperationCommitted | FleetOperationCommitted
+JournalEntry = OperationFact | RunEventCommitted

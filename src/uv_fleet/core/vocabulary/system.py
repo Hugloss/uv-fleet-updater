@@ -17,6 +17,17 @@ class ToolHealthReason(StrEnum):
     OPTIONAL_TOOL_MISSING = "OPTIONAL_TOOL_MISSING"
 
 
+class RuntimeSafetyStatus(StrEnum):
+    UNPROVEN = "UNPROVEN"
+    PROVEN_SAFE = "PROVEN_SAFE"
+    DEGRADED = "DEGRADED"
+
+
+class BackgroundFailureStage(StrEnum):
+    WORKFLOW_SCHEDULER = "WORKFLOW_SCHEDULER"
+
+
 class SystemHealthStatus(StrEnum):
     READY = "READY"
     SETUP_REQUIRED = "SETUP_REQUIRED"
+    DEGRADED = "DEGRADED"

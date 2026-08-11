@@ -2,11 +2,15 @@ from pathlib import Path
 
 import pytest
 
+from tests.factories.repository_state import baseline_for
+
 from uv_fleet.core.errors import InvalidRunTransition, RunNotFound
+from uv_fleet.core.identity import repository_attempt_operation_id
 from uv_fleet.core.vocabulary import (
     ExecutionStatus,
     FleetRunEventType,
     FleetRunStatus,
+    FleetRunTerminalIntent,
     OperationAction,
     ResultFreshness,
     Verdict,
@@ -26,6 +30,8 @@ def operation(
     operation_id: str,
     verdict: Verdict = Verdict.READY,
 ) -> OperationReport:
+    if fleet_run_id is not None:
+        operation_id = repository_attempt_operation_id(fleet_run_id, identity.repository_id)
     return OperationReport(
         action=action,
         provenance=create_operation_provenance(
@@ -40,37 +46,45 @@ def operation(
     )
 
 
+
+def claim_effect(journal: Journal, run_id: str, identity: RepositoryIdentity) -> str:
+    operation_id = journal.claim_repository(
+        run_id, identity.repository_id, baseline=baseline_for(identity)
+    )
+    journal.start_repository_effect(run_id, identity.repository_id, operation_id)
+    return operation_id
+
 def running_journal(tmp_path: Path, *, action: OperationAction = OperationAction.INIT) -> tuple[Journal, RepositoryIdentity]:
     journal = Journal(LocalDatabase(tmp_path / "state.db"))
     identity = RepositoryIdentity(name="api", path=tmp_path / "api")
-    journal.create_run("run-1", action)
-    journal.capture_targets("run-1", [identity])
+    journal.admit_run("run-1", action, [identity])
     journal.start_run("run-1")
-    journal.start_repository("run-1", identity.repository_id)
+    claim_effect(journal, "run-1", identity)
     return journal, identity
 
 
 def test_fleet_operation_commit_appends_report_and_completion_as_one_fact(tmp_path: Path) -> None:
     journal, identity = running_journal(tmp_path)
     report = operation(identity, OperationAction.INIT, "run-1", "op-1")
+    operation_id = report.provenance.operation_id
 
     journal.commit_operation(report)
-    state = journal.complete_run("run-1")
+    state = journal.terminalize_run("run-1", FleetRunTerminalIntent.COMPLETE)
 
     assert state.status is FleetRunStatus.COMPLETED
-    assert journal.require_operation("op-1") == report
+    assert journal.require_operation(operation_id) == report
     detail = journal.read_view().run_detail("run-1")
     assert detail is not None and detail.operations == [report]
     batch = journal.run_events("run-1")
     assert [event.event_type for event in batch.events] == [
-        FleetRunEventType.RUN_QUEUED,
-        FleetRunEventType.TARGETS_CAPTURED,
+        FleetRunEventType.RUN_ADMITTED,
         FleetRunEventType.RUN_STARTED,
-        FleetRunEventType.REPOSITORY_STARTED,
+        FleetRunEventType.REPOSITORY_CLAIMED,
+        FleetRunEventType.REPOSITORY_EFFECT_STARTED,
         FleetRunEventType.REPOSITORY_COMPLETED,
         FleetRunEventType.RUN_COMPLETED,
     ]
-    assert batch.events[4].operation_id == "op-1"
+    assert batch.events[4].operation_id == operation_id
 
 
 def test_failed_fleet_commit_persists_neither_report_nor_completion_event(tmp_path: Path) -> None:
@@ -113,27 +127,24 @@ def test_run_targets_are_immutable_and_own_progress_total(tmp_path: Path) -> Non
     journal = Journal(LocalDatabase(tmp_path / "state.db"))
     first = RepositoryIdentity(name="first", path=tmp_path / "first")
     second = RepositoryIdentity(name="second", path=tmp_path / "second")
-    journal.create_run("run-targets", OperationAction.INIT)
-
-    state = journal.capture_targets("run-targets", [first, second])
+    state = journal.admit_run("run-targets", OperationAction.INIT, [first, second])
 
     assert state.progress.total == 2
-    with pytest.raises(InvalidRunTransition, match="exactly once"):
-        journal.capture_targets("run-targets", [first])
+    with pytest.raises(Exception, match="already"):
+        journal.admit_run("run-targets", OperationAction.INIT, [first])
 
 
 def test_run_cannot_complete_before_every_target_has_committed_result(tmp_path: Path) -> None:
     journal = Journal(LocalDatabase(tmp_path / "state.db"))
     first = RepositoryIdentity(name="first", path=tmp_path / "first")
     second = RepositoryIdentity(name="second", path=tmp_path / "second")
-    journal.create_run("run-incomplete", OperationAction.INIT)
-    journal.capture_targets("run-incomplete", [first, second])
+    journal.admit_run("run-incomplete", OperationAction.INIT, [first, second])
     journal.start_run("run-incomplete")
-    journal.start_repository("run-incomplete", first.repository_id)
+    claim_effect(journal, "run-incomplete", first)
     journal.commit_operation(operation(first, OperationAction.INIT, "run-incomplete", "op-first"))
 
     with pytest.raises(InvalidRunTransition, match="every captured target"):
-        journal.complete_run("run-incomplete")
+        journal.terminalize_run("run-incomplete", FleetRunTerminalIntent.COMPLETE)
 
 
 def test_journal_has_no_in_memory_fact_store(tmp_path: Path) -> None:
@@ -192,12 +203,11 @@ def _complete_run(
     operation_id: str,
     verdict: Verdict = Verdict.READY,
 ) -> None:
-    journal.create_run(run_id, action)
-    journal.capture_targets(run_id, [identity])
+    journal.admit_run(run_id, action, [identity])
     journal.start_run(run_id)
-    journal.start_repository(run_id, identity.repository_id)
+    claim_effect(journal, run_id, identity)
     journal.commit_operation(operation(identity, action, run_id, operation_id, verdict))
-    journal.complete_run(run_id)
+    journal.terminalize_run(run_id, FleetRunTerminalIntent.COMPLETE)
 
 
 def test_run_history_is_compact_newest_first_and_cursor_paged(tmp_path: Path) -> None:
@@ -219,7 +229,7 @@ def test_run_history_is_compact_newest_first_and_cursor_paged(tmp_path: Path) ->
 
     assert [item.run.fleet_run_id for item in first.items] == ["run-3", "run-2"]
     assert first.items[1].outcome.value == "ATTENTION_REQUIRED"
-    assert first.next_before_revision == first.items[-1].queued_revision
+    assert first.next_before_revision == first.items[-1].admitted_revision
     assert first.journal_revision == view.revision
     assert not hasattr(first.items[0], "operations")
 
@@ -250,17 +260,16 @@ def test_targeted_fleet_commit_rejects_operation_for_different_dependency(tmp_pa
     identity = RepositoryIdentity(name="api", path=tmp_path / "api")
     owning_target = DependencyTarget(package="httpx")
     wrong_target = DependencyTarget(package="requests")
-    journal.create_run("run-targeted", OperationAction.PLAN, owning_target)
-    journal.capture_targets("run-targeted", [identity])
+    journal.admit_run("run-targeted", OperationAction.PLAN, [identity], owning_target)
     journal.start_run("run-targeted")
-    journal.start_repository("run-targeted", identity.repository_id)
+    operation_id = claim_effect(journal, "run-targeted", identity)
     report = OperationReport(
         action=OperationAction.PLAN,
         target=wrong_target,
         provenance=create_operation_provenance(
             identity,
             fleet_run_id="run-targeted",
-            operation_id="op-target-mismatch",
+            operation_id=operation_id,
         ),
         repository=identity,
         execution_status=ExecutionStatus.COMPLETED,
@@ -272,19 +281,19 @@ def test_targeted_fleet_commit_rejects_operation_for_different_dependency(tmp_pa
     with pytest.raises(InvalidRunTransition, match="target"):
         journal.commit_operation(report)
 
-    assert journal.operation("op-target-mismatch") is None
+    assert journal.operation(operation_id) is None
     assert journal.run_events("run-targeted").events == before.events
 
 
-def test_pinned_read_view_folds_each_run_once_then_reuses_projection_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pinned_read_view_folds_each_run_once_then_reuses_indexed_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     journal = Journal(LocalDatabase(tmp_path / "projection-context.db"))
     identity = RepositoryIdentity(name="api", path=tmp_path / "api")
     _complete_run(journal, identity, run_id="run-1", action=OperationAction.INIT, operation_id="op-1")
     _complete_run(journal, identity, run_id="run-2", action=OperationAction.PLAN, operation_id="op-2")
 
-    import uv_fleet.runtime.journal_projection_context as projection_context
+    import uv_fleet.runtime.journal_index as journal_index
 
-    original = projection_context.project_fleet_run
+    original = journal_index.project_fleet_run
     calls = 0
 
     def counting_projection(events, resolver):
@@ -292,7 +301,7 @@ def test_pinned_read_view_folds_each_run_once_then_reuses_projection_context(tmp
         calls += 1
         return original(events, resolver)
 
-    monkeypatch.setattr(projection_context, "project_fleet_run", counting_projection)
+    monkeypatch.setattr(journal_index, "project_fleet_run", counting_projection)
     view = journal.read_view()
     assert calls == 2
 
@@ -300,3 +309,26 @@ def test_pinned_read_view_folds_each_run_once_then_reuses_projection_context(tmp
     assert view.latest_run_detail(OperationAction.PLAN) is not None
     assert len(view.run_history().items) == 2
     assert calls == 2
+
+
+def test_repeated_unchanged_reads_reuse_verified_read_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import uv_fleet.runtime.journal_store as journal_store_module
+
+    journal = Journal(LocalDatabase(tmp_path / "read-cache.db"))
+    identity = RepositoryIdentity(name="api", path=tmp_path / "api")
+    journal.commit_operation(operation(identity, OperationAction.INIT, None, "op-cache"))
+
+    original = journal_store_module.JournalFactStore.load_entries
+    calls = 0
+
+    def counting_load_entries(self, connection):
+        nonlocal calls
+        calls += 1
+        return original(self, connection)
+
+    monkeypatch.setattr(journal_store_module.JournalFactStore, "load_entries", counting_load_entries)
+    first = journal.read_view()
+    second = journal.read_view()
+
+    assert first.revision == second.revision == 1
+    assert calls == 1

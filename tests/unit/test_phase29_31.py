@@ -1,5 +1,7 @@
 from __future__ import annotations
-from tests.support import fleet_stack
+
+from tests.factories.runtime_safety import proven_runtime_safety
+from tests.factories.runtime_stack import fleet_stack
 
 import time
 from pathlib import Path
@@ -25,7 +27,9 @@ from uv_fleet.core.models.target import DependencyGroupTarget, OperationTarget, 
 from uv_fleet.core.models.workflow import WorkflowCreate, WorkflowStep
 from uv_fleet.runtime.database import LocalDatabase
 from uv_fleet.runtime.state import LocalState
-from uv_fleet.runtime.workflows import WorkflowStore
+from uv_fleet.runtime.workflow_definitions import WorkflowDefinitionStore
+from uv_fleet.runtime.workflow_executions import WorkflowExecutionStore
+from uv_fleet.services.workflow_execution import WorkflowExecutionEngine
 from uv_fleet.services.campaigns import CampaignService
 from uv_fleet.services.discovery import DiscoveryService
 from uv_fleet.services.fleet import FleetService
@@ -139,8 +143,10 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
     state = LocalState(database)
     state.add_location(root)
     fleet, manager, _, _ = fleet_stack(state, _RecipeRunner())
-    store = WorkflowStore(database)
-    service = WorkflowService(store, manager)
+    definitions = WorkflowDefinitionStore(database)
+    executions = WorkflowExecutionStore(database)
+    engine = WorkflowExecutionEngine(definitions, executions, manager)
+    service = WorkflowService(definitions, executions, engine, proven_runtime_safety(database))
     definition = service.create(
         WorkflowCreate(
             name="Health",
@@ -154,8 +160,8 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
     deadline = time.monotonic() + 5
     while execution.finished_at is None and time.monotonic() < deadline:
         time.sleep(0.02)
-        service.advance_all()
-        execution = store.executions(definition.workflow_id, limit=1)[0]
+        engine.advance_all()
+        execution = executions.executions(definition.workflow_id, limit=1)[0]
     assert execution.status is WorkflowExecutionStatus.COMPLETED
     assert len(execution.fleet_run_ids) == 2
     assert execution.attention_count == 0
@@ -165,8 +171,8 @@ def test_saved_workflow_runs_capabilities_sequentially_and_persists_resolution(t
     execution = service.start(definition.workflow_id)
     while execution.finished_at is None and time.monotonic() < deadline + 5:
         time.sleep(0.02)
-        service.advance_all()
-        execution = store.executions(definition.workflow_id, limit=1)[0]
+        engine.advance_all()
+        execution = executions.executions(definition.workflow_id, limit=1)[0]
     assert service.catalog().workflows[0].health_change is WorkflowHealthChange.UNCHANGED
 
 
@@ -188,7 +194,8 @@ def test_campaign_runner_uses_uv_native_group_and_python_commands(tmp_path: Path
         seen.append(argv)
         return CommandResult(0, "ok", "")
 
-    monkeypatch.setattr("uv_fleet.integrations.campaigns.run_command", fake)
+    monkeypatch.setattr("uv_fleet.integrations.dependency_group_campaign.run_command", fake)
+    monkeypatch.setattr("uv_fleet.integrations.python_campaign.run_command", fake)
     runner = CampaignRunner()
     group = runner.run(
         repo,

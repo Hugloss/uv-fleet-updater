@@ -10,7 +10,13 @@ from uv_fleet.core.vocabulary import FleetRunEventType, FleetRunStatus, Operatio
 from uv_fleet.core.models.operation import OperationReport
 from uv_fleet.core.models.repository import RepositoryIdentity
 from uv_fleet.core.models.target import OperationTarget
-from uv_fleet.core.models.run import FleetRunEvent, FleetRunProgress, FleetRunState
+from uv_fleet.core.models.run import (
+    FleetRunEvent,
+    FleetRunFailure,
+    FleetRunProgress,
+    FleetRunState,
+    RepositoryAttemptReference,
+)
 
 OperationResolver = Callable[[str], OperationReport | None]
 
@@ -23,32 +29,35 @@ class _RunFold:
     accepted_at: datetime
     status: FleetRunStatus = FleetRunStatus.QUEUED
     targets: list[RepositoryIdentity] = field(default_factory=list)
-    targets_captured: bool = False
+    targets_captured: bool = True
     started_at: datetime | None = None
     cancel_requested_at: datetime | None = None
     finished_at: datetime | None = None
-    error: str | None = None
-    started_repositories: set[str] = field(default_factory=set)
+    failure: FleetRunFailure | None = None
+    claimed_repositories: set[str] = field(default_factory=set)
+    claimed_operations: dict[str, str] = field(default_factory=dict)
+    effect_started_repositories: set[str] = field(default_factory=set)
     completed_repositories: set[str] = field(default_factory=set)
     completed_reports: list[OperationReport] = field(default_factory=list)
 
     @classmethod
-    def from_queued(cls, event: FleetRunEvent) -> "_RunFold":
-        if event.event_type is not FleetRunEventType.RUN_QUEUED or event.action is None:
-            raise InvalidRunTransition("Fleet run event stream must begin with RUN_QUEUED carrying action")
+    def from_admitted(cls, event: FleetRunEvent) -> "_RunFold":
+        if event.event_type is not FleetRunEventType.RUN_ADMITTED or event.action is None or event.targets is None:
+            raise InvalidRunTransition("Fleet run event stream must begin with RUN_ADMITTED carrying action and targets")
         return cls(
             fleet_run_id=event.fleet_run_id,
             action=event.action,
             target=event.target,
             accepted_at=event.generated_at,
+            targets=list(event.targets),
         )
 
     def apply(self, event: FleetRunEvent, resolve_operation: OperationResolver) -> None:
         transition = transition_for(self.status, event.event_type)
         handlers = {
-            FleetRunEventType.TARGETS_CAPTURED: self._capture_targets,
             FleetRunEventType.RUN_STARTED: self._start_run,
-            FleetRunEventType.REPOSITORY_STARTED: self._start_repository,
+            FleetRunEventType.REPOSITORY_CLAIMED: self._claim_repository,
+            FleetRunEventType.REPOSITORY_EFFECT_STARTED: self._start_repository_effect,
             FleetRunEventType.REPOSITORY_COMPLETED: self._complete_repository,
             FleetRunEventType.RUN_CANCEL_REQUESTED: self._request_cancel,
             FleetRunEventType.RUN_COMPLETED: self._complete_run,
@@ -59,25 +68,33 @@ class _RunFold:
         if transition.next_status is not None:
             self.status = transition.next_status
 
-    def _capture_targets(self, event: FleetRunEvent, _: OperationResolver) -> None:
-        if self.targets_captured:
-            raise InvalidRunTransition("Fleet run targets can be captured exactly once while queued")
-        assert event.targets is not None
-        self.targets = list(event.targets)
-        self.targets_captured = True
-
     def _start_run(self, event: FleetRunEvent, _: OperationResolver) -> None:
         if not self.targets_captured:
             raise InvalidRunTransition("Fleet run targets must be captured before execution starts")
         self.started_at = event.generated_at
 
-    def _start_repository(self, event: FleetRunEvent, _: OperationResolver) -> None:
+    def _claim_repository(self, event: FleetRunEvent, _: OperationResolver) -> None:
         assert event.repository_id is not None
+        assert event.operation_id is not None
+        assert event.baseline is not None
         repository_id = event.repository_id
         self._target(repository_id)
-        if repository_id in self.started_repositories:
-            raise InvalidRunTransition(f"Repository already started in fleet run: {repository_id}")
-        self.started_repositories.add(repository_id)
+        if repository_id in self.claimed_repositories:
+            raise InvalidRunTransition(f"Repository already claimed in fleet run: {repository_id}")
+        self.claimed_repositories.add(repository_id)
+        self.claimed_operations[repository_id] = event.operation_id
+
+    def _start_repository_effect(self, event: FleetRunEvent, _: OperationResolver) -> None:
+        assert event.repository_id is not None
+        assert event.operation_id is not None
+        repository_id = event.repository_id
+        if repository_id not in self.claimed_repositories:
+            raise InvalidRunTransition(f"Repository effect start has no durable claim: {repository_id}")
+        if self.claimed_operations[repository_id] != event.operation_id:
+            raise InvalidRunTransition("Repository effect operation_id does not match its durable claim")
+        if repository_id in self.effect_started_repositories:
+            raise InvalidRunTransition(f"Repository effect already started in fleet run: {repository_id}")
+        self.effect_started_repositories.add(repository_id)
 
     def _complete_repository(self, event: FleetRunEvent, resolve_operation: OperationResolver) -> None:
         assert event.operation_id is not None
@@ -86,8 +103,12 @@ class _RunFold:
             raise InvalidRunTransition(f"Fleet event references unknown operation: {event.operation_id}")
         self._validate_report(report)
         repository_id = report.repository.repository_id
-        if repository_id not in self.started_repositories:
-            raise InvalidRunTransition(f"Repository completion has no matching start event: {repository_id}")
+        if repository_id not in self.effect_started_repositories:
+            raise InvalidRunTransition(f"Repository completion has no matching effect-start event: {repository_id}")
+        if self.claimed_operations[repository_id] != event.operation_id:
+            raise InvalidRunTransition(
+                "Repository completion operation_id does not match its durable claim"
+            )
         if repository_id in self.completed_repositories:
             raise InvalidRunTransition(f"Repository already completed in fleet run: {repository_id}")
         if any(item.provenance.operation_id == event.operation_id for item in self.completed_reports):
@@ -104,12 +125,14 @@ class _RunFold:
         self.finished_at = event.generated_at
 
     def _cancel_run(self, event: FleetRunEvent, _: OperationResolver) -> None:
+        if self.cancel_requested_at is None:
+            self.cancel_requested_at = event.generated_at
         self.finished_at = event.generated_at
 
     def _fail_run(self, event: FleetRunEvent, _: OperationResolver) -> None:
-        assert event.error is not None
+        assert event.failure is not None
         self.finished_at = event.generated_at
-        self.error = event.error
+        self.failure = event.failure
 
     def _target(self, repository_id: str) -> RepositoryIdentity:
         match = next((target for target in self.targets if target.repository_id == repository_id), None)
@@ -149,7 +172,7 @@ class _RunFold:
                 failed=failed,
                 needs_attention=attention,
             ),
-            error=self.error,
+            failure=self.failure.model_copy(deep=True) if self.failure is not None else None,
         )
 
 
@@ -161,7 +184,7 @@ def project_fleet_run(
     if not events:
         raise InvalidRunTransition("Fleet run event stream cannot be empty")
     first = events[0]
-    fold = _RunFold.from_queued(first)
+    fold = _RunFold.from_admitted(first)
     previous_time = first.generated_at
     for expected_sequence, event in enumerate(events, start=1):
         if event.sequence != expected_sequence:
@@ -182,4 +205,29 @@ def completed_operation_ids(events: list[FleetRunEvent]) -> list[str]:
         event.operation_id
         for event in events
         if event.event_type is FleetRunEventType.REPOSITORY_COMPLETED and event.operation_id is not None
+    ]
+
+
+def open_repository_attempts(events: list[FleetRunEvent]) -> list[RepositoryAttemptReference]:
+    """Return effect-started repository attempts that have no durable completion fact."""
+    completed = set(completed_operation_ids(events))
+    claims: dict[str, RepositoryAttemptReference] = {}
+    effect_started: set[str] = set()
+    for event in events:
+        if event.event_type is FleetRunEventType.REPOSITORY_CLAIMED:
+            assert event.repository_id is not None
+            assert event.operation_id is not None
+            assert event.baseline is not None
+            claims[event.operation_id] = RepositoryAttemptReference(
+                repository_id=event.repository_id,
+                operation_id=event.operation_id,
+                baseline=event.baseline,
+            )
+        elif event.event_type is FleetRunEventType.REPOSITORY_EFFECT_STARTED:
+            assert event.operation_id is not None
+            effect_started.add(event.operation_id)
+    return [
+        claims[operation_id]
+        for operation_id in effect_started
+        if operation_id not in completed and operation_id in claims
     ]

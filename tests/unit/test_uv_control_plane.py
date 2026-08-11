@@ -1,5 +1,5 @@
 from __future__ import annotations
-from tests.support import fleet_stack
+from tests.factories.runtime_stack import fleet_stack
 
 import time
 from pathlib import Path
@@ -199,7 +199,7 @@ def test_adopt_uv_runner_creates_local_review_commit_without_push(tmp_path: Path
             (repository / ".venv").mkdir(exist_ok=True)
         return CommandResult(returncode=0, stdout="", stderr="")
 
-    monkeypatch.setattr("uv_fleet.integrations.migration.run_command", fake_command)
+    monkeypatch.setattr("uv_fleet.integrations.migration_execution.run_command", fake_command)
     execution = MigrationRunner().run(repository, MigrationTarget())
 
     assert execution.report.reason_code is ReasonCode.MIGRATION_APPLIED
@@ -215,7 +215,7 @@ def test_adopt_uv_runner_creates_local_review_commit_without_push(tmp_path: Path
 
 
 def test_preview_uv_recipes_enable_only_their_required_feature_gate(tmp_path: Path) -> None:
-    from uv_fleet.integrations.recipes import UvRecipeRunner
+    from uv_fleet.integrations.recipe_command import prepare_recipe_command
 
     repository = tmp_path / "repo"
     repository.mkdir()
@@ -226,10 +226,10 @@ def test_preview_uv_recipes_enable_only_their_required_feature_gate(tmp_path: Pa
         UvRecipeId.SBOM: ("sbom-export", "export"),
     }
     for recipe, (feature, command) in expectations.items():
-        argv, temporary = UvRecipeRunner._argv(repository, UvRecipeTarget(recipe=recipe))
-        assert argv[:4] == ["uv", "--preview-features", feature, command]
-        assert temporary is None
+        with prepare_recipe_command(UvRecipeTarget(recipe=recipe)) as prepared:
+            assert prepared.argv[:4] == ["uv", "--preview-features", feature, command]
+            assert prepared.temporary_output is None
 
-    check_argv, _ = UvRecipeRunner._argv(repository, UvRecipeTarget(recipe=UvRecipeId.TYPE_CHECK))
-    assert "--isolated" in check_argv
-    assert "--locked" in check_argv
+    with prepare_recipe_command(UvRecipeTarget(recipe=UvRecipeId.TYPE_CHECK)) as prepared:
+        assert "--isolated" in prepared.argv
+        assert "--locked" in prepared.argv

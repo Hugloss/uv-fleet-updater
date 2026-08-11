@@ -7,7 +7,7 @@ from uv_fleet.core.time import utc_now
 from uv_fleet.core.vocabulary import ExecutionStatus, FleetScope, GitFinalState, InvariantState, Verdict
 from uv_fleet.engine.context import OperationContext
 from uv_fleet.engine.git import branch, changed_files, fingerprint, head, worktree_state
-from uv_fleet.engine.operations.common import command
+from uv_fleet.engine.operations.command_execution import run_operation_command
 from uv_fleet.engine.project import policy_snapshot
 from uv_fleet.engine.reporting import execution, provenance
 
@@ -22,7 +22,7 @@ def run(context: OperationContext):
             "Prepare review requires uv.lock to be the only changed file",
             ReasonCode.UNEXPECTED_FILE_CHANGES, Verdict.FAILED, None, None,
         )
-    diff_check = command(
+    diff_check = run_operation_command(
         context.repository, "git", "diff", "--check", "--", "uv.lock",
         timeout=30.0, cancel_requested=context.cancel_requested,
     )
@@ -64,7 +64,7 @@ def _create_review_commit(context: OperationContext, review_branch: str, message
         ("git", "diff", "--cached", "--check"),
         ("git", "commit", "-m", message),
     ):
-        result = command(
+        result = run_operation_command(
             context.repository, *argv, timeout=120.0, cancel_requested=context.cancel_requested
         )
         if result.stdout or result.stderr:

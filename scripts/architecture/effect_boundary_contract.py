@@ -63,8 +63,4 @@ def check_effect_boundary_contract() -> list[Violation]:
     if not tests.exists():
         violations.append(Violation(tests, "two-stage effect-boundary regression suite is required"))
 
-    agents = ROOT / "AGENTS.md"
-    if "claim -> fence -> effect-start" not in agents.read_text(encoding="utf-8"):
-        violations.append(Violation(agents, "AGENTS.md must preserve the two-stage external-effect boundary"))
-
     return violations

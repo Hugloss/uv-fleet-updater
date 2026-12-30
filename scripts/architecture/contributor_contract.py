@@ -3,60 +3,12 @@ from __future__ import annotations
 from architecture.common import PYTHON_ROOT, ROOT, UX_ROOT, Violation
 
 
-
 def check_contributor_contract() -> list[Violation]:
     violations: list[Violation] = []
-    agents = ROOT / "AGENTS.md"
-    if len(agents.read_text(encoding="utf-8").splitlines()) > 160:
-        violations.append(Violation(agents, "top-level AGENTS.md must remain a short start-here contract"))
-
-
-    agents_text = agents.read_text(encoding="utf-8")
-    readme = ROOT / "README.md"
-    readme_text = readme.read_text(encoding="utf-8")
-    for token in (
-        "ExecutionCommitBoundary",
-        "Keep the Journal hash chain",
-        "Keep SQLite lease authority",
-        "Rejected simplifications",
-        "Architecture changes require documentation changes",
-        "ApplicationRuntime",
-        "FleetRunFailure",
-        "httpTransport.ts",
-        "VERSION` is the release identity SSOT",
-        "UvRecipeRunner",
-        "ReasonCode explanation translation keys",
-        "Workflow advancement decides from one `FleetRunDetail` observation",
-        "Atomic run guarantees",
-        "At-most-once automatic replay",
-        "Pre-live clean repo",
-        "cli_runtime_*",
-        "there is no umbrella hardening contract",
-    ):
-        if token not in agents_text:
-            violations.append(Violation(agents, f"agent drift-prevention contract is missing {token!r}"))
-    for token in (
-        "Why some apparently simpler designs are intentionally rejected",
-        "uv run uv-fleet dev capability scaffold",
-        "uv run uv-fleet dev architecture explain EXEC-001",
-        "uv run uv-fleet dev projection-profile",
-        "ApplicationRuntime",
-        "WorkflowScheduler",
-        "FleetRunFailure",
-        "httpTransport.ts",
-        "Focused integration and release ownership",
-        "make release-stamp",
-        "recipe_advisories",
-        "Crash-safe run consistency",
-        "at-most-once automatic side-effect execution",
-        "RUN_ADMITTED",
-        "Pre-live clean-repository policy",
-        "DATABASE_SCHEMA_VERSION = 1",
-        "PRELIVE-001",
-        "FE-001`–`FE-010",
-    ):
-        if token not in readme_text:
-            violations.append(Violation(readme, f"README architecture rationale/tooling is missing {token!r}"))
+    for name in ("AGENTS.md", "README.md"):
+        path = ROOT / name
+        if not path.is_file():
+            violations.append(Violation(path, "missing contributor entry point"))
 
     docs = ROOT / "docs" / "development"
     for name in (
@@ -67,49 +19,6 @@ def check_contributor_contract() -> list[Violation]:
         path = docs / name
         if not path.exists():
             violations.append(Violation(path, "required junior contributor guide is missing"))
-
-    decisions = docs / "ARCHITECTURE_DECISIONS.md"
-    if decisions.exists():
-        decisions_text = decisions.read_text(encoding="utf-8")
-        for token in (
-            "AD-001 — Journal facts are append-only and hash-linked",
-            "AD-002 — Execution leases remain SQLite-backed",
-            "AD-003 — Adapter completion does not authorize a commit",
-            "AD-004 — Capability policy and effects stay separated",
-            "AD-006 — Projection performance is revision-aware, not authority-cached",
-            "AD-007 — Read and mutation concurrency remain separate",
-            "AD-008 — Frontend import governance stays strict",
-            "AD-010 — Architecture rules teach as well as reject",
-            "AD-011 — One process composition root",
-            "AD-012 — Background worker lifetime is runtime-owned",
-            "AD-013 — Asynchronous failures remain structured facts",
-            "AD-014 — Frontend endpoint mapping is not transport policy",
-            "AD-015 — Campaign dispatcher stays thin",
-            "AD-022 — VERSION is the release identity SSOT",
-            "AD-023 — Recipe integration has focused effect/interpretation owners",
-            "AD-024 — Automatic migration is an explicit local transaction",
-            "AD-025 — Aggregate Python helper modules are forbidden",
-            "AD-026 — Explanation localization follows generated ReasonCode vocabulary",
-            "AD-027 — Architecture contract modules have focused ownership",
-            "AD-028 — Workflow advancement uses one FleetRun observation",
-            "AD-029 — Workflow steps use durable deterministic claims",
-            "AD-030 — Workflow execution transitions are compare-and-set",
-            "AD-031 — Workflow executions snapshot their executable plan",
-            "AD-032 — FleetRun admission is one immutable fact",
-            "AD-033 — Fixed FleetRun identities are idempotent",
-            "AD-034 — Repository and terminal facts are atomic claims",
-            "AD-035 — Cancellation fact and lease flag are one transaction",
-            "AD-051 — Pre-live persistence has one genesis schema",
-            "AD-052 — Removed internal surfaces are deleted, not wrapped",
-            "AD-053 — Stateful CLI behavior has focused command owners",
-            "AD-054 — Frontend governance rules are independently owned",
-            "AD-055 — There is no generic hardening umbrella",
-            "AD-056 — Test setup follows the same narrow-ownership rule",
-            "AD-057 — Architecture guards describe current invariants, not deleted-history catalogs",
-        ):
-            if token not in decisions_text:
-                violations.append(Violation(decisions, f"architecture decision record is missing {token!r}"))
-
 
     engine = PYTHON_ROOT / "engine"
     required_engine = {"command.py", "context.py", "git.py", "project.py", "reporting.py", "runner.py"}

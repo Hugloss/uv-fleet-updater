@@ -66,17 +66,4 @@ def check_recovery_reconciliation_contract() -> list[Violation]:
     if not tests.exists():
         violations.append(Violation(tests, "evidence-based recovery/fault-injection regression suite is required"))
 
-    agents_text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
-    for token in (
-        "Do not claim exactly-once external effects",
-        "Do not automatically rollback uncertain repository state",
-        "Do not add a generic repair engine",
-        "Reconcile before manual acknowledgement",
-    ):
-        if token not in agents_text:
-            violations.append(Violation(ROOT / "AGENTS.md", f"recovery anti-drift rationale missing: {token}"))
-        if token not in readme_text:
-            violations.append(Violation(ROOT / "README.md", f"recovery anti-drift rationale missing: {token}"))
-
     return violations

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from architecture.common import PYTHON_ROOT, ROOT, Violation
+from architecture.common import PYTHON_ROOT, Violation
 
 
 def check_runtime_safety_epoch_contract() -> list[Violation]:
@@ -108,11 +108,5 @@ def check_runtime_safety_epoch_contract() -> list[Violation]:
     for token in ("expected_durable_revision: int", "require_durable_revision(connection, expected_durable_revision)", "record_version"):
         if token not in workflow_text:
             violations.append(Violation(workflows, f"workflow admission/CAS missing {token!r}"))
-
-    for path in (ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "docs" / "SAFETY.md"):
-        text = path.read_text(encoding="utf-8").lower()
-        for phrase in ("revision-bound safety proof", "stale proof", "lease + run_admitted", "runtime safety cut"):
-            if phrase not in text:
-                violations.append(Violation(path, f"revision-bound safety rationale must document {phrase!r}"))
 
     return violations

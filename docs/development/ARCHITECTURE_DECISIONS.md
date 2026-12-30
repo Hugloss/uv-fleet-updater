@@ -97,13 +97,10 @@ uv run uv-fleet dev architecture explain EXEC-001
 
 ## Changing a decision
 
-A decision change must include:
-
-1. concrete new requirement or measurement;
-2. updated tests proving the new invariant;
-3. updated executable architecture guard;
-4. updated `AGENTS.md` and affected development guide;
-5. updated `README.md` when the system model changes.
+Record the requirement or measurement behind the change here. Update tests
+and any executable guard that enforces the changed invariant. Revise only
+the affected instructions, such as a changed entry point in the README
+or a new owner in the contributor guide.
 
 ## AD-011 — One process composition root
 
@@ -229,7 +226,6 @@ A decision change must include:
 **Why:** Making the runner tiny did not remove cognitive load if one contract module still contained unrelated rule implementations.
 
 **Not chosen:** a single base architecture contract that owns every foundational rule.
-
 
 
 ## AD-028 — Workflow advancement uses one FleetRun observation
@@ -737,4 +733,3 @@ A decision change must include:
 **Why:** a refactor is incomplete if the old architecture remains the easiest path for the next contributor or agent. Executable contracts make the desired owner discoverable and prevent a future cleanup from recreating the exact coupling just removed.
 
 **Not chosen:** phase-only documentation, comments without executable checks, cross-test helper imports, or compatibility wrappers preserving removed owner paths.
-

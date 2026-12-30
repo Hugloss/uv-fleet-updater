@@ -1,18 +1,19 @@
 # UV Fleet agent/contributor contract
 UV Fleet is pre-live. Prefer the cleanest current architecture over compatibility with deleted internal APIs, but **do not simplify away safety or SSOT guarantees merely because a local alternative looks shorter**.
-## Start every non-trivial change here
-1. Run `uv run uv-fleet dev architecture`.
-2. Run `uv run uv-fleet dev architecture list`; use `... explain <RULE-ID>` for an unfamiliar rule.
-3. Read `docs/development/ARCHITECTURE_DECISIONS.md` before changing execution, Journal, projection, lease, capability, or frontend concurrency behavior.
-4. For capability work, run `uv run uv-fleet dev capability show <id>` or `... capability scaffold ...` before tracing modules manually.
-5. **Pre-live clean repo:** delete obsolete internal APIs outright; do not add aliases, wrappers, schema migrations, or dual paths. A stale local DB is recreated, not migrated.
-6. Run `make architecture`, `make check-generated`, focused tests, and the quality ratchet before finishing.
+
+## Choose the affected checks
+Start at the owner and its tests. For an unfamiliar rule use `uv run uv-fleet dev architecture list` and `explain <RULE-ID>`. Use `uv run uv-fleet dev capability show <id>` to inspect a capability.
+Read the relevant decision in `docs/development/ARCHITECTURE_DECISIONS.md` before changing execution, Journal, projection, lease, capability or frontend concurrency behavior.
+Delete unused internal APIs with their callers. Pre-live development databases are disposable. Do not add dual readers or migrations for those alone.
+Run the relevant checks as you edit. Run architecture, generated-contract and quality checks once at their required scope before handoff.
+
 ## Dependency direction
 ```text
 API -> services -> runtime/integrations/engine + core
 core has no service/API/runtime dependency
 React -> loopback HTTP API only
 ```
+
 ## Durable/read/execution SSOT
 0. **Composition:** `ApplicationRuntime` is the one process composition root. API dependencies resolve its fields; stateful CLI commands build and close it. Do not hand-wire a second service graph in an entrypoint.
 1. **Durable facts:** SQLite locations/exclusions + append-only tamper-evident Journal own persisted application truth.
@@ -21,6 +22,7 @@ React -> loopback HTTP API only
 4. **Safety/admission observation:** one ephemeral **Runtime Safety Cut** reads Journal, lease, direct attempts, workflows, and `durable_revision` from one SQLite transaction. Fleet admission additionally reads `LocalStateReadView` from that **same transaction** through `FleetAdmissionPlanner`; target selection consumes the captured state and `FleetRunManager` performs one CAS attempt. It is not a cache/SSOT.
 5. **Effect lifecycle:** direct and Fleet repository work share the EffectAttempt transition policy (`CLAIMED -> EFFECT_STARTED -> completed/reconciled outcome`). Direct storage and Fleet Journal representation may differ; completed reports remain Journal-owned.
 6. **Projection authority:** named projection builders own derived semantics. Pydantic read models validate structural/local invariants; they must not rebuild their projection to prove themselves.
+
 ## Non-negotiable safety decisions
 - **Execution result != commit authority.** Adapters can outlive their lease. Production execution commits go through `ExecutionCommitBoundary`; services must not call `Journal.commit_operation()` directly.
 - **Keep the Journal hash chain.** It is intentional tamper/corruption evidence for the authoritative log. Never let a cache bypass verification after the DB/WAL changes.
@@ -29,6 +31,7 @@ React -> loopback HTTP API only
 - **Read cache is disposable derived state.** `JournalReadView` may be reused only when its verified cache key remains current. Persistent checkpoints require measured performance evidence and replay-parity tests.
 - **Prove before mutate.** Restart recovery -> one transactional **Runtime Safety Cut** -> one **revision-bound safety proof**. A **stale proof** must be refreshed; direct/workflow admission CASes its durable revision and Fleet admission atomically commits **lease + RUN_ADMITTED** against it. Effects fail closed unless `PROVEN_SAFE`; never use fail-open admission or automatic corruption repair.
 - **Async run failures are facts.** Persist `FleetRunFailure` (`code`, `kind`, `retryable`, `stage`, `message`), never only an exception string.
+
 ## Current focused ownership
 - `cli.py` is process entry only; `cli_runtime.py` only dispatches. Stateful operation/state/recovery/observability commands have separate `cli_runtime_*` owners. State-free developer inspection must never open `ApplicationRuntime`.
 - Workflow definitions, execution facts, and execution semantics have separate owners. Persist `WorkflowFailure`, never a new plain `error` string.
@@ -49,18 +52,22 @@ React -> loopback HTTP API only
 - `engine/operations/update.py` owns effects/evidence gathering; `update_outcome.py` owns the pure precedence from `UpdateEvidence` to reason/verdict/return code. Keep those responsibilities separate.
 - Fleet HTTP implementation ownership is split across focused `fleet_snapshot`, `fleet_runs`, `fleet_campaigns`, `fleet_command_center`, `fleet_security`, and `fleet_migration` route modules. Public `/api/fleet/...` URLs do not justify a broad route owner.
 - Local npm peer validation stays strict. While jsx-a11y 6.10.2 excludes ESLint v10, keep `eslint` + `@eslint/js` on compatible v9 and retain the scoped `eslint: "$eslint"` override; never add `--legacy-peer-deps`.
+
 ## Atomic run guarantees
 - **At-most-once automatic replay:** repository attempts claim a deterministic operation ID before effects; restart recovery never auto-replays an attempt whose effect outcome is unknown or a partially committed run.
 - **Effect boundary:** claim -> fence -> effect-start -> adapter -> commit. A durable claim is not proof that effects began; only an effect-started attempt may become outcome-unknown.
+
 ## Graceful shutdown and direct-effect quarantine
 - **Graceful shutdown is a transaction.** Stop workflow scheduling, quiesce FleetRun admission, durably request cancellation when not draining to completion, wait for admitted workers to terminalize/release their lease, then close the runtime. Never cancel queued admitted futures, restart background work after quiesce, or reopen a closed supervisor.
 - **Direct-effect quarantine:** every direct capability execution requires the durable attempt ledger and claims an operation ID plus baseline before effects. A missing canonical report becomes `OUTCOME_UNKNOWN` and must be reconciled first; `CONFIRMED_NOT_APPLIED` reopens retry automatically, while partial/indeterminate outcomes remain blocked until inspection + acknowledgement. Read-only inspection remains allowed.
 - Every capability declares `CommandSafety` explicitly. Do not default or infer a new capability to read-only.
 - Completed operation history remains Journal-owned; `direct_operation_attempts` is coordination/recovery state only, never a second report SSOT.
+
 ## Capability work
 Use the golden path in `docs/development/ADDING_A_CAPABILITY.md`.
 Do not colocate `CapabilityDefinition` with runtime adapter code. Domain definition and side effects intentionally live in different layers. DX is provided by tooling, not dependency inversion violations.
 A normal capability must not add action-specific branches to `FleetService`, `FleetRunManager`, or frontend concurrency lifecycle. Reuse an existing runner family/selector when its semantics fit.
+
 ## Domain errors
 Expected cross-boundary failures use `FleetDomainError` subclasses. Every class has:
 - stable `code`;
@@ -124,16 +131,10 @@ No aggregate `utils.ts` / `helpers.ts`, no `index.ts` barrels, no relative sourc
 | Do not automatically rollback uncertain repository state | Reject | Reconcile evidence first; repair must be capability-specific and explicit. |
 | Do not add a generic repair engine | Reject | The auditor is read-only and repair plans propose only known-safe next actions; no force-fix-everything path. |
 | Reconcile before manual acknowledgement | Reject acknowledgement-first recovery | Evidence classification must run first; acknowledgement is only for partial/indeterminate outcomes. |
-If requirements materially change (distributed workers, very large journals, etc.), document the evidence and update `ARCHITECTURE_DECISIONS.md` before changing one of these decisions.
 
-## Architecture changes require documentation changes
-When an ownership/safety rule changes, update **all three** in the same change:
+## When a boundary changes
+Use the existing architecture decision to explain a changed invariant and the evidence for it. Exercise a real violation and a valid control. Update the guard when it enforces that boundary, contributor instructions when navigation changes and the README when usage changes. Avoid duplicating one decision in multiple guides.
 
-1. executable architecture guard;
-2. `AGENTS.md` / relevant development guide;
-3. `README.md` if the system-level model changed.
-
-A code-only architectural change is incomplete.
 ## Generated files
 Never hand-edit:
 

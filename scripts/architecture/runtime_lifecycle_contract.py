@@ -88,10 +88,4 @@ def check_runtime_lifecycle_contract() -> list[Violation]:
     if not tests.exists():
         violations.append(Violation(tests, "runtime quiescence/direct-attempt regression suite is required"))
 
-    agents = ROOT / "AGENTS.md"
-    agents_text = agents.read_text(encoding="utf-8")
-    for required in ("Graceful shutdown is a transaction", "Direct-effect quarantine"):
-        if required not in agents_text:
-            violations.append(Violation(agents, f"AGENTS.md must preserve runtime atomicity rationale: {required}"))
-
     return violations

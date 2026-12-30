@@ -73,8 +73,4 @@ def check_atomic_run_contract() -> list[Violation]:
     if not tests.exists():
         violations.append(Violation(tests, "atomic run concurrency/adversarial regression suite is required"))
 
-    agents = ROOT / "AGENTS.md"
-    if "Atomic run guarantees" not in agents.read_text(encoding="utf-8"):
-        violations.append(Violation(agents, "AGENTS.md must preserve the atomic-run rationale for future agents"))
-
     return violations

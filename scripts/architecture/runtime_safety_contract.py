@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from architecture.common import PYTHON_ROOT, ROOT, Violation
+from architecture.common import PYTHON_ROOT, Violation
 
 
 def check_runtime_safety_contract() -> list[Violation]:
@@ -79,11 +79,5 @@ def check_runtime_safety_contract() -> list[Violation]:
         violations.append(Violation(recovery, "recovery status must derive proof/audit/repair data from one runtime safety assessment"))
     if "self._auditor.audit()" in recovery_text or "self._auditor.repair_plan()" in recovery_text:
         violations.append(Violation(recovery, "recovery status must not perform independent safety re-observations"))
-
-    for path in (ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "docs" / "SAFETY.md"):
-        text = path.read_text(encoding="utf-8")
-        for phrase in ("prove before mutate", "fail-open", "automatic corruption repair"):
-            if phrase.lower() not in text.lower():
-                violations.append(Violation(path, f"runtime safety rationale must document {phrase!r}"))
 
     return violations

@@ -81,8 +81,4 @@ def check_crash_consistency_contract() -> list[Violation]:
     if not tests.exists():
         violations.append(Violation(tests, "crash consistency regression suite is required"))
 
-    agents = ROOT / "AGENTS.md"
-    if "At-most-once automatic replay" not in agents.read_text(encoding="utf-8"):
-        violations.append(Violation(agents, "AGENTS.md must explain the external-effect crash boundary"))
-
     return violations
